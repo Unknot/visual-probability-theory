@@ -3,7 +3,7 @@
   "title": "Linear Regression as Orthogonal Shadow Projection",
   "shortTitle": "Linear Regression",
   "category": "regression-glm-decisions",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Casting a 90° perpendicular shadow",
   "summary": "Drop a plumb line straight down from outcome vector y onto the flat span of your predictors: least squares simply picks the closest shadow, forcing residuals to stand orthogonal.",
