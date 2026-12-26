@@ -157,6 +157,17 @@ p code, li code, td code {
   text-align: center;
 }
 
+.katex {
+  font-size: 1.06em;
+}
+
+.control-label .katex,
+.legend-row .katex,
+.viz-title .katex,
+.quiz-opt .katex {
+  font-size: 1.02em;
+}
+
 [hidden] {
   display: none !important;
 }
@@ -1025,14 +1036,36 @@ input[type="range"] {
 }
 
 .eq-bridge {
-  padding: 0.8rem 1rem;
+  padding: 0.85rem 1rem;
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 65%, var(--card));
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  line-height: 1.55;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  line-height: 1.65;
   color: var(--fg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
   overflow-x: auto;
+}
+
+.eq-bridge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.eq-bridge-row .katex {
+  white-space: nowrap;
+}
+
+.eq-bridge-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .aha-box {

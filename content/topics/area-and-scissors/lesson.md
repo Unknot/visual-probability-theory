@@ -6,10 +6,10 @@
     it, and its <strong>probability</strong> is its area.
   </p>
   <p>
-    Paint Event <em>A</em> as a vertical slab of width <code>P(A)</code> on the left. Now
-    paint Event <em>B</em> across the square—with height <code>P(B | A)</code> inside
-    <em>A</em> and height <code>P(B | not A)</code> outside <em>A</em>. Drag the sliders
-    below and watch the wall between <em>A</em> and <em>not A</em>:
+    Paint Event $A$ as a vertical slab of width $P(A)$ on the left. Now
+    paint Event $B$ across the square—with height $P(B \mid A)$ inside
+    $A$ and height $P(B \mid \text{not } A)$ outside $A$. Drag the sliders
+    below and watch the wall between $A$ and $\text{not } A$:
   </p>
 
   <div class="viz-stage">
@@ -32,23 +32,23 @@
       <canvas id="canvas-square" class="viz-canvas" style="height: 280px;"
         aria-label="Unit square showing Event A, Event B, their intersection, union, and independence step"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-a"></span>A only</span>
-        <span class="legend-item"><span class="swatch" id="sw-b"></span>B only</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab"></span>A &cap; B (overlap)</span>
+        <span class="legend-item"><span class="swatch" id="sw-a"></span>$A$ only</span>
+        <span class="legend-item"><span class="swatch" id="sw-b"></span>$B$ only</span>
+        <span class="legend-item"><span class="swatch" id="sw-ab"></span>$A \cap B$ (overlap)</span>
         <span class="legend-item"><span class="swatch" id="sw-neither"></span>Neither</span>
       </div>
     </div>
     <div class="viz-controls">
       <div class="control-item">
-        <div class="control-label"><span>Width P(A)</span><span class="control-val" id="val-pa">0.30</span></div>
+        <div class="control-label"><span>Width $P(A)$</span><span class="control-val" id="val-pa">0.30</span></div>
         <input id="sl-pa" type="range" min="0.10" max="0.90" step="0.01" value="0.30" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>Height P(B | A)</span><span class="control-val" id="val-pba">0.85</span></div>
+        <div class="control-label"><span>Height $P(B \mid A)$</span><span class="control-val" id="val-pba">0.85</span></div>
         <input id="sl-pba" type="range" min="0.00" max="0.95" step="0.01" value="0.85" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>Height P(B | not A)</span><span class="control-val" id="val-pbna">0.10</span></div>
+        <div class="control-label"><span>Height $P(B \mid \text{not } A)$</span><span class="control-val" id="val-pbna">0.10</span></div>
         <input id="sl-pbna" type="range" min="0.00" max="0.95" step="0.01" value="0.10" />
       </div>
     </div>
@@ -57,11 +57,11 @@
 
   <div class="aha-box">
     <span class="aha-label">The Visual Definition of Independence</span>
-    Events <em>A</em> and <em>B</em> are <strong>independent</strong> precisely when
-    there is <strong>no step</strong> in the roof of <em>B</em> as you cross the wall of
-    <em>A</em>: <code>P(B | A) = P(B | not A)</code>. Learning that you landed inside
-    <em>A</em> does not raise or lower the ceiling of <em>B</em>—and the overlap rectangle
-    immediately has area <code>width &times; height = P(A) &middot; P(B)</code>.
+    Events $A$ and $B$ are <strong>independent</strong> precisely when
+    there is <strong>no step</strong> in the roof of $B$ as you cross the wall of
+    $A$: $P(B \mid A) = P(B \mid \text{not } A)$. Learning that you landed inside
+    $A$ does not raise or lower the ceiling of $B$—and the overlap rectangle
+    immediately has area $\text{width} \times \text{height} = P(A) \cdot P(B)$.
   </div>
 
   <div class="principles">
@@ -73,7 +73,7 @@
     <div class="principle-card">
       <strong style="color: var(--c-amber);">Dependent (Stepped Roof)</strong>
       <span><strong>Rain &amp; Umbrella:</strong> Huge jump up (85% vs 10%).<br />
-      <strong>Student &amp; Balance:</strong> In credit-default datasets, students carry balances &gt;&nbsp;$1,000 more often (49% vs 28%) &mdash; the exact confounding link behind <a href="#/topic/simpsons-paradox">Simpson&rsquo;s Paradox</a>.</span>
+      <strong>Student &amp; Balance:</strong> In credit-default datasets, students carry balances &gt;&nbsp;&#36;1,000 more often (49% vs 28%) &mdash; the exact confounding link behind <a href="#/topic/simpsons-paradox">Simpson&rsquo;s Paradox</a>.</span>
     </div>
     <div class="principle-card">
       <strong style="color: var(--c-crimson);">Disjoint &ne; Independent!</strong>
@@ -81,15 +81,17 @@
     </div>
     <div class="principle-card">
       <strong style="color: var(--c-purple);">Dependent, Yet Symmetric</strong>
-      <span><strong>Urn (No Replacement):</strong> Drawing Red first lowers Draw 2 from 44% to 33% (dependent!), yet <em>before</em> peeking at Draw 1, total <code>P(Draw 2 Red)</code> is still 40% &mdash; what E.&nbsp;T. Jaynes calls <em>exchangeability</em>.</span>
+      <span><strong>Urn (No Replacement):</strong> Drawing Red first lowers Draw 2 from 44% to 33% (dependent!), yet <em>before</em> peeking at Draw 1, total $P(\text{Draw 2 Red})$ is still 40% &mdash; what E.&nbsp;T. Jaynes calls <em>exchangeability</em>.</span>
     </div>
   </div>
 
   <p>
-    Notice the union rule too: if you simply added <code>P(A) + P(B)</code>, you would paint
-    the dark overlap rectangle <strong>twice</strong>. Subtracting <code>P(A &cap; B)</code>
-    once is literally scraping off the second coat of paint.
+    Notice the union rule too: if you simply added $P(A) + P(B)$, you would paint
+    the dark overlap rectangle <strong>twice</strong>. Subtracting $P(A \cap B)$
+    once is literally scraping off the second coat of paint:
   </p>
+
+  $$P(A \cup B) = P(A) + P(B) - P(A \cap B)$$
 
   <p>
     And why aren&rsquo;t these sum and product rules arbitrary textbook axioms? In 1946,
@@ -134,15 +136,17 @@ c(P_A = mean(A), P_B = mean(B),
     In the unit square, it isn't a formula at all—it is a pair of <strong>scissors</strong>.
   </p>
   <p>
-    Suppose a rare condition <em>D</em> affects only <strong>1%</strong> of people, and a
+    Suppose a rare condition $D$ affects only <strong>1%</strong> of people, and a
     screening test catches <strong>95%</strong> of true cases (sensitivity) while falsely
     flagging <strong>5%</strong> of healthy people (false-alarm rate). When a patient tests
-    <strong>positive (+)</strong>, all you do is:
+    <strong>positive ($+$)</strong>, all you do is:
   </p>
   <ol>
     <li><strong>Cut away and throw out</strong> every negative outcome (where the test stayed silent).</li>
-    <li><strong>Ask what share of the surviving positive area</strong> is actually <em>D</em>.</li>
+    <li><strong>Ask what share of the surviving positive area</strong> is actually $D$.</li>
   </ol>
+
+  $$P(D \mid +) = \frac{P(D)\,P(+ \mid D)}{P(D)\,P(+ \mid D) + P(\text{not } D)\,P(+ \mid \text{not } D)}$$
 
   <div class="viz-stage">
     <div class="viz-header">
@@ -157,9 +161,9 @@ c(P_A = mean(A), P_B = mean(B),
       <canvas id="canvas-bayes" class="viz-canvas" style="height: 280px;"
         aria-label="Animated unit square demonstrating Bayes' theorem by cutting away negative test regions and expanding true and false positives into a 100 percent posterior bar"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-tp"></span>True Positive (D &amp; +)</span>
-        <span class="legend-item"><span class="swatch" id="sw-fp"></span>False Positive (no D &amp; +)</span>
-        <span class="legend-item"><span class="swatch" id="sw-neg"></span>Cut away (&minus; test)</span>
+        <span class="legend-item"><span class="swatch" id="sw-tp"></span>True Positive ($D \cap +$)</span>
+        <span class="legend-item"><span class="swatch" id="sw-fp"></span>False Positive ($\text{not } D \cap +$)</span>
+        <span class="legend-item"><span class="swatch" id="sw-neg"></span>Cut away ($-$ test)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -174,15 +178,15 @@ c(P_A = mean(A), P_B = mean(B),
     </div>
     <div class="viz-controls">
       <div class="control-item">
-        <div class="control-label"><span>Base Rate P(D)</span><span class="control-val" id="val-pd">1.0%</span></div>
+        <div class="control-label"><span>Base Rate $P(D)$</span><span class="control-val" id="val-pd">1.0%</span></div>
         <input id="sl-pd" type="range" min="0.5" max="50" step="0.1" value="1.0" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>Sensitivity P(+ | D)</span><span class="control-val" id="val-sens">95.0%</span></div>
+        <div class="control-label"><span>Sensitivity $P(+ \mid D)$</span><span class="control-val" id="val-sens">95.0%</span></div>
         <input id="sl-sens" type="range" min="50" max="99.9" step="0.1" value="95.0" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>False Alarm P(+ | not D)</span><span class="control-val" id="val-fpr">5.0%</span></div>
+        <div class="control-label"><span>False Alarm $P(+ \mid \text{not } D)$</span><span class="control-val" id="val-fpr">5.0%</span></div>
         <input id="sl-fpr" type="range" min="0.5" max="30" step="0.1" value="5.0" />
       </div>
     </div>
@@ -192,9 +196,9 @@ c(P_A = mean(A), P_B = mean(B),
   <div class="aha-box">
     <span class="aha-label">Why Base-Rate Neglect Tricks Humans</span>
     Look at the <strong>Medical (1%)</strong> preset before you press the scissors: the
-    crimson <em>D</em> slab is razor-thin (1% wide), while the healthy region is <strong>99%
+    crimson $D$ slab is razor-thin (1% wide), while the healthy region is <strong>99%
     wide</strong>. Even a tiny 5% slice off a gigantic 99% block creates a much bigger area
-    of false alarms (<code>4.95%</code>) than a 95% slice off a tiny 1% block (<code>0.95%</code>).
+    of false alarms ($4.95\%$) than a 95% slice off a tiny 1% block ($0.95\%$).
     When you press the scissors, that imbalance hits you right between the eyes—exact
     posterior precision is only <strong>16.1%</strong>!
   </div>
@@ -209,19 +213,18 @@ c(P_A = mean(A), P_B = mean(B),
   <div class="aha-box">
     <span class="aha-label">Probability Lives in Background Information <em>I</em> &amp; Adds in Decibels</span>
     Picture two doctors examining the <em>exact same patient</em>: one runs general screening
-    ($I_1$: 1% base rate, <code>&minus;20.0 dB</code>), while the other sees symptomatic
-    referrals ($I_2$: 25% base rate, <code>&minus;4.8 dB</code>). Their unit squares differ
+    ($I_1$: 1% base rate, $-20.0\text{ dB}$), while the other sees symptomatic
+    referrals ($I_2$: 25% base rate, $-4.8\text{ dB}$). Their unit squares differ
     because probability lives in <strong>our state of information $I$</strong>, not painted
     physically onto the patient (what Jaynes called the <em>Mind Projection Fallacy</em>).
-    Writing odds in <strong>decibels</strong> ($10\log_{10}\text{odds}$, the
-    Turing&ndash;Good&ndash;Jaynes scale) turns repeated Bayes updating into plain addition:
-    on <strong>Medical (1%)</strong>, every independent positive test adds the exact same
-    <code>+12.8 dB</code> step. Click <strong>+1 Positive Test</strong> above to climb
-    straight out of the <code>&minus;20.0 dB</code> hole (<code>&minus;7.2 dB</code> &rarr;
-    <code>+5.6 dB</code> &rarr; <code>+18.4 dB</code>). David MacKay
-    (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;2&ndash;3)
+    Writing odds in <strong>decibels</strong> turns repeated Bayes updating into plain addition:
+    $$e(D \mid +) = e(D) + 10\log_{10}\frac{P(+ \mid D)}{P(+ \mid \text{not } D)}$$
+    On <strong>Medical (1%)</strong>, every independent positive test adds the exact same
+    $+12.8\text{ dB}$ step. Click <strong>+1 Positive Test</strong> above to climb
+    straight out of the $-20.0\text{ dB}$ hole ($-7.2\text{ dB} \to +5.6\text{ dB} \to +18.4\text{ dB}$).
+    David MacKay (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;2&ndash;3)
     writes this exact same additive log-evidence in <strong>bits</strong>
-    ($\log_2\text{odds}$, where doubling odds = <code>+1 bit</code>), connecting Bayes
+    ($\log_2\text{odds}$, where doubling odds $= +1\text{ bit}$), connecting Bayes
     directly to information theory.
   </div>
 
@@ -257,7 +260,7 @@ prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (
     throwing blindfolded darts uniformly onto the exact same unit square from Section 1.2.
     Because every spot is equally likely, the <strong>fraction of positive darts that land in
     the True Positive strip</strong> must settle onto the exact geometric ratio
-    <code>P(D | +)</code>.
+    $P(D \mid +)$.
   </p>
   <p>
     This dartboard is synced live with your sliders above—adjust the Base Rate or False
@@ -286,7 +289,7 @@ prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (
 
   <p>
     Notice how wildly $\widehat{P}(D \mid +)$ jumps during the first few dozen darts
-    (especially when <em>D</em> is rare and positive hits trickle in slowly!), then tightens
+    (especially when $D$ is rare and positive hits trickle in slowly!), then tightens
     calmly onto the dashed theoretical line as the sample grows. That shrinking wobble foreshadows
     <a href="#/topic/convolution-and-clt">Convolution &amp; the CLT</a> and the
     <a href="#/topic/lln-and-clt">LLN &amp; CLT Microscope</a>.
@@ -327,17 +330,17 @@ mean(D[pos])                                  # filter to (+) darts, take share 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">
       1. In the Unit Square from Section 1.1, which visual feature proves that Events
-      <em>A</em> and <em>B</em> are <strong>independent</strong>?
+      $A$ and $B$ are <strong>independent</strong>?
     </p>
     <div class="quiz-options">
       <button type="button" class="quiz-opt" data-choice="a">
-        The two events have the exact same total area: <code>P(A) = P(B)</code>.
+        The two events have the exact same total area: $P(A) = P(B)$.
       </button>
       <button type="button" class="quiz-opt" data-choice="b">
-        The top edge of <em>B</em> runs straight across the wall of <em>A</em> with no step up or down.
+        The top edge of $B$ runs straight across the wall of $A$ with no step up or down.
       </button>
       <button type="button" class="quiz-opt" data-choice="c">
-        Events <em>A</em> and <em>B</em> do not overlap at all (<code>P(A &cap; B) = 0</code>).
+        Events $A$ and $B$ do not overlap at all ($P(A \cap B) = 0$).
       </button>
     </div>
     <div class="quiz-feedback"></div>
@@ -347,7 +350,7 @@ mean(D[pos])                                  # filter to (+) darts, take share 
     <p class="quiz-q">
       2. On the rare <strong>Medical (1%)</strong> preset (95% sensitivity, 5% false alarm),
       suppose a cheaper lab kit accidentally <strong>doubles the false-alarm rate</strong>
-      from 5% to 10%. Roughly what happens to <code>P(D | +)</code>?
+      from 5% to 10%. Roughly what happens to $P(D \mid +)$?
     </p>
     <div class="quiz-options">
       <button type="button" class="quiz-opt" data-choice="a">

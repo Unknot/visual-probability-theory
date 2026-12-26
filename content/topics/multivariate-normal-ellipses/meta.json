@@ -5,8 +5,8 @@
   "category": "distributions-and-stories",
   "status": "planned",
   "metaphor": "Sliced Gaussian hill & rubber springs",
-  "summary": "Compare covariance ellipses (marginals) against inverse-covariance precision matrices (conditionals), then dial up dimension D to see MacKay’s high-dimensional Gaussian soap bubble: volume shells r^{D−1} overpower the central peak, pushing nearly all samples into a thin shell of radius √D.",
-  "signatureVisual": "Interactive 2D/3D Gaussian contours contrasting marginal projection vs. conditional slice, plus dimension slider D showing radial mass concentrating into the √D soap-bubble shell",
+  "summary": "Compare covariance ellipses (marginals) against inverse-covariance precision matrices (conditionals), then dial up dimension $D$ to see MacKay’s high-dimensional Gaussian soap bubble: volume shells $r^{D-1}$ overpower the central peak, pushing nearly all samples into a thin shell of radius $\\sqrt{D}$.",
+  "signatureVisual": "Interactive 2D/3D Gaussian contours contrasting marginal projection vs. conditional slice, plus dimension slider $D$ showing radial mass concentrating into the $\\sqrt{D}$ soap-bubble shell",
   "keyFormula": "p(x) \\propto \\exp\\!\\left(-\\tfrac{1}{2}(x-\\mu)^\\top\\Sigma^{-1}(x-\\mu)\\right)",
   "tags": [
     "multivariate-normal",

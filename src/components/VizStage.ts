@@ -1,3 +1,5 @@
+import { renderTextWithMath } from '../lib/markdown';
+
 export interface VizPreset {
   id: string;
   label: string;
@@ -97,7 +99,7 @@ export function wireQuizCards(
         if (fb) {
           const text = explanations[key] ?? explanations[ans] ?? '';
           const cleaned = text.replace(/^Correct!\s*/, '');
-          fb.textContent = ok ? `Correct! ${cleaned}` : `Not quite — ${cleaned}`;
+          fb.innerHTML = renderTextWithMath(ok ? `Correct! ${cleaned}` : `Not quite — ${cleaned}`);
           fb.classList.add('is-visible');
         }
       });

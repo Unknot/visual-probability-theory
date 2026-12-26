@@ -1,4 +1,4 @@
-import { renderInlineMath } from '../lib/markdown';
+import { renderInlineMath, renderTextWithMath } from '../lib/markdown';
 import { isDarkTheme } from '../lib/theme';
 import type { CategoryDef, GraphModel, TopicMeta } from '../lib/types';
 
@@ -89,10 +89,10 @@ export class SequentialRoadmap {
               ${escapeHtml(cat?.title ?? topic.category)}
             </span>
             <h3>${escapeHtml(topic.title)}</h3>
-            <div class="chapter-card-metaphor">Metaphor: ${escapeHtml(topic.metaphor)}</div>
-            <p>${escapeHtml(topic.summary)}</p>
+            <div class="chapter-card-metaphor">Metaphor: ${renderTextWithMath(topic.metaphor)}</div>
+            <p>${renderTextWithMath(topic.summary)}</p>
             <div class="chapter-card-meta">
-              <span>${isLive ? 'Interactive essay' : escapeHtml(topic.signatureVisual.split(';')[0])}</span>
+              <span>${isLive ? 'Interactive essay' : renderTextWithMath(topic.signatureVisual.split(';')[0])}</span>
               <span>${isLive ? 'Open &rarr;' : 'View stub &rarr;'}</span>
             </div>
           </a>

@@ -1,5 +1,5 @@
 import { loadLessonMarkdown, loadLessonToys } from '../lib/graph-loader';
-import { renderInlineMath, renderLessonMarkdown } from '../lib/markdown';
+import { renderInlineMath, renderLessonMarkdown, renderTextWithMath } from '../lib/markdown';
 import { isDarkTheme } from '../lib/theme';
 import type { CategoryDef, EdgeType, GraphModel, ResolvedRelation, TopicMeta } from '../lib/types';
 
@@ -139,12 +139,12 @@ export class LessonReader {
             ${escapeHtml(cat?.title ?? topic.category)} &middot; ${stepBadge}
           </p>
           <h1>${escapeHtml(topic.title)}</h1>
-          <p class="subtitle">${escapeHtml(topic.summary)}</p>
+          <p class="subtitle">${renderTextWithMath(topic.summary)}</p>
           ${pathPillsHtml}
           <div class="meta-row">
             <span class="badge ${isLive ? 'badge-live' : 'badge-planned'}">${isLive ? 'Live Interactive Essay' : 'Planned Stub'}</span>
-            <span><strong>Metaphor:</strong> ${escapeHtml(topic.metaphor)}</span>
-            <span>${escapeHtml(topic.signatureVisual)}</span>
+            <span><strong>Metaphor:</strong> ${renderTextWithMath(topic.metaphor)}</span>
+            <span>${renderTextWithMath(topic.signatureVisual)}</span>
           </div>
         </header>
 
@@ -263,11 +263,11 @@ export class LessonReader {
           <div class="planned-stub-grid">
             <div>
               <strong>Physical Metaphor</strong>
-              <span>${escapeHtml(topic.metaphor)}</span>
+              <span>${renderTextWithMath(topic.metaphor)}</span>
             </div>
             <div>
               <strong>Planned Signature Visual</strong>
-              <span>${escapeHtml(topic.signatureVisual)}</span>
+              <span>${renderTextWithMath(topic.signatureVisual)}</span>
             </div>
             <div>
               <strong>Code Twins Target</strong>

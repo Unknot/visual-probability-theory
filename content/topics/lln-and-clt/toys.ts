@@ -1,4 +1,5 @@
 import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib/canvas';
+import { renderInlineMath } from '../../../src/lib/markdown';
 import { createLogFactorialTable, normalPdf } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
 import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
@@ -78,8 +79,8 @@ function exactExpMeanPdf(n: number, x: number): number {
 }
 
 const QUIZ_EXPLANATIONS: Record<string, string> = {
-  b: 'A fair coin has no memory—the next 100 flips still average around 50/50, which dilutes the early streak from 1.00 down to about 58/108 ≈ 0.537.',
-  c: 'Because margin of error shrinks like 1/√n, cutting it in half requires √n to double—which means quadrupling n from 100 to 400!',
+  b: 'A fair coin has no memory—the next 100 flips still average around 50/50, which dilutes the early streak from $1.00$ down to about $\\frac{58}{108} \\approx 0.537$.',
+  c: 'Because margin of error shrinks like $1/\\sqrt{n}$, cutting it in half requires $\\sqrt{n}$ to double—which means quadrupling $n$ from $100$ to $400$!',
 };
 
 export function mountToys(root: HTMLElement): () => void {
@@ -106,6 +107,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   let micDist = 'coin';
   let micN = 1;
+  let micEqKey = '';
   let micPlaying = !reducedMotion;
   let micAccum = 0;
   let micHold = 0;
@@ -513,9 +515,15 @@ export function mountToys(root: HTMLElement): () => void {
     slMicN.value = String(micN);
     valMicN.textContent = `n = ${micN}`;
     micReadout.textContent = `SE = σ/√n = ${se.toFixed(3)}`;
-    micEq.innerHTML =
-      `Wide-Angle: <strong>X̄<sub>${micN}</sub></strong> centered at μ = ${cfg.mu.toFixed(2)}, spread shrinking to SE = <strong>${se.toFixed(3)}</strong>` +
-      `<br>Microscope: <strong>Z<sub>${micN}</sub> = (X̄<sub>${micN}</sub> − ${cfg.mu.toFixed(2)}) / ${se.toFixed(3)}</strong> &rarr; locks onto <strong>N(0, 1)</strong> (width = 1.000)`;
+    const nextEqKey = `${micDist}|${micN}`;
+    if (nextEqKey !== micEqKey) {
+      micEqKey = nextEqKey;
+      const muStr = cfg.mu.toFixed(2);
+      const seStr = se.toFixed(3);
+      micEq.innerHTML =
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wide-Angle</span>${renderInlineMath(`\\bar{X}_{${micN}}`, false)} centered at ${renderInlineMath(`\\mu = ${muStr}`, false)}, spread ${renderInlineMath(`\\mathrm{SE} = \\sigma/\\sqrt{n} = \\mathbf{${seStr}}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Microscope</span>${renderInlineMath(`\\displaystyle Z_{${micN}} = \\frac{\\bar{X}_{${micN}} - ${muStr}}{${seStr}} \\longrightarrow \\mathcal{N}(0, 1)`, false)}</div>`;
+    }
   }
 
   micPresetBtns.forEach((btn) => {

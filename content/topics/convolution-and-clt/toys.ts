@@ -1,4 +1,5 @@
 import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib/canvas';
+import { renderInlineMath } from '../../../src/lib/markdown';
 import {
   convolveCenteredGrid,
   normalPdf,
@@ -43,8 +44,8 @@ const BIMODAL_SD = Math.sqrt(1 - BIMODAL_MU * BIMODAL_MU);
 const CAUCHY_GAMMA = 0.65;
 
 const QUIZ_EXPLANATIONS: Record<string, string> = {
-  b: 'A spike at +3 stamps a single copy of the bell curve centered at +3 (a Dirac delta is the "identity element" of convolution, just like multiplying by 1).',
-  a: 'Along any fixed total x + y = s, every +1 step in x forces a −1 step in y = s − x—tracing the anti-diagonal stripe across the outcome grid.',
+  b: 'A spike at $+3$ stamps a single copy of the bell curve centered at $+3$ (a Dirac delta is the identity element of convolution, just like multiplying by $1$).',
+  a: 'Along any fixed total $x + y = s$, every $+1$ step in $x$ forces a $-1$ step in $y = s - x$—tracing the anti-diagonal stripe across the outcome grid.',
 };
 
 interface StampSlice {
@@ -239,14 +240,14 @@ export function mountToys(root: HTMLElement): () => void {
   function updateConvLegend() {
     if (convMode === 'flip') {
       convLegend.innerHTML =
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue, 0.8)}"></span>Stationary f(x)</span>` +
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber, 0.8)}"></span>Flipped g(s &minus; x)</span>` +
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.purple, 0.75)}"></span>Exact product f(x)&middot;g(s&minus;x)</span>`;
+        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue, 0.8)}"></span>Stationary ${renderInlineMath('f(x)', false)}</span>` +
+        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber, 0.8)}"></span>Flipped ${renderInlineMath('g(s - x)', false)}</span>` +
+        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.purple, 0.75)}"></span>Exact product ${renderInlineMath('f(x)\\cdot g(s - x)', false)}</span>`;
     } else {
       convLegend.innerHTML =
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue, 0.55)}"></span>Stacked slices w<sub>k</sub>&middot;g(z&minus;u<sub>k</sub>)</span>` +
+        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue, 0.55)}"></span>Stacked slices ${renderInlineMath('w_k \\cdot g(z - u_k)', false)}</span>` +
         `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber, 0.9)}"></span>Newest slice</span>` +
-        `<span class="legend-item"><span class="swatch" style="height:2px;border-top:2px dashed ${rgba(T.purple, 1)};background:none;"></span>Exact (f * g)(z)</span>`;
+        `<span class="legend-item"><span class="swatch" style="height:2px;border-top:2px dashed ${rgba(T.purple, 1)};background:none;"></span>Exact ${renderInlineMath('(f * g)(z)', false)}</span>`;
     }
     syncConvSliderRange();
   }
@@ -410,8 +411,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const pairTerms = pairs.map((p) => `(${p.x}, ${p.y})`).join(' + ');
     diceEq.innerHTML =
-      `Diagonal <strong>x + y = ${diceS}</strong> has <strong>${pairs.length}</strong> cell${pairs.length === 1 ? '' : 's'}: ${pairTerms}` +
-      `<br>Total = &Sigma; P(X=x)&middot;P(Y=${diceS}&minus;x) = <strong>${activeProb.toFixed(4)}</strong> (${(activeProb * 100).toFixed(2)}%)`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Diagonal</span>${renderInlineMath(`x + y = ${diceS}`, false)}<span>(${pairs.length} cell${pairs.length === 1 ? '' : 's'}: ${pairTerms})</span></div>` +
+      `<div class="eq-bridge-row">${renderInlineMath(`\\displaystyle P(X+Y=${diceS}) = \\sum_{x+y=${diceS}} P(X=x)\\,P(Y=${diceS}-x) = \\mathbf{${activeProb.toFixed(4)}}`, false)}<span style="color:var(--muted)">(${(activeProb * 100).toFixed(2)}%)</span></div>`;
   }
 
   slDiceS.addEventListener('input', () => {

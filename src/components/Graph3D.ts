@@ -1,6 +1,7 @@
 import ForceGraph3D, { type ForceGraph3DInstance, type LinkObject, type NodeObject } from '3d-force-graph';
 import * as THREE from 'three';
 import { getThemeColors, observeResize, rgba } from '../lib/canvas';
+import { renderTextWithMath } from '../lib/markdown';
 import { createSeededRng } from '../lib/math';
 import { isDarkTheme, onThemeChange, prefersReducedMotion } from '../lib/theme';
 import type { CategoryDef, EdgeType, GraphModel, LearningPath, TopicMeta } from '../lib/types';
@@ -1291,8 +1292,8 @@ export class Graph3D {
         </div>
         <button type="button" class="graph-preview-close" id="preview-close-btn" aria-label="Close topic preview">&times;</button>
       </div>
-      <div class="graph-preview-metaphor">Metaphor: ${escapeHtml(topic.metaphor)}</div>
-      <p class="graph-preview-summary">${escapeHtml(topic.summary)}</p>
+      <div class="graph-preview-metaphor">Metaphor: ${renderTextWithMath(topic.metaphor)}</div>
+      <p class="graph-preview-summary">${renderTextWithMath(topic.summary)}</p>
       <div class="graph-preview-links">
         ${memberships.length ? `<div><strong>In Learning Paths</strong><div class="graph-chip-row">${pathChipsHtml}</div></div>` : ''}
         ${prereqs.length ? `<div><strong>Prerequisites</strong><div class="graph-chip-row">${chipList(prereqs)}</div></div>` : ''}

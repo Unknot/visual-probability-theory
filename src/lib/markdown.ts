@@ -18,6 +18,33 @@ export function renderInlineMath(tex: string, displayMode = false): string {
   }
 }
 
+function escapeHtmlText(s: string): string {
+  return s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function unescapeTexEntities(s: string): string {
+  return s
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+}
+
+/**
+ * HTML-escapes plain text and renders inline $...$ math expressions with KaTeX
+ * (skipping plain currency amounts like $1,000).
+ */
+export function renderTextWithMath(text: string): string {
+  const escaped = escapeHtmlText(text);
+  return escaped.replace(/(^|[^\\$])\$([^\s$][^$\n]*?[^\s$]|[^\s$0-9])\$/g, (m, lead: string, expr: string) => {
+    if (/^\d[\d,.\s]*$/.test(expr.trim())) return m;
+    return `${lead}${renderInlineMath(unescapeTexEntities(expr.trim()), false)}`;
+  });
+}
+
 /**
  * Renders Markdown (with embedded semantic HTML blocks for viz slots,
  * aha-boxes, quizzes, and code-twin drawers) while converting $$...$$ and
@@ -52,6 +79,9 @@ export function renderLessonMarkdown(md: string): string {
 
   let html = marked.parse(prepared, { async: false });
   if (typeof html !== 'string') html = '';
+
+  // Unescape literal \$ outside protected code/math blocks
+  html = html.replace(/\\\$/g, '$');
 
   // Restore protected code & KaTeX blocks (repeat in case nested)
   for (let pass = 0; pass < 2; pass++) {

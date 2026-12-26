@@ -1,4 +1,5 @@
 import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib/canvas';
+import { renderInlineMath } from '../../../src/lib/markdown';
 import { easeInOutCubic, lerp } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
 import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
@@ -49,8 +50,8 @@ const BAYES_PRESETS: Record<string, { pd: number; sens: number; fpr: number }> =
 };
 
 const QUIZ_EXPLANATIONS: Record<string, string> = {
-  b: 'Independence means crossing the wall of A does not change the conditional height of B: P(B | A) = P(B | not A). Disjoint events (zero overlap) are actually maximally dependent—if A happens, B becomes impossible!',
-  c: 'On a 1% rare disease, doubling the false-alarm rate from 5% to 10% nearly doubles the huge False Positive pool (4.95% → 9.90%) while True Positives stay at 0.95%. That drops P(D | +) from 16.1% down to 8.8%—even though sensitivity never budged!',
+  b: 'Independence means crossing the wall of $A$ does not change the conditional height of $B$: $P(B \\mid A) = P(B \\mid \\text{not } A)$. Disjoint events (zero overlap) are actually maximally dependent—if $A$ happens, $B$ becomes impossible!',
+  c: 'On a 1% rare disease, doubling the false-alarm rate from 5% to 10% nearly doubles the huge False Positive pool ($4.95\\% \\to 9.90\\%$) while True Positives stay at $0.95\\%$. That drops $P(D \\mid +)$ from $16.1\\%$ down to $8.8\\%$—even though sensitivity never budged!',
 };
 
 interface Dart {
@@ -268,9 +269,10 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     sqEq.innerHTML =
-      `P(A ∪ B) = P(A) + P(B) − P(A ∩ B) = <strong>${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} − ${m.pAB.toFixed(3)} = ${m.pUnion.toFixed(3)}</strong>` +
-      `<br>Independence check: P(A ∩ B) = <strong>${m.pAB.toFixed(3)}</strong> vs. P(A)·P(B) = <strong>${(m.pA * m.pB).toFixed(3)}</strong>` +
-      (m.isIndep ? ' &nbsp;<span style="color:var(--c-teal);font-weight:700">(match!)</span>' : '');
+      `<div class="eq-bridge-row">${renderInlineMath(`P(A \\cup B) = P(A) + P(B) - P(A \\cap B) = ${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} - ${m.pAB.toFixed(3)} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Independence</span>${renderInlineMath(`P(A \\cap B) = \\mathbf{${m.pAB.toFixed(3)}} \\quad\\text{vs.}\\quad P(A)\\cdot P(B) = \\mathbf{${(m.pA * m.pB).toFixed(3)}}`, false)}` +
+      (m.isIndep ? ' <span style="color:var(--c-teal);font-weight:700">(match!)</span>' : '') +
+      `</div>`;
   }
 
   function applySqPreset(key: string) {
@@ -471,13 +473,15 @@ export function mountToys(root: HTMLElement): () => void {
           : `Out of every 100 positive results, ~${Math.round(b.post * 100)} are truly D.`;
     ctx.fillText(bottomHint, w / 2, capY + 22);
 
-    const areaLine =
+    const areaTex =
       numPosTests === 1
-        ? `P(D | +) = TP / (TP + FP) = (${(b.pD * 100).toFixed(1)}% &times; ${(b.sens * 100).toFixed(1)}%) / (${(b.TP * 100).toFixed(2)}% + ${(b.FP * 100).toFixed(2)}%) = <strong>${(b.post * 100).toFixed(1)}%</strong>`
-        : `P(D | ${numPosTests}&times;+) = (p<sub>D</sub>&middot;sens<sup>${numPosTests}</sup>) / (p<sub>D</sub>&middot;sens<sup>${numPosTests}</sup> + (1&minus;p<sub>D</sub>)&middot;fpr<sup>${numPosTests}</sup>) = <strong>${(b.post * 100).toFixed(1)}%</strong>`;
+        ? `\\displaystyle P(D \\mid +) = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}} = \\frac{${(b.pD * 100).toFixed(1)}\\% \\times ${(b.sens * 100).toFixed(1)}\\%}{${(b.TP * 100).toFixed(2)}\\% + ${(b.FP * 100).toFixed(2)}\\%} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`
+        : `\\displaystyle P(D \\mid ${numPosTests}\\times{+}) = \\frac{p_D\\cdot\\mathrm{sens}^{${numPosTests}}}{p_D\\cdot\\mathrm{sens}^{${numPosTests}} + (1-p_D)\\cdot\\mathrm{fpr}^{${numPosTests}}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`;
+    const fmtDbTex = (v: number) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1)}\\text{ dB}`;
+    const dbTex = `e = ${fmtDbTex(b.priorDb)} + ${numPosTests}\\times(${fmtDbTex(b.stepDb)}) = \\mathbf{${fmtDbTex(b.postDb)}}`;
     bayesEq.innerHTML =
-      `${areaLine}` +
-      `<br>Jaynes evidence (dB): prior ${fmtDb(b.priorDb)} + ${numPosTests} &times; (${fmtDb(b.stepDb)}) = <strong>${fmtDb(b.postDb)}</strong> &nbsp;(0 dB = 50/50 odds)`;
+      `<div class="eq-bridge-row">${renderInlineMath(areaTex, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Jaynes (dB)</span>${renderInlineMath(dbTex, false)}<span style="font-size:0.78rem;color:var(--muted)">(0 dB = 50/50 odds)</span></div>`;
   }
 
   function animateScissors(target: 0 | 1) {

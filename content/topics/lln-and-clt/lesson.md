@@ -8,7 +8,7 @@
   </p>
   <p>
     Below, watch <strong>12 parallel universes</strong> of running averages unfold from
-    <code>n = 1</code> to <code>n = 600</code>. Then click
+    $n = 1$ to $n = 600$. Then click
     <strong>Cauchy (breaks!)</strong> to see what happens when a distribution has no finite
     mean—one rogue mega-jump hijacks the average even after 500 draws:
   </p>
@@ -29,8 +29,8 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-lln-hi"></span>Highlighted path</span>
         <span class="legend-item"><span class="swatch" id="sw-lln-bg"></span>11 other universes</span>
-        <span class="legend-item"><span class="swatch" id="sw-lln-band"></span>&plusmn;2&sigma;/&radic;n funnel</span>
-        <span class="legend-item"><span class="swatch" id="sw-lln-mu" style="height:2px;border-top:2px dashed;background:none;"></span>True mean &mu;</span>
+        <span class="legend-item"><span class="swatch" id="sw-lln-band"></span>$\pm 2\sigma/\sqrt{n}$ funnel</span>
+        <span class="legend-item"><span class="swatch" id="sw-lln-mu" style="height:2px;border-top:2px dashed;background:none;"></span>True mean $\mu$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -45,11 +45,11 @@
 
   <div class="aha-box">
     <span class="aha-label">Dilution vs. The Gambler&rsquo;s Fallacy</span>
-    After 8 Heads in a row (average = <code>1.00</code>), the next 100 flips don&rsquo;t
+    After 8 Heads in a row (average $= 1.00$), the next 100 flips don&rsquo;t
     need to produce 54 Tails to &ldquo;even the score.&rdquo; Even an ordinary 50 Heads and
-    50 Tails drags the running average down to <code>(8 + 50) / 108 = 0.537</code>.
+    50 Tails drags the running average down to $\frac{8 + 50}{108} = 0.537$.
     The <strong>sum</strong> wanders freely away from its expectation—it is only the
-    <strong>average</strong> (dividing by <em>n</em>) that gets pinched toward &mu;.
+    <strong>average</strong> (dividing by $n$) that gets pinched toward $\mu$.
   </div>
 
   <div class="aha-box">
@@ -114,9 +114,9 @@ abline(h = 0.5, lty = 2, col = "#D95F02", lwd = 2)</code></pre>
       <canvas id="canvas-microscope" class="viz-canvas" style="height: 305px;"
         aria-label="Side-by-side panels showing the exact sampling distribution of the sample mean collapsing to a spike at mu on the left, while the zoomed-in standardized version locks onto the Standard Normal bell on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-mic-dist"></span>Exact distribution of X&#772;<sub>n</sub> / Z<sub>n</sub></span>
+        <span class="legend-item"><span class="swatch" id="sw-mic-dist"></span>Exact distribution of $\bar{X}_n / Z_n$</span>
         <span class="legend-item"><span class="swatch" id="sw-mic-win"></span>Microscope zoom window</span>
-        <span class="legend-item"><span class="swatch" id="sw-mic-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal N(0,1)</span>
+        <span class="legend-item"><span class="swatch" id="sw-mic-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal $\mathcal{N}(0,1)$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -175,7 +175,7 @@ curve(dnorm(x), add = TRUE, col = "#D95F02", lwd = 2, lty = 2)</code></pre>
     Why does the microscope zoom by $\sqrt{n}$ instead of $n$? Because
     independent random errors partly cancel: the spread of the <strong>sum</strong> grows
     like $\sigma\sqrt{n}$, not $n\sigma$. When you divide by
-    <code>n</code> to take the average, you get $\sigma\sqrt{n} / n = \sigma/\sqrt{n}$.
+    $n$ to take the average, you get $\sigma\sqrt{n} / n = \sigma/\sqrt{n}$.
   </p>
   <p>
     That square root creates a steep practical tax on every poll,
@@ -186,7 +186,7 @@ curve(dnorm(x), add = TRUE, col = "#D95F02", lwd = 2, lty = 2)</code></pre>
 
   <div class="viz-stage">
     <div class="viz-header">
-      <span class="viz-title">Diminishing Returns of Sample Size &mdash; Margin of Error (2&sigma;/&radic;n)</span>
+      <span class="viz-title">Diminishing Returns of Sample Size &mdash; Margin of Error ($2\sigma/\sqrt{n}$)</span>
       <div class="viz-presets" role="group" aria-label="Sample size milestones">
         <button type="button" class="pill sq-btn" data-n="25">n = 25</button>
         <button type="button" class="pill sq-btn" data-n="100">n = 100</button>
@@ -269,7 +269,7 @@ data.frame(n = ns, exact_SE = 1 / sqrt(ns), sim_SE = round(sim_se, 3),
         200 people (2&times; the data).
       </button>
       <button type="button" class="quiz-opt" data-choice="c">
-        400 people (4&times; the data, because of 1/&radic;n).
+        400 people (4&times; the data, because of $1/\sqrt{n}$).
       </button>
     </div>
     <div class="quiz-feedback"></div>
