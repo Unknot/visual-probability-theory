@@ -1455,6 +1455,14 @@ details.r-code pre,
   border-radius: 2px;
 }
 
+.edge-line-dotted {
+  width: 18px;
+  height: 0;
+  background: none;
+  border-radius: 0;
+  border-top: 2.5px dotted var(--c-amber);
+}
+
 /* Preview card for clicked 3D node */
 .graph-preview-card {
   pointer-events: auto;

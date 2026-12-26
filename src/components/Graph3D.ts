@@ -172,6 +172,10 @@ export class Graph3D {
   private pathRailEl!: HTMLElement;
   private pathSelect!: HTMLSelectElement;
   private pathLegendLine!: HTMLElement;
+  private pathMaterials = new Map<GraphEdge, THREE.ShaderMaterial>();
+  private sharedPathTime = { value: 0 };
+  private dotRafId: number | null = null;
+  private lastDotTs: number | null = null;
 
   private activeCategory: string | null = null;
   private activePathId: string | null = null;
@@ -205,8 +209,10 @@ export class Graph3D {
         this.updateVisualStyles();
       }
       this.startLodLoop();
+      this.syncDotAnim();
     } else {
       this.stopLodLoop();
+      this.stopDotAnim();
       this.graph?.pauseAnimation();
     }
   }
@@ -261,6 +267,7 @@ export class Graph3D {
     }
     this.rebuildNodeLabels();
     this.updateVisualStyles();
+    this.syncDotAnim();
 
     if (notifyUrl) {
       this.cb.onPathChange?.(this.activePathId);
@@ -299,8 +306,13 @@ export class Graph3D {
 
   public destroy(): void {
     this.stopLodLoop();
+    this.stopDotAnim();
     this.offTheme?.();
     this.offResize?.();
+    for (const mat of this.pathMaterials.values()) {
+      mat.dispose();
+    }
+    this.pathMaterials.clear();
     this.graph?._destructor();
     this.graph = null;
   }
@@ -373,7 +385,7 @@ export class Graph3D {
             <span class="edge-key"><span class="edge-line" style="background:var(--c-purple);"></span>Bridge / Dual</span>
             <span class="edge-key"><span class="edge-line" style="background:var(--c-teal);"></span>Generalizes</span>
             <span class="edge-key"><span class="edge-line" style="background:var(--c-crimson);"></span>Breaks When</span>
-            <span class="edge-key"><span class="edge-line" id="graph-path-legend-line" style="background:var(--c-amber);"></span>Path Trail &rarr;</span>
+            <span class="edge-key"><span class="edge-line edge-line-dotted" id="graph-path-legend-line" style="border-top-color:var(--c-amber);"></span>Path Trail &rarr;</span>
           </div>
           <div class="graph-panel" style="font-size:0.72rem;color:var(--muted);">
             Drag to orbit &middot; Scroll to zoom &middot; Click node to inspect
@@ -421,7 +433,7 @@ export class Graph3D {
 
   private syncPathLegend(): void {
     if (!this.pathLegendLine) return;
-    this.pathLegendLine.style.background = this.getActivePathColor();
+    this.pathLegendLine.style.borderTopColor = this.getActivePathColor();
   }
 
   private renderPathRail(): void {
@@ -645,10 +657,29 @@ export class Graph3D {
         })
         .nodeThreeObject((node) => this.buildNodeObject(node))
         .linkVisibility((link) => !link.isPathEdge || link.pathId === this.activePathId)
+        .linkResolution(8)
         .linkCurvature((link) => (link.isPathEdge ? 0.16 : 0))
         .linkColor((link) => this.getLinkColor(link))
         .linkWidth((link) => this.getLinkWidth(link))
         .linkOpacity(0.88)
+        .linkMaterial((link) => this.getPathLinkMaterial(link) as unknown as THREE.Material)
+        .linkPositionUpdate((_obj, coords, link) => {
+          if (link.isPathEdge) {
+            const mat = this.pathMaterials.get(link);
+            if (mat) {
+              const curve = (link as GraphEdge & { __curve?: THREE.Curve<THREE.Vector3> }).__curve;
+              const len = curve
+                ? curve.getLength()
+                : Math.hypot(
+                    coords.end.x - coords.start.x,
+                    coords.end.y - coords.start.y,
+                    coords.end.z - coords.start.z,
+                  );
+              mat.uniforms.uLength.value = Math.max(10, len);
+            }
+          }
+          return false;
+        })
         .linkLabel((link) => {
           if (this.isActivePathEdge(link)) {
             const path = this.getActivePath();
@@ -661,10 +692,7 @@ export class Graph3D {
         .linkDirectionalArrowLength((link) => (this.isActivePathEdge(link) ? 10 : 0))
         .linkDirectionalArrowRelPos(0.56)
         .linkDirectionalArrowColor(() => this.getActivePathColor())
-        .linkDirectionalParticles((link) => (prefersReducedMotion() ? 0 : this.isActivePathEdge(link) ? 3 : 0))
-        .linkDirectionalParticleWidth(2.6)
-        .linkDirectionalParticleSpeed(0.006)
-        .linkDirectionalParticleColor(() => this.getActivePathColor())
+        .linkDirectionalParticles(0)
         .onNodeClick((node) => this.focusNode(node.id))
         .onNodeHover((node) => {
           this.hoveredNodeId = node?.id ?? null;
@@ -952,7 +980,7 @@ export class Graph3D {
   }
 
   private getLinkWidth(link: GraphEdge): number {
-    if (this.isActivePathEdge(link)) return 3.2;
+    if (this.isActivePathEdge(link)) return 2.8;
     if (link.isPathEdge) return 0;
     const focus = this.hoveredNodeId ?? this.selectedNodeId;
     if (focus) {
@@ -963,19 +991,71 @@ export class Graph3D {
     return 0.75;
   }
 
+  private getPathLinkMaterial(link: GraphEdge): THREE.Material | undefined {
+    if (!this.isActivePathEdge(link)) return undefined;
+    const colorHex = this.getActivePathColor();
+    const baseAlpha = isDarkTheme() ? 0.22 : 0.18;
+    let mat = this.pathMaterials.get(link);
+    if (!mat) {
+      mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex) },
+          uTime: this.sharedPathTime,
+          uLength: { value: 120 },
+          uBaseAlpha: { value: baseAlpha },
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uTime;
+          uniform float uLength;
+          uniform float uBaseAlpha;
+          varying vec2 vUv;
+          void main() {
+            float dist = vUv.x * uLength;
+            float period = 10.5;
+            float phase = fract(dist / period - uTime * 1.15);
+            float dotMask = smoothstep(0.10, 0.24, phase) * (1.0 - smoothstep(0.60, 0.74, phase));
+            float alpha = mix(uBaseAlpha, 0.96, dotMask);
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
+      });
+      this.pathMaterials.set(link, mat);
+    } else {
+      mat.uniforms.uColor.value.set(colorHex);
+      mat.uniforms.uBaseAlpha.value = baseAlpha;
+    }
+    return mat;
+  }
+
   private syncLinkAccessors(): void {
     if (!this.graph) return;
     const pCol = this.getActivePathColor();
+    const baseAlpha = isDarkTheme() ? 0.22 : 0.18;
+    for (const mat of this.pathMaterials.values()) {
+      mat.uniforms.uColor.value.set(pCol);
+      mat.uniforms.uBaseAlpha.value = baseAlpha;
+    }
     this.graph
       .linkVisibility((l) => !l.isPathEdge || l.pathId === this.activePathId)
       .linkCurvature((l) => (l.isPathEdge ? 0.16 : 0))
       .linkColor((l) => this.getLinkColor(l))
       .linkWidth((l) => this.getLinkWidth(l))
+      .linkMaterial((l) => this.getPathLinkMaterial(l) as unknown as THREE.Material)
       .linkDirectionalArrowLength((l) => (this.isActivePathEdge(l) ? 10 : 0))
       .linkDirectionalArrowRelPos(0.56)
       .linkDirectionalArrowColor(() => pCol)
-      .linkDirectionalParticles((l) => (prefersReducedMotion() ? 0 : this.isActivePathEdge(l) ? 3 : 0))
-      .linkDirectionalParticleColor(() => pCol);
+      .linkDirectionalParticles(0);
   }
 
   private updateVisualStyles(): void {
@@ -1160,6 +1240,39 @@ export class Graph3D {
     if (this.lodTimer !== null) {
       window.clearInterval(this.lodTimer);
       this.lodTimer = null;
+    }
+  }
+
+  private syncDotAnim(): void {
+    if (this.visible && this.activePathId !== null && !prefersReducedMotion()) {
+      this.startDotAnim();
+    } else {
+      this.stopDotAnim();
+    }
+  }
+
+  private startDotAnim(): void {
+    if (this.dotRafId !== null) return;
+    this.lastDotTs = null;
+    const tick = (ts: number) => {
+      if (!this.visible || !this.activePathId || prefersReducedMotion()) {
+        this.stopDotAnim();
+        return;
+      }
+      if (this.lastDotTs === null) this.lastDotTs = ts;
+      const dt = Math.min(0.05, (ts - this.lastDotTs) / 1000);
+      this.lastDotTs = ts;
+      this.sharedPathTime.value += dt;
+      this.dotRafId = requestAnimationFrame(tick);
+    };
+    this.dotRafId = requestAnimationFrame(tick);
+  }
+
+  private stopDotAnim(): void {
+    if (this.dotRafId !== null) {
+      cancelAnimationFrame(this.dotRafId);
+      this.dotRafId = null;
+      this.lastDotTs = null;
     }
   }
 }
