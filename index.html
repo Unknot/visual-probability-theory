@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visual Probability — Interactive Intuition for Statistics &amp; ML</title>
+  <link rel="stylesheet" href="shared/styles.css" />
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('vp-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-nav">
+    <div class="site-nav-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>Visual Probability</span>
+      </a>
+      <div class="nav-right">
+        <a class="nav-link" href="chapters/01-area-and-scissors.html">Ch. 1</a>
+        <a class="nav-link" href="chapters/04-convolution-and-clt.html">Ch. 4</a>
+        <a class="nav-link" href="chapters/05-lln-and-clt.html">Ch. 5</a>
+        <a class="nav-link" href="MASTER_BLUEPRINT.md">Blueprint</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme">
+          <span id="theme-icon" aria-hidden="true">◐</span>
+          <span id="theme-label">Theme</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">Interactive Web Essays &middot; R Course Companion</p>
+      <h1>Probability, Built So You Can <em>See</em> Why It Had to Be True</h1>
+      <p class="subtitle">
+        A browser-first collection of visual, hands-on essays inspired by
+        <em>Visual Complex Analysis</em>, built alongside <em>Introduction to Statistics
+        and Machine Learning with Applications in R</em>. Minimal calculus, zero black boxes,
+        and every picture paired with a few lines of base R.
+      </p>
+      <div class="meta-row">
+        <span>9 planned chapters</span>
+        <span>3 live interactive prototypes</span>
+        <span>Offline-first &middot; no build step</span>
+      </div>
+    </section>
+
+    <section class="container-wide">
+      <div class="principles">
+        <div class="principle-card">
+          <strong>1. Picture Before Symbol</strong>
+          <span>Interact with the geometric picture first so every formula reads like a summary of what you already saw.</span>
+        </div>
+        <div class="principle-card">
+          <strong>2. One Physical Metaphor</strong>
+          <span>Area for probability, scissors for conditioning, a seesaw for expectation, jittered shadows for the CLT.</span>
+        </div>
+        <div class="principle-card">
+          <strong>3. Minimal Calculus, Zero Lies</strong>
+          <span>Accessible to undergrad and ML learners while staying honest about where approximations break.</span>
+        </div>
+        <div class="principle-card">
+          <strong>4. A 5-Line R Twin</strong>
+          <span>Every visual stage tucks its clean base-R counterpart into a collapsible drawer ready to run in class.</span>
+        </div>
+      </div>
+
+      <h2>Chapter Roadmap</h2>
+      <div class="chapter-grid">
+        <article class="chapter-card is-live">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 01</span>
+            <span class="badge badge-live">Live Prototype</span>
+          </div>
+          <h3>Probability as Area &amp; Conditioning as Scissors</h3>
+          <p>
+            See independence as a flat horizontal line inside a unit square, cut away impossible
+            outcomes with animated Bayes scissors, and test exact areas with a Monte Carlo dartboard.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Class 1</span>
+            <a class="btn-primary" href="chapters/01-area-and-scissors.html">Open essay &rarr;</a>
+          </div>
+        </article>
+
+        <article class="chapter-card">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 02</span>
+            <span class="badge badge-planned">Planned</span>
+          </div>
+          <h3>Random Variables as Mass &amp; Expectation as a Balance Beam</h3>
+          <p>
+            Slide weights on a physical seesaw to find the fulcrum <code>E[X]</code>, feel variance
+            as moment of inertia, and see why independent SDs combine like Pythagoras.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Class 2</span>
+            <span>Balance beam toy</span>
+          </div>
+        </article>
+
+        <article class="chapter-card">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 03</span>
+            <span class="badge badge-planned">Planned</span>
+          </div>
+          <h3>The Zoo Isn't Random: Stories Behind Classic Distributions</h3>
+          <p>
+            Connect Binomial, Poisson, Exponential, and Gamma on one live timeline of random hits,
+            and meet the Logistic bell as the Normal curve's closed-form twin.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Classes 2–3</span>
+            <span>Timeline &amp; twin bells</span>
+          </div>
+        </article>
+
+        <article class="chapter-card is-live">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 04</span>
+            <span class="badge badge-live">Live Prototype</span>
+          </div>
+          <h3>What Really Is a Convolution? (From Dice to the CLT)</h3>
+          <p>
+            See <code>g(s&minus;x)</code> as a two-dice diagonal, switch between <em>Flip &amp; Slide</em>
+            and <em>Stamp &amp; Stack</em>, and watch repeated convolutions melt into the Normal bell
+            (while Cauchy drifts away).
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Class 3</span>
+            <a class="btn-primary" href="chapters/04-convolution-and-clt.html">Open essay &rarr;</a>
+          </div>
+        </article>
+
+        <article class="chapter-card is-live">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 05</span>
+            <span class="badge badge-live">Live Prototype</span>
+          </div>
+          <h3>The Law of Large Numbers &amp; the CLT Microscope</h3>
+          <p>
+            Watch 12 running averages dilute toward &mu; (except Cauchy!), compare the wide-angle
+            LLN camera against the <code>&radic;n&times;</code> CLT microscope, and feel the
+            4&times; square-root tax.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Class 3</span>
+            <a class="btn-primary" href="chapters/05-lln-and-clt.html">Open essay &rarr;</a>
+          </div>
+        </article>
+
+        <article class="chapter-card">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 06</span>
+            <span class="badge badge-planned">Planned</span>
+          </div>
+          <h3>The Periodic Table of Limit Laws</h3>
+          <p>
+            Idealized attractors for adding (<em>&alpha;</em>-stable), maximizing (Gumbel, Fr&eacute;chet,
+            Weibull), and multiplying (Log-Normal)—plus a glimpse at ergodic mixing speed.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Explorer</span>
+            <span>Attractor explorer</span>
+          </div>
+        </article>
+
+        <article class="chapter-card">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 07</span>
+            <span class="badge badge-planned">Planned</span>
+          </div>
+          <h3>Turning Probability Backwards: Likelihood &amp; Surprise</h3>
+          <p>
+            Slice one 2D surface two ways (Probability vs. Likelihood), feel <code>&minus;log p</code>
+            as bankruptcy surprise, and zoom into smooth peaks to watch Normal bells appear.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Classes 3, 4 &amp; 10</span>
+            <span>Dual slice &amp; meter</span>
+          </div>
+        </article>
+
+        <article class="chapter-card">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 08</span>
+            <span class="badge badge-planned">Planned</span>
+          </div>
+          <h3>Uncertainty in Estimates: Interval Rainstorms &amp; Shuffles</h3>
+          <p>
+            Drop 100 confidence-interval nets onto a fixed true parameter and build permutation null
+            worlds by shuffling labels live before touching a <em>t</em>-table.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Classes 3–5</span>
+            <span>CI rain &amp; shuffler</span>
+          </div>
+        </article>
+
+        <article class="chapter-card">
+          <div class="chapter-card-top">
+            <span class="ch-num">Chapter 09</span>
+            <span class="badge badge-planned">Planned</span>
+          </div>
+          <h3>Probability Meets Decisions: Regression, Odds &amp; ROC</h3>
+          <p>
+            Slide a latent stress bell past a cliff to birth the logistic S-curve, then drag a
+            cutoff across overlapping class bells to trace confusion matrices and ROC/AUC live.
+          </p>
+          <div class="chapter-card-meta">
+            <span>Tie-in: Classes 6–10</span>
+            <span>Threshold sweeper</span>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Visual Probability &middot; Companion to <em>Introduction to Statistics &amp; ML with R</em></span>
+    <span>Curriculum specs: <a href="MASTER_BLUEPRINT.md">MASTER_BLUEPRINT.md</a></span>
+  </footer>
+
+  <script>
+    (() => {
+      const btn = document.getElementById('theme-toggle');
+      const label = document.getElementById('theme-label');
+      const icon = document.getElementById('theme-icon');
+
+      function syncThemeUI() {
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        label.textContent = dark ? 'Light' : 'Dark';
+        icon.textContent = dark ? '☀' : '☾';
+      }
+
+      btn.addEventListener('click', () => {
+        const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+        if (nextDark) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+        try {
+          localStorage.setItem('vp-theme', nextDark ? 'dark' : 'light');
+        } catch (_) {}
+        syncThemeUI();
+        window.dispatchEvent(new CustomEvent('themechange'));
+      });
+
+      syncThemeUI();
+    })();
+  </script>
+</body>
+</html>

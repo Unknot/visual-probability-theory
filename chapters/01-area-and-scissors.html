@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chapter 1: Probability as Area &amp; Conditioning as Scissors — Visual Probability</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('vp-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-nav">
+    <div class="site-nav-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>Visual Probability</span>
+      </a>
+      <div class="nav-right">
+        <a class="nav-link" href="../index.html">&larr; All Chapters</a>
+        <a class="nav-link" href="04-convolution-and-clt.html">Ch. 4</a>
+        <a class="nav-link" href="05-lln-and-clt.html">Ch. 5</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme">
+          <span id="theme-icon" aria-hidden="true">◐</span>
+          <span id="theme-label">Theme</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <article>
+      <header class="hero">
+        <p class="eyebrow">Chapter 01 &middot; Live Prototype &middot; Class 1 Companion</p>
+        <h1>Probability as Area &amp; Conditioning as Scissors</h1>
+        <p class="subtitle">
+          Before memorizing a single identity—union, independence, or Bayes' theorem—picture the
+          entire universe of outcomes as a <strong>1 &times; 1 square of area 1</strong>. Almost
+          every rule in introductory probability becomes plain geometry.
+        </p>
+        <div class="meta-row">
+          <span>3 interactive toys</span>
+          <span>2 intuition checks</span>
+          <span>Base R twins included</span>
+        </div>
+      </header>
+
+      <!-- SECTION 1 -->
+      <section class="prose">
+        <h2><span class="sec-num">1.1</span>The Unit-Square Universe &amp; What Independence Looks Like</h2>
+        <p>
+          Think of all possible outcomes &Omega; as a flat square with width <strong>1</strong>
+          and height <strong>1</strong>. An <strong>event</strong> is just a painted region inside
+          it, and its <strong>probability</strong> is its area.
+        </p>
+        <p>
+          Paint Event <em>A</em> as a vertical slab of width <code>P(A)</code> on the left. Now
+          paint Event <em>B</em> across the square—with height <code>P(B | A)</code> inside
+          <em>A</em> and height <code>P(B | not A)</code> outside <em>A</em>. Drag the sliders
+          below and watch the wall between <em>A</em> and <em>not A</em>:
+        </p>
+
+        <div class="viz-stage">
+          <div class="viz-header">
+            <span class="viz-title">Interactive Unit Square &mdash; Overlap, Union &amp; Independence</span>
+            <div class="viz-presets">
+              <button type="button" class="pill" id="sq-indep-btn">Snap to Independent</button>
+            </div>
+          </div>
+          <div class="viz-body">
+            <div class="viz-presets" style="margin-bottom: 0.65rem;" role="group" aria-label="Real-world examples">
+              <button type="button" class="pill sq-preset" data-sq="rain_umbrella" aria-pressed="true">Rain &amp; Umbrella</button>
+              <button type="button" class="pill sq-preset" data-sq="coin_die" aria-pressed="false">Coin &amp; Die</button>
+              <button type="button" class="pill sq-preset" data-sq="hearts_face" aria-pressed="false">Hearts &amp; Face Card</button>
+              <button type="button" class="pill sq-preset" data-sq="student_bal" aria-pressed="false">Student &amp; Balance</button>
+              <button type="button" class="pill sq-preset" data-sq="disjoint" aria-pressed="false">Disjoint (Roll 1–2 vs 5–6)</button>
+            </div>
+            <p id="sq-scenario" style="font-size:0.84rem;color:var(--muted);margin:0 0 0.55rem;line-height:1.45;"></p>
+            <canvas id="canvas-square" class="viz-canvas" style="height: 280px;"
+              aria-label="Unit square showing Event A, Event B, their intersection, union, and independence step"></canvas>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" id="sw-a"></span>A only</span>
+              <span class="legend-item"><span class="swatch" id="sw-b"></span>B only</span>
+              <span class="legend-item"><span class="swatch" id="sw-ab"></span>A &cap; B (overlap)</span>
+              <span class="legend-item"><span class="swatch" id="sw-neither"></span>Neither</span>
+            </div>
+          </div>
+          <div class="viz-controls">
+            <div class="control-item">
+              <div class="control-label"><span>Width P(A)</span><span class="control-val" id="val-pa">0.30</span></div>
+              <input id="sl-pa" type="range" min="0.10" max="0.90" step="0.01" value="0.30" />
+            </div>
+            <div class="control-item">
+              <div class="control-label"><span>Height P(B | A)</span><span class="control-val" id="val-pba">0.85</span></div>
+              <input id="sl-pba" type="range" min="0.00" max="0.95" step="0.01" value="0.85" />
+            </div>
+            <div class="control-item">
+              <div class="control-label"><span>Height P(B | not A)</span><span class="control-val" id="val-pbna">0.10</span></div>
+              <input id="sl-pbna" type="range" min="0.00" max="0.95" step="0.01" value="0.10" />
+            </div>
+          </div>
+          <div class="eq-bridge" id="sq-eq"></div>
+        </div>
+
+        <div class="aha-box">
+          <span class="aha-label">The Visual Definition of Independence</span>
+          Events <em>A</em> and <em>B</em> are <strong>independent</strong> precisely when
+          there is <strong>no step</strong> in the roof of <em>B</em> as you cross the wall of
+          <em>A</em>: <code>P(B | A) = P(B | not A)</code>. Learning that you landed inside
+          <em>A</em> does not raise or lower the ceiling of <em>B</em>—and the overlap rectangle
+          immediately has area <code>width &times; height = P(A) &middot; P(B)</code>.
+        </div>
+
+        <div class="principles" style="margin: 1.25rem 0 1.4rem;">
+          <div class="principle-card">
+            <strong style="color: var(--c-teal);">Independent (Flat Roof)</strong>
+            <span><strong>Coin &amp; Die:</strong> Heads doesn&rsquo;t touch the die (33% vs 33%).<br />
+            <strong>Hearts &amp; Face Card:</strong> 3 of 13 Hearts are face cards (23%), and 9 of 39 non-Hearts are too (23%).</span>
+          </div>
+          <div class="principle-card">
+            <strong style="color: var(--c-amber);">Dependent (Stepped Roof)</strong>
+            <span><strong>Rain &amp; Umbrella:</strong> Huge jump up (85% vs 10%).<br />
+            <strong>Student &amp; Balance:</strong> In <code>Default</code>, students carry balances &gt;&nbsp;$1,000 more often (49% vs 28%) &mdash; the exact link behind Class&nbsp;10&rsquo;s Simpson&rsquo;s Paradox.</span>
+          </div>
+          <div class="principle-card">
+            <strong style="color: var(--c-crimson);">Disjoint &ne; Independent!</strong>
+            <span><strong>Roll 1–2 vs 5–6:</strong> Zero overlap creates a <em>cliff</em> from 0% to 50%. Knowing you rolled 1–2 tells you with 100% certainty that 5–6 is impossible!</span>
+          </div>
+        </div>
+
+        <p>
+          Notice the union rule too: if you simply added <code>P(A) + P(B)</code>, you would paint
+          the dark overlap rectangle <strong>twice</strong>. Subtracting <code>P(A &cap; B)</code>
+          once is literally scraping off the second coat of paint.
+        </p>
+
+        <details class="r-code">
+          <summary>In R &mdash; Verify the unit-square identities by simulation (6 lines)</summary>
+<pre><code>set.seed(1); n &lt;- 200000
+A &lt;- runif(n) &lt; 0.40                         # left slab: width P(A)
+B &lt;- ifelse(A, runif(n) &lt; 0.70,              # height inside A: P(B | A)
+               runif(n) &lt; 0.25)              # height outside A: P(B | not A)
+c(P_A = mean(A), P_B = mean(B),
+  P_A_and_B = mean(A &amp; B),
+  P_A_or_B  = mean(A | B),                   # = P(A) + P(B) - P(A &amp; B)
+  Check_Sum = mean(A) + mean(B) - mean(A &amp; B))</code></pre>
+        </details>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section class="prose">
+        <h2><span class="sec-num">1.2</span>Conditioning as Scissors: Bayes' Theorem Without Memorizing</h2>
+        <p>
+          Most people hate Bayes' theorem because it looks like an arbitrary fraction to memorize.
+          In the unit square, it isn't a formula at all—it is a pair of <strong>scissors</strong>.
+        </p>
+        <p>
+          Suppose a rare condition <em>D</em> affects only <strong>1%</strong> of people, and a
+          screening test catches <strong>95%</strong> of true cases (sensitivity) while falsely
+          flagging <strong>5%</strong> of healthy people (false-alarm rate). When a patient tests
+          <strong>positive (+)</strong>, all you do is:
+        </p>
+        <ol>
+          <li><strong>Cut away and throw out</strong> every negative outcome (where the test stayed silent).</li>
+          <li><strong>Ask what share of the surviving positive area</strong> is actually <em>D</em>.</li>
+        </ol>
+
+        <div class="viz-stage">
+          <div class="viz-header">
+            <span class="viz-title">Bayes' Scissors &mdash; Slice Away Negatives, Zoom Into Positives</span>
+            <div class="viz-presets" role="group" aria-label="Preset scenarios">
+              <button type="button" class="pill preset-btn" data-preset="med" aria-pressed="true">Medical (1%)</button>
+              <button type="button" class="pill preset-btn" data-preset="default" aria-pressed="false">Default (3.3%)</button>
+              <button type="button" class="pill preset-btn" data-preset="fraud" aria-pressed="false">Fraud (0.5%)</button>
+            </div>
+          </div>
+          <div class="viz-body">
+            <canvas id="canvas-bayes" class="viz-canvas" style="height: 280px;"
+              aria-label="Animated unit square demonstrating Bayes' theorem by cutting away negative test regions and expanding true and false positives into a 100 percent posterior bar"></canvas>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" id="sw-tp"></span>True Positive (D &amp; +)</span>
+              <span class="legend-item"><span class="swatch" id="sw-fp"></span>False Positive (no D &amp; +)</span>
+              <span class="legend-item"><span class="swatch" id="sw-neg"></span>Cut away (&minus; test)</span>
+            </div>
+          </div>
+          <div class="viz-actions">
+            <div class="action-group">
+              <button type="button" class="btn-primary" id="scissors-btn" aria-pressed="false">
+                &#9986; Apply Scissors: Condition on (+)
+              </button>
+            </div>
+            <div class="viz-readout" id="bayes-readout"></div>
+          </div>
+          <div class="viz-controls">
+            <div class="control-item">
+              <div class="control-label"><span>Base Rate P(D)</span><span class="control-val" id="val-pd">1.0%</span></div>
+              <input id="sl-pd" type="range" min="0.5" max="50" step="0.1" value="1.0" />
+            </div>
+            <div class="control-item">
+              <div class="control-label"><span>Sensitivity P(+ | D)</span><span class="control-val" id="val-sens">95.0%</span></div>
+              <input id="sl-sens" type="range" min="50" max="99.9" step="0.1" value="95.0" />
+            </div>
+            <div class="control-item">
+              <div class="control-label"><span>False Alarm P(+ | not D)</span><span class="control-val" id="val-fpr">5.0%</span></div>
+              <input id="sl-fpr" type="range" min="0.5" max="30" step="0.1" value="5.0" />
+            </div>
+          </div>
+          <div class="eq-bridge" id="bayes-eq"></div>
+        </div>
+
+        <div class="aha-box">
+          <span class="aha-label">Why Base-Rate Neglect Tricks Humans</span>
+          Look at the <strong>Medical (1%)</strong> preset before you press the scissors: the
+          crimson <em>D</em> slab is razor-thin (1% wide), while the healthy region is <strong>99%
+          wide</strong>. Even a tiny 5% slice off a gigantic 99% block creates a much bigger area
+          of false alarms (<code>4.95%</code>) than a 95% slice off a tiny 1% block (<code>0.95%</code>).
+          When you press the scissors, that imbalance hits you right between the eyes—exact
+          posterior precision is only <strong>16.1%</strong>!
+        </div>
+
+        <p>
+          Try clicking the <strong>Default (3.3%)</strong> preset right after—it's the exact same
+          geometry behind Class 10's warning that high ROC-AUC can still hide low Precision when
+          defaults or frauds are rare.
+        </p>
+
+        <details class="r-code">
+          <summary>In R &mdash; Bayes' scissors in 5 lines</summary>
+<pre><code>p_D  &lt;- 0.01;  sens &lt;- 0.95;  fpr &lt;- 0.05
+TP   &lt;- p_D * sens                    # surviving true-positive area
+FP   &lt;- (1 - p_D) * fpr               # surviving false-positive area
+P_pos &lt;- TP + FP                      # total area left after scissors
+P_D_given_pos &lt;- TP / P_pos           # 0.1610 (16.1%)</pre>
+        </details>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section class="prose">
+        <h2><span class="sec-num">1.3</span>Area Equals Long-Run Frequency: The Monte Carlo Dartboard</h2>
+        <p>
+          So far, probability has been static paint. Where does randomness come in? Imagine
+          throwing blindfolded darts uniformly onto the exact same unit square from Section 1.2.
+          Because every spot is equally likely, the <strong>fraction of positive darts that land in
+          the True Positive strip</strong> must settle onto the exact geometric ratio
+          <code>P(D | +)</code>.
+        </p>
+        <p>
+          This dartboard is synced live with your sliders above—adjust the Base Rate or False
+          Alarm rate, then rain darts to watch simulation chase geometry:
+        </p>
+
+        <div class="viz-stage">
+          <div class="viz-header">
+            <span class="viz-title">Monte Carlo Dartboard &mdash; Live Convergence to Exact Area</span>
+            <span class="viz-readout" id="mc-readout">0 darts</span>
+          </div>
+          <div class="viz-body">
+            <canvas id="canvas-mc" class="viz-canvas" style="height: 270px;"
+              aria-label="Split canvas showing random darts landing on the Bayes unit square on the left and the running empirical fraction P-hat(D given positive) converging to the exact area ratio on the right"></canvas>
+          </div>
+          <div class="viz-actions">
+            <div class="action-group">
+              <button type="button" class="btn-secondary" id="mc-10">+10 Darts</button>
+              <button type="button" class="btn-secondary" id="mc-250">+250 Darts</button>
+              <button type="button" class="btn-secondary" id="mc-auto" aria-pressed="false">Auto-Rain</button>
+              <button type="button" class="btn-secondary" id="mc-reset">Reset</button>
+            </div>
+            <div class="viz-readout" id="mc-estimate">Waiting for positive darts&hellip;</div>
+          </div>
+        </div>
+
+        <p>
+          Notice how wildly <code>P&#770;(D | +)</code> jumps during the first few dozen darts
+          (especially when <em>D</em> is rare and positive hits trickle in slowly!), then tightens
+          calmly onto the dashed theoretical line as the sample grows. That shrinking wobble is the
+          foreshadowing of <strong>Chapter 4 (CLT &amp; Standard Error)</strong>.
+        </p>
+
+        <details class="r-code">
+          <summary>In R &mdash; Throw 50,000 darts in 7 lines</summary>
+<pre><code>set.seed(42); n &lt;- 50000
+p_D &lt;- 0.01; sens &lt;- 0.95; fpr &lt;- 0.05
+D   &lt;- runif(n) &lt; p_D                         # x-coordinate: true status
+pos &lt;- ifelse(D, runif(n) &lt; sens,             # y-coordinate inside D
+                 runif(n) &lt; fpr)              # y-coordinate outside D
+mean(D[pos])                                  # filter to (+) darts, take share in D!
+# Exact area ratio: (p_D * sens) / (p_D * sens + (1 - p_D) * fpr)</code></pre>
+        </details>
+      </section>
+
+      <!-- SECTION 4 -->
+      <section class="prose">
+        <h2><span class="sec-num">1.4</span>Check Your Intuition</h2>
+        <p>
+          Two quick sanity checks—try answering from the <em>picture in your head</em> before
+          clicking:
+        </p>
+
+        <div class="quiz-card" data-answer="b">
+          <p class="quiz-q">
+            1. In the Unit Square from Section 1.1, which visual feature proves that Events
+            <em>A</em> and <em>B</em> are <strong>independent</strong>?
+          </p>
+          <div class="quiz-options">
+            <button type="button" class="quiz-opt" data-choice="a">
+              The two events have the exact same total area: <code>P(A) = P(B)</code>.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="b">
+              The top edge of <em>B</em> runs straight across the wall of <em>A</em> with no step up or down.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="c">
+              Events <em>A</em> and <em>B</em> do not overlap at all (<code>P(A &cap; B) = 0</code>).
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-card" data-answer="c">
+          <p class="quiz-q">
+            2. On the rare <strong>Medical (1%)</strong> preset (95% sensitivity, 5% false alarm),
+            suppose a cheaper lab kit accidentally <strong>doubles the false-alarm rate</strong>
+            from 5% to 10%. Roughly what happens to <code>P(D | +)</code>?
+          </p>
+          <div class="quiz-options">
+            <button type="button" class="quiz-opt" data-choice="a">
+              It drops slightly, from 16% to about 14%.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="b">
+              It barely changes because sensitivity is still 95%.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="c">
+              It gets cut nearly in half, from ~16% down to ~9%.
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <a href="../index.html">&larr; Back to Visual Probability Roadmap</a>
+    <a href="04-convolution-and-clt.html">Chapter 4: What Really Is a Convolution? &rarr;</a>
+  </footer>
+
+  <script>
+  (() => {
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // -------------------------------------------------------------------------
+    // Theme helper (syncs CSS variables to Canvas 2D colors cleanly)
+    // -------------------------------------------------------------------------
+    function parseColor(str, fallback) {
+      if (!str) return fallback;
+      const s = str.trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+      if (hex) {
+        let h = hex[1];
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+      const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(s);
+      if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+      return fallback;
+    }
+
+    function rgba(rgb, a) {
+      return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+    }
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return {
+        dark,
+        fg: parseColor(cs.getPropertyValue('--fg'), dark ? [232, 235, 240] : [28, 29, 33]),
+        muted: parseColor(cs.getPropertyValue('--muted'), dark ? [166, 176, 192] : [88, 93, 104]),
+        surface: parseColor(cs.getPropertyValue('--surface'), dark ? [25, 30, 40] : [242, 240, 232]),
+        border: parseColor(cs.getPropertyValue('--border'), dark ? [44, 52, 68] : [221, 216, 204]),
+        blue: parseColor(cs.getPropertyValue('--c-blue'), dark ? [78, 165, 224] : [31, 120, 180]),
+        amber: parseColor(cs.getPropertyValue('--c-amber'), dark ? [240, 138, 56] : [217, 95, 2]),
+        teal: parseColor(cs.getPropertyValue('--c-teal'), dark ? [52, 195, 154] : [27, 158, 119]),
+        crimson: parseColor(cs.getPropertyValue('--c-crimson'), dark ? [232, 102, 87] : [192, 57, 43]),
+        purple: parseColor(cs.getPropertyValue('--c-purple'), dark ? [161, 136, 220] : [106, 81, 163]),
+      };
+    }
+
+    let T = getThemeColors();
+
+    // Theme toggle button
+    const themeBtn = document.getElementById('theme-toggle');
+    const themeLabel = document.getElementById('theme-label');
+    const themeIcon = document.getElementById('theme-icon');
+    function syncThemeBtn() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      themeLabel.textContent = dark ? 'Light' : 'Dark';
+      themeIcon.textContent = dark ? '☀' : '☾';
+    }
+    themeBtn.addEventListener('click', () => {
+      const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      if (nextDark) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+      try { localStorage.setItem('vp-theme', nextDark ? 'dark' : 'light'); } catch (_) {}
+      syncThemeBtn();
+      T = getThemeColors();
+      syncSwatches();
+      drawAll();
+    });
+    syncThemeBtn();
+
+    function fitCanvas(canvas, cssH) {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(260, Math.floor(rect.width));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h: cssH };
+    }
+
+    // Swatch sync
+    function syncSwatches() {
+      document.getElementById('sw-a').style.background = rgba(T.blue, 0.35);
+      document.getElementById('sw-b').style.background = rgba(T.amber, 0.40);
+      document.getElementById('sw-ab').style.background = rgba(T.purple, 0.72);
+      document.getElementById('sw-neither').style.background = rgba(T.surface, 1);
+      document.getElementById('sw-neither').style.border = `1px solid ${rgba(T.border, 1)}`;
+      document.getElementById('sw-tp').style.background = rgba(T.crimson, 0.85);
+      document.getElementById('sw-fp').style.background = rgba(T.amber, 0.70);
+      document.getElementById('sw-neg').style.background = rgba(T.muted, 0.22);
+    }
+
+    // -------------------------------------------------------------------------
+    // TOY 1: Unit Square & Independence Wall
+    // -------------------------------------------------------------------------
+    const slPA = document.getElementById('sl-pa');
+    const slPBA = document.getElementById('sl-pba');
+    const slPBnA = document.getElementById('sl-pbna');
+    const valPA = document.getElementById('val-pa');
+    const valPBA = document.getElementById('val-pba');
+    const valPBnA = document.getElementById('val-pbna');
+    const sqEq = document.getElementById('sq-eq');
+    const sqCanvas = document.getElementById('canvas-square');
+
+    function getSquareMetrics() {
+      const pA = Number(slPA.value);
+      const pBA = Number(slPBA.value);
+      const pBnA = Number(slPBnA.value);
+      const pAB = pA * pBA;
+      const pNotAB = (1 - pA) * pBnA;
+      const pB = pAB + pNotAB;
+      const pUnion = pA + pB - pAB;
+      const isIndep = Math.abs(pBA - pBnA) < 0.005;
+      return { pA, pBA, pBnA, pAB, pNotAB, pB, pUnion, isIndep };
+    }
+
+    function drawSquare() {
+      const { ctx, w, h } = fitCanvas(sqCanvas, 280);
+      const m = getSquareMetrics();
+
+      valPA.textContent = m.pA.toFixed(2);
+      valPBA.textContent = m.pBA.toFixed(2);
+      valPBnA.textContent = m.pBnA.toFixed(2);
+
+      const narrow = w < 520;
+      const sqSize = narrow ? Math.min(w - 76, 200) : 206;
+      const x0 = narrow ? Math.round((w - sqSize) / 2) : 52;
+      const y0 = 36;
+      const splitX = x0 + m.pA * sqSize;
+      const yB_A = y0 + (1 - m.pBA) * sqSize;
+      const yB_nA = y0 + (1 - m.pBnA) * sqSize;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Base background (Neither)
+      ctx.fillStyle = rgba(T.surface, 1);
+      ctx.fillRect(x0, y0, sqSize, sqSize);
+
+      // A only (top-left)
+      ctx.fillStyle = rgba(T.blue, T.dark ? 0.34 : 0.28);
+      ctx.fillRect(x0, y0, m.pA * sqSize, (1 - m.pBA) * sqSize);
+
+      // A and B overlap (bottom-left)
+      ctx.fillStyle = rgba(T.purple, T.dark ? 0.72 : 0.62);
+      ctx.fillRect(x0, yB_A, m.pA * sqSize, m.pBA * sqSize);
+
+      // B only (bottom-right)
+      ctx.fillStyle = rgba(T.amber, T.dark ? 0.45 : 0.36);
+      ctx.fillRect(splitX, yB_nA, (1 - m.pA) * sqSize, m.pBnA * sqSize);
+
+      // Bold roof line of B highlighting step (or straight line when independent)
+      ctx.strokeStyle = m.isIndep ? rgba(T.teal, 1) : rgba(T.amber, 1);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x0, yB_A);
+      ctx.lineTo(splitX, yB_A);
+      ctx.lineTo(splitX, yB_nA);
+      ctx.lineTo(x0 + sqSize, yB_nA);
+      ctx.stroke();
+
+      // Vertical wall of A
+      ctx.strokeStyle = rgba(T.blue, 0.95);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(splitX, y0);
+      ctx.lineTo(splitX, y0 + sqSize);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer border
+      ctx.strokeStyle = rgba(T.fg, 0.6);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(x0, y0, sqSize, sqSize);
+
+      // Region labels inside square
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const wA = m.pA * sqSize;
+      const wnA = (1 - m.pA) * sqSize;
+      if (wA > 48 && m.pBA * sqSize > 26) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`A∩B`, x0 + wA / 2, yB_A + (m.pBA * sqSize) / 2 - 7);
+        ctx.fillText(`${m.pAB.toFixed(2)}`, x0 + wA / 2, yB_A + (m.pBA * sqSize) / 2 + 8);
+      }
+      if (wA > 44 && (1 - m.pBA) * sqSize > 28) {
+        ctx.fillStyle = rgba(T.fg, 0.9);
+        ctx.fillText(`A only`, x0 + wA / 2, y0 + ((1 - m.pBA) * sqSize) / 2);
+      }
+      if (wnA > 48 && m.pBnA * sqSize > 26) {
+        ctx.fillStyle = rgba(T.fg, 0.92);
+        ctx.fillText(`B only`, splitX + wnA / 2, yB_nA + (m.pBnA * sqSize) / 2);
+      }
+
+      // Top width labels: A vs not A
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.textBaseline = 'bottom';
+      if (wA > 38) ctx.fillText(`A (${m.pA.toFixed(2)})`, x0 + wA / 2, y0 - 8);
+      ctx.fillStyle = rgba(T.muted, 1);
+      if (wnA > 50) ctx.fillText(`not A (${(1 - m.pA).toFixed(2)})`, splitX + wnA / 2, y0 - 8);
+
+      // Left/right height labels for B
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rgba(T.fg, 0.85);
+      ctx.fillText(m.pBA.toFixed(2), x0 - 7, yB_A);
+      ctx.textAlign = 'left';
+      ctx.fillText(m.pBnA.toFixed(2), x0 + sqSize + 7, yB_nA);
+
+      // Bottom axis caption
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = m.isIndep ? rgba(T.teal, 1) : rgba(T.amber, 1);
+      const verdict = m.isIndep
+        ? 'No step at wall A — A and B are INDEPENDENT'
+        : `Step of ${Math.abs(m.pBA - m.pBnA).toFixed(2)} at wall A — A and B are DEPENDENT`;
+      ctx.fillText(verdict, x0 + sqSize / 2, y0 + sqSize + 12);
+
+      // Side breakdown panel on wide screens
+      if (!narrow) {
+        const px = x0 + sqSize + 58;
+        const pw = w - px - 16;
+        if (pw > 150) {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.fg, 0.92);
+          ctx.fillText('Exact Areas', px, y0 + 2);
+
+          const rows = [
+            ['P(A)', m.pA, T.blue],
+            ['P(B)', m.pB, T.amber],
+            ['P(A ∩ B)', m.pAB, T.purple],
+            ['P(A) · P(B)', m.pA * m.pB, T.muted],
+            ['P(A ∪ B)', m.pUnion, T.teal],
+          ];
+          rows.forEach(([lbl, val, col], idx) => {
+            const ry = y0 + 30 + idx * 34;
+            ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = rgba(T.muted, 1);
+            ctx.fillText(lbl, px, ry);
+            ctx.fillStyle = rgba(T.fg, 1);
+            ctx.textAlign = 'right';
+            ctx.fillText(val.toFixed(3), px + pw, ry);
+            ctx.textAlign = 'left';
+            // Mini bar
+            const barY = ry + 18;
+            ctx.fillStyle = rgba(T.border, 0.65);
+            ctx.fillRect(px, barY, pw, 5);
+            ctx.fillStyle = rgba(col, 0.85);
+            ctx.fillRect(px, barY, Math.max(2, val * pw), 5);
+          });
+        }
+      }
+
+      sqEq.innerHTML =
+        `P(A ∪ B) = P(A) + P(B) − P(A ∩ B) = <strong>${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} − ${m.pAB.toFixed(3)} = ${m.pUnion.toFixed(3)}</strong>` +
+        `<br>Independence check: P(A ∩ B) = <strong>${m.pAB.toFixed(3)}</strong> vs. P(A)·P(B) = <strong>${(m.pA * m.pB).toFixed(3)}</strong>` +
+        (m.isIndep ? ' &nbsp;<span style="color:var(--c-teal);font-weight:700">(match!)</span>' : '');
+    }
+
+    const SQ_PRESETS = {
+      rain_umbrella: {
+        pA: 0.30, pBA: 0.85, pBnA: 0.10,
+        desc: '<strong>Rain &amp; Umbrella (Dependent):</strong> A = It rains today (30%), B = Person carries an umbrella (85% when raining vs 10% when dry).',
+      },
+      coin_die: {
+        pA: 0.50, pBA: 0.33, pBnA: 0.33,
+        desc: '<strong>Coin &amp; Die (Independent):</strong> A = Coin lands Heads (50%), B = Die rolls 5 or 6 (33% regardless of the coin).',
+      },
+      hearts_face: {
+        pA: 0.25, pBA: 0.23, pBnA: 0.23,
+        desc: '<strong>Hearts &amp; Face Card (Independent):</strong> A = Heart (13/52 = 25%), B = J, Q, or K (3/13 ≈ 23% inside Hearts, 9/39 ≈ 23% outside).',
+      },
+      student_bal: {
+        pA: 0.29, pBA: 0.49, pBnA: 0.28,
+        desc: '<strong>Student &amp; High Balance (Dependent &mdash; Default data):</strong> A = Student (29%), B = Balance &gt; $1,000 (49% vs 28% for non-students).',
+      },
+      disjoint: {
+        pA: 0.33, pBA: 0.00, pBnA: 0.50,
+        desc: '<strong>Disjoint Events (Maximally Dependent!):</strong> A = Roll 1 or 2 (33%), B = Roll 5 or 6 (0% inside A vs 50% outside A). Zero overlap means a dramatic cliff!',
+      },
+    };
+    const sqScenarioEl = document.getElementById('sq-scenario');
+    const sqPresetBtns = Array.from(document.querySelectorAll('.sq-preset'));
+
+    function applySqPreset(key) {
+      const p = SQ_PRESETS[key];
+      slPA.value = p.pA.toFixed(2);
+      slPBA.value = p.pBA.toFixed(2);
+      slPBnA.value = p.pBnA.toFixed(2);
+      sqScenarioEl.innerHTML = p.desc;
+      sqPresetBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.sq === key ? 'true' : 'false'));
+      drawSquare();
+    }
+
+    sqPresetBtns.forEach((btn) => btn.addEventListener('click', () => applySqPreset(btn.dataset.sq)));
+
+    [slPA, slPBA, slPBnA].forEach((el) => el.addEventListener('input', () => {
+      sqPresetBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      sqScenarioEl.innerHTML = '<strong>Custom square:</strong> Drag sliders to see whether the roof of B stays flat or steps at wall A.';
+      drawSquare();
+    }));
+    document.getElementById('sq-indep-btn').addEventListener('click', () => {
+      const avg = Math.round(((Number(slPBA.value) + Number(slPBnA.value)) / 2) * 100) / 100;
+      slPBA.value = avg.toFixed(2);
+      slPBnA.value = avg.toFixed(2);
+      sqPresetBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      sqScenarioEl.innerHTML = '<strong>Snapped to Independent:</strong> Both conditional heights are now identical, so the wall of A has no effect on B.';
+      drawSquare();
+    });
+    // Set initial concrete example description
+    sqScenarioEl.innerHTML = SQ_PRESETS.rain_umbrella.desc;
+
+    // -------------------------------------------------------------------------
+    // TOY 2: Bayes' Scissors (with live link to Toy 3 Monte Carlo Dartboard)
+    // -------------------------------------------------------------------------
+    const PRESETS = {
+      med: { pd: 1.0, sens: 95.0, fpr: 5.0 },
+      default: { pd: 3.3, sens: 80.0, fpr: 8.0 },
+      fraud: { pd: 0.5, sens: 90.0, fpr: 2.0 },
+    };
+
+    const slPD = document.getElementById('sl-pd');
+    const slSens = document.getElementById('sl-sens');
+    const slFPR = document.getElementById('sl-fpr');
+    const valPD = document.getElementById('val-pd');
+    const valSens = document.getElementById('val-sens');
+    const valFPR = document.getElementById('val-fpr');
+    const scissorsBtn = document.getElementById('scissors-btn');
+    const bayesReadout = document.getElementById('bayes-readout');
+    const bayesEq = document.getElementById('bayes-eq');
+    const bayesCanvas = document.getElementById('canvas-bayes');
+    const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
+
+    let cutActive = false;
+    let cutProgress = 0; // 0 = full unit square, 1 = zoomed posterior bar
+    let cutAnimFrame = null;
+
+    function getBayes() {
+      const pD = Number(slPD.value) / 100;
+      const sens = Number(slSens.value) / 100;
+      const fpr = Number(slFPR.value) / 100;
+      const TP = pD * sens;
+      const FN = pD * (1 - sens);
+      const FP = (1 - pD) * fpr;
+      const TN = (1 - pD) * (1 - fpr);
+      const pPos = TP + FP;
+      const post = pPos > 0 ? TP / pPos : 0;
+      return { pD, sens, fpr, TP, FN, FP, TN, pPos, post };
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function drawBayes() {
+      const { ctx, w, h } = fitCanvas(bayesCanvas, 280);
+      const b = getBayes();
+      const t = cutProgress;
+
+      valPD.textContent = `${(b.pD * 100).toFixed(1)}%`;
+      valSens.textContent = `${(b.sens * 100).toFixed(1)}%`;
+      valFPR.textContent = `${(b.fpr * 100).toFixed(1)}%`;
+      bayesReadout.textContent = `P(D | +) = ${(b.post * 100).toFixed(1)}%`;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const padX = Math.max(24, Math.min(54, Math.round(w * 0.08)));
+      const boxW = w - padX * 2;
+      const sqTop = 44;
+      const sqH = 176;
+
+      // Full-square coordinates (t = 0)
+      const tpW0 = Math.max(4, b.pD * boxW); // guarantee thin slivers remain visible
+      const fpW0 = boxW - tpW0;
+      const tpH0 = b.sens * sqH;
+      const fpH0 = b.fpr * sqH;
+
+      const tpRect0 = { x: padX, y: sqTop + sqH - tpH0, w: tpW0, h: tpH0 };
+      const fnRect0 = { x: padX, y: sqTop, w: tpW0, h: sqH - tpH0 };
+      const fpRect0 = { x: padX + tpW0, y: sqTop + sqH - fpH0, w: fpW0, h: fpH0 };
+      const tnRect0 = { x: padX + tpW0, y: sqTop, w: fpW0, h: sqH - fpH0 };
+
+      // Zoomed posterior coordinates (t = 1): full-width 100% horizontal bar
+      const barH = 104;
+      const barY = sqTop + (sqH - barH) / 2;
+      const tpW1 = Math.max(2, b.post * boxW);
+      const fpW1 = boxW - tpW1;
+      const tpRect1 = { x: padX, y: barY, w: tpW1, h: barH };
+      const fpRect1 = { x: padX + tpW1, y: barY, w: fpW1, h: barH };
+
+      // Interpolated surviving rectangles
+      const tpR = {
+        x: lerp(tpRect0.x, tpRect1.x, t),
+        y: lerp(tpRect0.y, tpRect1.y, t),
+        w: lerp(tpRect0.w, tpRect1.w, t),
+        h: lerp(tpRect0.h, tpRect1.h, t),
+      };
+      const fpR = {
+        x: lerp(fpRect0.x, fpRect1.x, t),
+        y: lerp(fpRect0.y, fpRect1.y, t),
+        w: lerp(fpRect0.w, fpRect1.w, t),
+        h: lerp(fpRect0.h, fpRect1.h, t),
+      };
+
+      // Fading discarded negative regions
+      const negAlpha = Math.max(0, 1 - t * 1.45);
+      if (negAlpha > 0.01) {
+        const lift = t * 28;
+        ctx.fillStyle = rgba(T.muted, 0.14 * negAlpha);
+        ctx.fillRect(fnRect0.x, fnRect0.y - lift, fnRect0.w, fnRect0.h);
+        ctx.fillRect(tnRect0.x, tnRect0.y - lift, tnRect0.w, tnRect0.h);
+
+        ctx.strokeStyle = rgba(T.muted, 0.4 * negAlpha);
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(fnRect0.x, fnRect0.y - lift, fnRect0.w, fnRect0.h);
+        ctx.strokeRect(tnRect0.x, tnRect0.y - lift, tnRect0.w, tnRect0.h);
+        ctx.setLineDash([]);
+
+        if (negAlpha > 0.35 && tnRect0.w > 90 && tnRect0.h > 30) {
+          ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.muted, 0.9 * negAlpha);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`True Negative (${(b.TN * 100).toFixed(1)}%) — discarded by scissors`,
+            tnRect0.x + tnRect0.w / 2, tnRect0.y + tnRect0.h / 2 - lift);
+        }
+      }
+
+      // Draw surviving TP and FP regions
+      ctx.fillStyle = rgba(T.crimson, T.dark ? 0.88 : 0.82);
+      ctx.fillRect(tpR.x, tpR.y, tpR.w, tpR.h);
+      ctx.fillStyle = rgba(T.amber, T.dark ? 0.72 : 0.66);
+      ctx.fillRect(fpR.x, fpR.y, fpR.w, fpR.h);
+
+      // Clean dividing border between TP and FP
+      ctx.strokeStyle = rgba(T.fg, 0.75);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(tpR.x, tpR.y, tpR.w, tpR.h);
+      ctx.strokeRect(fpR.x, fpR.y, fpR.w, fpR.h);
+
+      // Top headline inside canvas
+      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = rgba(T.fg, 0.94);
+      const headline = t < 0.5
+        ? `Before Scissors: Full population (area = 100%, positive share = ${(b.pPos * 100).toFixed(2)}%)`
+        : `After Scissors: Only Positive (+) results survive (zoomed to 100%)`;
+      ctx.fillText(headline, w / 2, 12);
+
+      // Labels inside/below surviving bars
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      if (t > 0.65) {
+        if (tpR.w > 64) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`TP: ${(b.post * 100).toFixed(1)}%`, tpR.x + tpR.w / 2, tpR.y + tpR.h / 2);
+        }
+        if (fpR.w > 78) {
+          ctx.fillStyle = rgba(T.fg, 0.95);
+          ctx.fillText(`FP: ${((1 - b.post) * 100).toFixed(1)}%`, fpR.x + fpR.w / 2, fpR.y + fpR.h / 2);
+        }
+      }
+
+      // Bottom area callouts
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = 'top';
+      const capY = sqTop + sqH + 14;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.fillText(`TP area = ${(b.TP * 100).toFixed(2)}%`, padX, capY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillText(`FP area = ${(b.FP * 100).toFixed(2)}%`, padX + boxW, capY);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rgba(T.muted, 0.95);
+      ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+      const bottomHint = t < 0.5
+        ? 'Note: thin D column is widened slightly on screen for visibility; percentages are exact.'
+        : 'Out of every 100 positive results, ~' + Math.round(b.post * 100) + ' are truly D.';
+      ctx.fillText(bottomHint, w / 2, capY + 22);
+
+      // Algebraic equation bridge
+      bayesEq.innerHTML =
+        `P(D | +) = TP / (TP + FP) = ` +
+        `(${(b.pD * 100).toFixed(1)}% &times; ${(b.sens * 100).toFixed(1)}%) / ` +
+        `(${(b.TP * 100).toFixed(2)}% + ${(b.FP * 100).toFixed(2)}%) = ` +
+        `<strong>${(b.post * 100).toFixed(1)}%</strong>`;
+    }
+
+    function animateScissors(target) {
+      cutActive = target === 1;
+      scissorsBtn.setAttribute('aria-pressed', cutActive ? 'true' : 'false');
+      scissorsBtn.textContent = cutActive
+        ? '↺ Restore Full Unit Square'
+        : '✂ Apply Scissors: Condition on (+)';
+
+      if (cutAnimFrame) cancelAnimationFrame(cutAnimFrame);
+      if (reducedMotion) {
+        cutProgress = target;
+        drawBayes();
+        return;
+      }
+      const start = cutProgress;
+      const startTime = performance.now();
+      const dur = 580;
+      function step(now) {
+        const u = Math.min(1, (now - startTime) / dur);
+        cutProgress = lerp(start, target, easeInOutCubic(u));
+        drawBayes();
+        if (u < 1) cutAnimFrame = requestAnimationFrame(step);
+      }
+      cutAnimFrame = requestAnimationFrame(step);
+    }
+
+    scissorsBtn.addEventListener('click', () => animateScissors(cutActive ? 0 : 1));
+
+    function onBayesParamChange() {
+      presetBtns.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+      drawBayes();
+      resetMC();
+    }
+    [slPD, slSens, slFPR].forEach((el) => el.addEventListener('input', onBayesParamChange));
+
+    presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = PRESETS[btn.dataset.preset];
+        slPD.value = String(p.pd);
+        slSens.value = String(p.sens);
+        slFPR.value = String(p.fpr);
+        presetBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        drawBayes();
+        resetMC();
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // TOY 3: Monte Carlo Dartboard (synced live to Bayes parameters)
+    // -------------------------------------------------------------------------
+    const mcCanvas = document.getElementById('canvas-mc');
+    const mcReadout = document.getElementById('mc-readout');
+    const mcEstimate = document.getElementById('mc-estimate');
+    const mcAutoBtn = document.getElementById('mc-auto');
+
+    let darts = [];       // { x, y, type: 'tp'|'fp'|'neg' } capped for crisp rendering
+    let totalDarts = 0;
+    let totalPos = 0;
+    let totalTP = 0;
+    let trace = [];       // { posCount, est }
+    let autoTimer = null;
+
+    function throwDarts(count) {
+      const b = getBayes();
+      for (let i = 0; i < count; i++) {
+        const x = Math.random();
+        const y = Math.random();
+        const isD = x < b.pD;
+        const isPos = isD ? (y < b.sens) : (y < b.fpr);
+        totalDarts++;
+        let type = 'neg';
+        if (isPos) {
+          totalPos++;
+          if (isD) {
+            totalTP++;
+            type = 'tp';
+          } else {
+            type = 'fp';
+          }
+          if (totalPos <= 80 || totalPos % 3 === 0) {
+            trace.push({ n: totalPos, est: totalTP / totalPos });
+          }
+        }
+        if (darts.length < 1800) {
+          darts.push({ x, y, type });
+        } else {
+          darts[Math.floor(Math.random() * darts.length)] = { x, y, type };
+        }
+      }
+      if (trace.length > 400) {
+        trace = trace.filter((_, idx) => idx % 2 === 0 || idx === trace.length - 1);
+      }
+      drawMC();
+    }
+
+    function resetMC() {
+      darts = [];
+      totalDarts = 0;
+      totalPos = 0;
+      totalTP = 0;
+      trace = [];
+      drawMC();
+    }
+
+    function drawMC() {
+      const { ctx, w, h } = fitCanvas(mcCanvas, 270);
+      const b = getBayes();
+      const stacked = w < 520;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Left / Top: Unit Square Dartboard
+      const sqSize = stacked ? 160 : 204;
+      const sx = 24;
+      const sy = 36;
+
+      // Right: Trace chart (on wide screens; clean compact summary if stacked)
+      const tx = stacked ? sx + sqSize + 20 : sx + sqSize + 44;
+      const tw = w - tx - 16;
+      const ty = 36;
+      const th = sqSize;
+
+      // Draw Bayes regions background
+      const dW = b.pD * sqSize;
+      ctx.fillStyle = rgba(T.surface, 1);
+      ctx.fillRect(sx, sy, sqSize, sqSize);
+      ctx.fillStyle = rgba(T.crimson, 0.22);
+      ctx.fillRect(sx, sy + sqSize - b.sens * sqSize, Math.max(2, dW), b.sens * sqSize);
+      ctx.fillStyle = rgba(T.amber, 0.16);
+      ctx.fillRect(sx + dW, sy + sqSize - b.fpr * sqSize, sqSize - dW, b.fpr * sqSize);
+      ctx.strokeStyle = rgba(T.fg, 0.55);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(sx, sy, sqSize, sqSize);
+
+      // Labels
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.fg, 0.9);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Unit Square Dartboard', sx, sy - 10);
+
+      // Draw darts
+      for (let i = 0; i < darts.length; i++) {
+        const d = darts[i];
+        const px = sx + d.x * sqSize;
+        const py = sy + (1 - d.y) * sqSize;
+        if (d.type === 'tp') {
+          ctx.fillStyle = rgba(T.crimson, 0.95);
+          ctx.beginPath();
+          ctx.arc(px, py, 2.7, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (d.type === 'fp') {
+          ctx.fillStyle = rgba(T.amber, 0.8);
+          ctx.beginPath();
+          ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = rgba(T.muted, 0.22);
+          ctx.fillRect(px - 1, py - 1, 2, 2);
+        }
+      }
+
+      // Draw convergence trace
+      if (tw > 110) {
+        ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = rgba(T.fg, 0.9);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Simulated P̂(D | +) vs. Exact Area', tx, ty - 10);
+
+        // Grid
+        ctx.strokeStyle = rgba(T.border, 0.65);
+        ctx.lineWidth = 1;
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = rgba(T.muted, 0.9);
+        for (const frac of [0, 0.5, 1.0]) {
+          const gy = ty + th - frac * th;
+          ctx.beginPath();
+          ctx.moveTo(tx, gy);
+          ctx.lineTo(tx + tw, gy);
+          ctx.stroke();
+          ctx.fillText(`${Math.round(frac * 100)}%`, tx - 6, gy);
+        }
+
+        // Exact Bayes line
+        const exactY = ty + th - b.post * th;
+        ctx.save();
+        ctx.strokeStyle = rgba(T.crimson, 0.95);
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(tx, exactY);
+        ctx.lineTo(tx + tw, exactY);
+        ctx.stroke();
+        ctx.restore();
+
+        // Empirical trace
+        if (trace.length > 0) {
+          const maxN = Math.max(20, totalPos);
+          ctx.strokeStyle = rgba(T.blue, 0.95);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          trace.forEach((pt, idx) => {
+            const px = tx + (pt.n / maxN) * tw;
+            const py = ty + th - pt.est * th;
+            if (idx === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          });
+          ctx.stroke();
+        } else {
+          ctx.font = 'italic 12px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.muted, 0.85);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Click "+10" or "+250 Darts"', tx + tw / 2, ty + th / 2);
+        }
+
+        // Bottom label
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = rgba(T.muted, 0.9);
+        ctx.fillText(`Positive darts (+) observed: ${totalPos}`, tx + tw / 2, ty + th + 9);
+      }
+
+      // Summary readout
+      mcReadout.textContent = `${totalDarts.toLocaleString()} darts (${totalPos} +)`;
+      if (totalPos > 0) {
+        const est = (totalTP / totalPos) * 100;
+        mcEstimate.textContent = `Simulated: ${est.toFixed(1)}%  |  Exact: ${(b.post * 100).toFixed(1)}%`;
+      } else {
+        mcEstimate.textContent = `Exact target: ${(b.post * 100).toFixed(1)}%`;
+      }
+    }
+
+    document.getElementById('mc-10').addEventListener('click', () => throwDarts(10));
+    document.getElementById('mc-250').addEventListener('click', () => throwDarts(250));
+    document.getElementById('mc-reset').addEventListener('click', () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        mcAutoBtn.setAttribute('aria-pressed', 'false');
+        mcAutoBtn.textContent = 'Auto-Rain';
+      }
+      resetMC();
+    });
+    mcAutoBtn.addEventListener('click', () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        mcAutoBtn.setAttribute('aria-pressed', 'false');
+        mcAutoBtn.textContent = 'Auto-Rain';
+      } else {
+        mcAutoBtn.setAttribute('aria-pressed', 'true');
+        mcAutoBtn.textContent = 'Stop Rain';
+        autoTimer = setInterval(() => throwDarts(25), 90);
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // Intuition Check Quizzes
+    // -------------------------------------------------------------------------
+    const EXPLANATIONS = {
+      b: 'Correct! Independence means crossing the wall of A does not change the conditional height of B: P(B | A) = P(B | not A). Disjoint events (zero overlap) are actually maximally dependent—if A happens, B becomes impossible!',
+      c: 'Correct! On a 1% rare disease, doubling the false-alarm rate from 5% to 10% nearly doubles the huge False Positive pool (4.95% → 9.90%) while True Positives stay at 0.95%. That drops P(D | +) from 16.1% down to 8.8%—even though sensitivity never budged!',
+    };
+    document.querySelectorAll('.quiz-card').forEach((card) => {
+      const ans = card.dataset.answer;
+      const fb = card.querySelector('.quiz-feedback');
+      const opts = Array.from(card.querySelectorAll('.quiz-opt'));
+      opts.forEach((opt) => {
+        opt.addEventListener('click', () => {
+          opts.forEach((o) => o.classList.remove('is-correct', 'is-wrong'));
+          const choice = opt.dataset.choice;
+          if (choice === ans) {
+            opt.classList.add('is-correct');
+            fb.textContent = EXPLANATIONS[ans];
+          } else {
+            opt.classList.add('is-wrong');
+            const rightBtn = opts.find((o) => o.dataset.choice === ans);
+            if (rightBtn) rightBtn.classList.add('is-correct');
+            fb.textContent = 'Not quite — ' + EXPLANATIONS[ans].replace(/^Correct!\s*/, '');
+          }
+          fb.classList.add('is-visible');
+        });
+      });
+    });
+
+    function drawAll() {
+      drawSquare();
+      drawBayes();
+      drawMC();
+    }
+
+    // Initial render & resize observer
+    syncSwatches();
+    drawAll();
+
+    // Seed a gentle initial handful of darts so the chart looks alive immediately
+    throwDarts(120);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(drawAll);
+      ro.observe(sqCanvas);
+      ro.observe(bayesCanvas);
+      ro.observe(mcCanvas);
+    } else {
+      window.addEventListener('resize', drawAll);
+    }
+  })();
+  </script>
+</body>
+</html>

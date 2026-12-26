@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chapter 4: What Really Is a Convolution? — Visual Probability</title>
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('vp-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-nav">
+    <div class="site-nav-inner">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>Visual Probability</span>
+      </a>
+      <div class="nav-right">
+        <a class="nav-link" href="../index.html">&larr; All Chapters</a>
+        <a class="nav-link" href="01-area-and-scissors.html">Ch. 1</a>
+        <a class="nav-link" href="05-lln-and-clt.html">Ch. 5</a>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme">
+          <span id="theme-icon" aria-hidden="true">◐</span>
+          <span id="theme-label">Theme</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <article>
+      <header class="hero">
+        <p class="eyebrow">Chapter 04 &middot; Live Prototype &middot; Class 3 Companion</p>
+        <h1>What Really Is a Convolution?</h1>
+        <p class="subtitle">
+          From adding two dice to blurring a photo to the Central Limit Theorem: convolution
+          looks intimidating on paper because of one tiny minus sign, <code>g(s &minus; x)</code>.
+          Once you see it as a <strong>diagonal slice</strong> and a <strong>copy-and-stack
+          stamp machine</strong>, it clicks forever.
+        </p>
+        <div class="meta-row">
+          <span>3 interactive visual toys</span>
+          <span>2 intuition checks</span>
+          <span>Base R twins included</span>
+        </div>
+      </header>
+
+      <!-- SECTION 4.1 -->
+      <section class="prose">
+        <h2><span class="sec-num">4.1</span>The Secret Grid: Why There Is a Minus Sign in <code>g(s &minus; x)</code></h2>
+        <p>
+          Start with the simplest possible sum of two random variables: rolling two dice,
+          <em>X</em> and <em>Y</em>, and asking for the probability that they add up to a target
+          total <em>s</em>.
+        </p>
+        <p>
+          Lay out all 36 pairs <code>(x, y)</code> in a 6 &times; 6 grid. To keep the sum pinned
+          at <em>s</em>, every time Die 1 steps <strong>right by +1</strong>, Die 2 is forced to
+          step <strong>down by &minus;1</strong> so that <code>y = s &minus; x</code>. That traces
+          a single <strong>diagonal stripe</strong> across the grid:
+        </p>
+
+        <div class="viz-stage">
+          <div class="viz-header">
+            <span class="viz-title">Two-Dice Sum Grid &mdash; Anti-Diagonal Slice <code>x + y = s</code></span>
+            <div class="viz-presets" role="group" aria-label="Dice preset">
+              <button type="button" class="pill dice-preset" data-dice="fair" aria-pressed="true">Fair + Fair</button>
+              <button type="button" class="pill dice-preset" data-dice="loaded" aria-pressed="false">Loaded + Fair</button>
+              <button type="button" class="pill dice-preset" data-dice="ushape" aria-pressed="false">U-Shaped + U-Shaped</button>
+            </div>
+          </div>
+          <div class="viz-body">
+            <canvas id="canvas-dice-grid" class="viz-canvas" style="height: 290px;"
+              aria-label="Split canvas showing a 6 by 6 grid of two dice outcomes with the anti-diagonal x plus y equals s highlighted on the left, and the resulting sum distribution bar chart on the right"></canvas>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" id="sw-d-active"></span>Active diagonal (x + y = s)</span>
+              <span class="legend-item"><span class="swatch" id="sw-d-cell"></span>Other pairs (shaded by probability)</span>
+            </div>
+          </div>
+          <div class="viz-actions">
+            <div class="action-group">
+              <button type="button" class="btn-secondary" id="dice-play-btn" aria-pressed="false">Sweep s</button>
+            </div>
+            <div class="control-item" style="min-width: 190px; max-width: 280px; flex: 1;">
+              <div class="control-label">
+                <span>Target Sum s</span>
+                <span class="control-val" id="val-dice-s">s = 7</span>
+              </div>
+              <input id="sl-dice-s" type="range" min="2" max="12" step="1" value="7" />
+            </div>
+            <div class="viz-readout" id="dice-readout"></div>
+          </div>
+          <div class="eq-bridge" id="dice-eq"></div>
+        </div>
+
+        <div class="aha-box">
+          <span class="aha-label">The Minus Sign Mystery, Solved</span>
+          The discrete convolution formula
+          <code>P(X + Y = s) = &Sigma; P(X = x) &middot; P(Y = s &minus; x)</code>
+          isn't doing anything exotic. It is just <strong>walking down the diagonal stripe</strong>
+          where <code>x + y = s</code> and adding up the probabilities of the cells it crosses.
+          The minus sign in <code>s &minus; x</code> simply enforces <em>"if x goes up, y must go
+          down to keep the sum constant."</em>
+        </div>
+
+        <p>
+          Try clicking <strong>U-Shaped + U-Shaped</strong> and sweeping <code>s</code>: the
+          sum of two identical U-shapes suddenly sprouts <strong>three peaks</strong> (at 2, 7, and
+          12)—the diagonal through the middle catches two high corners hitting each other!
+        </p>
+
+        <details class="r-code">
+          <summary>In R &mdash; Exact discrete convolution in 5 lines</summary>
+<pre><code>p1 &lt;- rep(1/6, 6)                              # Fair Die 1 (faces 1..6)
+p2 &lt;- rep(1/6, 6)                              # Fair Die 2 (faces 1..6)
+sum_probs &lt;- convolve(p1, rev(p2), type = "open")  # rev() flips p2 into y = s - x!
+names(sum_probs) &lt;- 2:12
+round(sum_probs, 4)                            # peaks at s = 7: 0.1667 (6/36)</code></pre>
+        </details>
+      </section>
+
+      <!-- SECTION 4.2 -->
+      <section class="prose">
+        <h2><span class="sec-num">4.2</span>Two Ways to See Continuous Convolution: Flip &amp; Slide vs. Stamp &amp; Stack</h2>
+        <p>
+          Replace dice with smooth continuous densities <em>f</em> and <em>g</em>, and the sum
+          becomes the famous integral <code>(f * g)(s) = &int; f(x) g(s &minus; x) dx</code>.
+          Most textbooks show only <strong>one</strong> picture of it—the mechanical <em>"flip
+          and slide"</em> overlap scanner. Yet there is a second, far more intuitive picture that
+          computes the <strong>exact same curve</strong>: <em>"stamp and stack."</em>
+        </p>
+        <p>
+          Toggle between both views below. For the ultimate lightbulb moment, click
+          <strong>Two Spikes * Bell</strong> and switch to <strong>Stamp &amp; Stack</strong>:
+        </p>
+
+        <div class="viz-stage">
+          <div class="viz-header">
+            <span class="viz-title">Continuous Convolution Lab &mdash; Same Integral, Two Mental Models</span>
+            <div class="viz-presets" role="group" aria-label="Convolution view mode">
+              <button type="button" class="pill conv-mode" data-mode="flip" aria-pressed="true">Flip &amp; Slide (Overlap)</button>
+              <button type="button" class="pill conv-mode" data-mode="stamp" aria-pressed="false">Stamp &amp; Stack (Blur)</button>
+            </div>
+          </div>
+          <div class="viz-body">
+            <div class="viz-presets" style="margin-bottom: 0.65rem;" role="group" aria-label="Function pair">
+              <button type="button" class="pill conv-pair" data-pair="box_box" aria-pressed="true">Box * Box</button>
+              <button type="button" class="pill conv-pair" data-pair="box_skew" aria-pressed="false">Box * Skewed</button>
+              <button type="button" class="pill conv-pair" data-pair="spikes_bell" aria-pressed="false">Two Spikes * Bell</button>
+            </div>
+            <canvas id="canvas-conv-lab" class="viz-canvas" style="height: 310px;"
+              aria-label="Two-band canvas showing either flipped sliding overlap f(x)g(s-x) or stamped translucent copies of g on top, and the exact convolution curve (f * g)(s) on the bottom"></canvas>
+            <div class="legend-row" id="conv-legend"></div>
+          </div>
+          <div class="viz-actions">
+            <div class="action-group">
+              <button type="button" class="btn-secondary" id="conv-play-btn" aria-pressed="true">Pause</button>
+            </div>
+            <div class="control-item" style="min-width: 190px; max-width: 280px; flex: 1;">
+              <div class="control-label">
+                <span id="conv-sl-label">Shift s</span>
+                <span class="control-val" id="val-conv-s">s = 0.00</span>
+              </div>
+              <input id="sl-conv-s" type="range" min="-3.4" max="3.4" step="0.05" value="0" />
+            </div>
+            <div class="viz-readout" id="conv-readout"></div>
+          </div>
+        </div>
+
+        <div class="aha-box">
+          <span class="aha-label">One Operation, Four Entire Fields</span>
+          When you convolve <strong>Two Spikes</strong> with a <strong>Bell</strong>, you literally
+          stamp one copy of the bell at each spike. A continuous density <em>f</em> is just a
+          dense fence of tiny spikes—so convolving <code>f * g</code> replaces <strong>every point
+          of <em>f</em> with a scaled copy of <em>g</em> and sums the overlapping pile</strong>:
+          <ul style="margin: 0.45rem 0 0; padding-left: 1.25rem;">
+            <li><strong>Probability:</strong> jitter every outcome of <em>X</em> by random shape <em>Y</em> and add the shadows.</li>
+            <li><strong>Images &amp; CNNs:</strong> replace every pixel with a little blur halo (or edge filter) and add them up.</li>
+            <li><strong>Audio reverb:</strong> every instant of a song leaves a fading cathedral echo <em>g</em>; the room sound is all overlapping echoes summed.</li>
+            <li><strong>Polynomials:</strong> multiplying coefficients of <code>a(t)&middot;b(t)</code> collects every pair <code>(i, j)</code> with <code>i + j = s</code>—discrete convolution!</li>
+          </ul>
+        </div>
+
+        <details class="r-code">
+          <summary>In R &mdash; Numerical continuous convolution in 6 lines</summary>
+<pre><code>dx &lt;- 0.02; x &lt;- seq(-4, 4, by = dx)
+f  &lt;- ifelse(abs(x) &lt;= 1, 0.5, 0)              # Box on [-1, 1], area = 1
+g  &lt;- ifelse(abs(x) &lt;= 1, 0.5, 0)              # Second Box on [-1, 1], area = 1
+fg &lt;- convolve(f, rev(g), type = "open") * dx  # exact triangle on [-2, 2]!
+s  &lt;- seq(-8, 8, by = dx)
+plot(s, fg, type = "l", xlim = c(-3, 3), ylab = "(f * g)(s)")</code></pre>
+        </details>
+      </section>
+
+      <!-- SECTION 4.3 -->
+      <section class="prose">
+        <h2><span class="sec-num">4.3</span>Repeat the Stamp Machine: The Central Limit Theorem</h2>
+        <p>
+          Now imagine running that <strong>Stamp &amp; Stack</strong> blur machine over and over:
+          take a shape, jitter it across a copy of itself, rescale by <code>1/&radic;n</code> so
+          the width stays fixed at 1 standard deviation, and repeat.
+        </p>
+        <p>
+          Watch what happens to three completely non-Normal shapes—<strong>Box</strong> (sharp 90&deg;
+          corners), <strong>Skewed</strong> (vertical cliff), and <strong>Twin Peaks</strong>
+          (deep middle valley). Nothing here is pre-calculated: on every drop, the simulation draws
+          <code>n &minus; 1</code> real random numbers, stamps a copy of the original shape at that
+          random shift in the top strip, and updates the bottom curve as the live running average of
+          all stamps dropped so far. Click <strong>Cauchy</strong> to see why finite variance
+          matters—wild off-screen outliers keep hijacking the sum, so the average <em>never</em>
+          settles down:
+        </p>
+
+        <div class="viz-stage">
+          <div class="viz-header">
+            <span class="viz-title">Repeated Convolution &mdash; Live Random Stamping</span>
+            <div class="viz-presets" role="group" aria-label="CLT base shape">
+              <button type="button" class="pill clt-shape" data-shape="box" aria-pressed="true">Box</button>
+              <button type="button" class="pill clt-shape" data-shape="exp" aria-pressed="false">Skewed</button>
+              <button type="button" class="pill clt-shape" data-shape="bimodal" aria-pressed="false">Twin Peaks</button>
+              <button type="button" class="pill clt-shape" data-shape="cauchy" aria-pressed="false">Cauchy</button>
+            </div>
+          </div>
+          <div class="viz-body">
+            <canvas id="canvas-clt" class="viz-canvas" style="height: 340px;"
+              aria-label="Live Monte Carlo animation dropping randomly shifted copies of a non-Normal density whose running average emerges as the Standard Normal bell curve"></canvas>
+            <div class="legend-row">
+              <span class="legend-item"><span class="swatch" id="sw-clt-copy"></span>Newest / recent random stamps</span>
+              <span class="legend-item"><span class="swatch" id="sw-clt-shadow"></span>Emergent average <code>f&#770;(z)</code> of <code>M</code> stamps</span>
+              <span class="legend-item"><span class="swatch" id="sw-clt-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal <code>N(0,1)</code></span>
+            </div>
+          </div>
+          <div class="viz-actions">
+            <div class="action-group">
+              <button type="button" class="btn-secondary" id="clt-play-btn" aria-pressed="true">Pause</button>
+              <button type="button" class="btn-secondary" id="clt-step-btn">+1 Stamp</button>
+              <button type="button" class="btn-secondary" id="clt-clear-btn">Clear</button>
+            </div>
+            <div class="control-item" style="min-width: 175px; max-width: 260px; flex: 1;">
+              <div class="control-label">
+                <span>Summed copies (n)</span>
+                <span class="control-val" id="val-clt-n">n = 4</span>
+              </div>
+              <input id="sl-clt-n" type="range" min="1" max="16" step="1" value="4" />
+            </div>
+            <div class="viz-readout" id="clt-status">M = 0 stamps</div>
+          </div>
+        </div>
+
+        <p>
+          Think of the Normal distribution as an <strong>idealized attractor</strong>: just as real
+          measurements are finite rational numbers approximated by the real line <strong>R</strong>,
+          finite messy sums approach the smooth Gaussian limit—fast in the belly, slower in the
+          extreme tails.
+        </p>
+
+        <details class="r-code">
+          <summary>In R &mdash; Verify standardized sums converge to N(0, 1) (6 lines)</summary>
+<pre><code>set.seed(123); n &lt;- 16
+# Try runif(n, -sqrt(3), sqrt(3)) [Box] or rexp(n) - 1 [Skewed]
+z &lt;- replicate(50000, sum(rexp(n) - 1) / sqrt(n))
+hist(z, breaks = 60, freq = FALSE, main = "n = 16 Standardized Exponential Sums")
+curve(dnorm(x), add = TRUE, col = "#D95F02", lwd = 2, lty = 2)
+c(mean = mean(z), sd = sd(z))                 # approx mean = 0, sd = 1</code></pre>
+        </details>
+      </section>
+
+      <!-- SECTION 4.4 -->
+      <section class="prose">
+        <h2><span class="sec-num">4.4</span>Check Your Intuition</h2>
+
+        <div class="quiz-card" data-answer="b">
+          <p class="quiz-q">
+            1. What happens when you convolve a <strong>single sharp spike</strong> located at
+            <code>x = +3</code> with a smooth bell curve centered at <code>0</code>?
+          </p>
+          <div class="quiz-options">
+            <button type="button" class="quiz-opt" data-choice="a">
+              The bell gets squashed flat into a uniform line.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="b">
+              You get the exact same bell curve, just shifted so its center sits at <code>x = +3</code>.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="c">
+              You get a mirror-flipped spike at <code>x = &minus;3</code>.
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-card" data-answer="a">
+          <p class="quiz-q">
+            2. In the discrete sum formula <code>P(X + Y = s) = &Sigma; P(X = x) P(Y = s &minus; x)</code>,
+            why does the minus sign appear inside <code>s &minus; x</code>?
+          </p>
+          <div class="quiz-options">
+            <button type="button" class="quiz-opt" data-choice="a">
+              Because when <code>x</code> increases, <code>y</code> must decrease by the same amount to keep <code>x + y</code> pinned at <code>s</code>.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="b">
+              Because we are actually computing the difference <code>X &minus; Y</code> instead of the sum.
+            </button>
+            <button type="button" class="quiz-opt" data-choice="c">
+              To ensure the total probability stays below 1.
+            </button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <a href="01-area-and-scissors.html">&larr; Chapter 1: Area &amp; Scissors</a>
+    <a href="05-lln-and-clt.html">Chapter 5: LLN &amp; CLT Microscope &rarr;</a>
+  </footer>
+
+  <script>
+  (() => {
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // -------------------------------------------------------------------------
+    // Theme & Canvas helpers
+    // -------------------------------------------------------------------------
+    function parseColor(str, fallback) {
+      if (!str) return fallback;
+      const s = str.trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+      if (hex) {
+        let h = hex[1];
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      }
+      const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(s);
+      if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+      return fallback;
+    }
+
+    function rgba(rgb, a) {
+      return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+    }
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return {
+        dark,
+        fg: parseColor(cs.getPropertyValue('--fg'), dark ? [232, 235, 240] : [28, 29, 33]),
+        muted: parseColor(cs.getPropertyValue('--muted'), dark ? [166, 176, 192] : [88, 93, 104]),
+        surface: parseColor(cs.getPropertyValue('--surface'), dark ? [25, 30, 40] : [242, 240, 232]),
+        border: parseColor(cs.getPropertyValue('--border'), dark ? [44, 52, 68] : [221, 216, 204]),
+        blue: parseColor(cs.getPropertyValue('--c-blue'), dark ? [78, 165, 224] : [31, 120, 180]),
+        amber: parseColor(cs.getPropertyValue('--c-amber'), dark ? [240, 138, 56] : [217, 95, 2]),
+        teal: parseColor(cs.getPropertyValue('--c-teal'), dark ? [52, 195, 154] : [27, 158, 119]),
+        crimson: parseColor(cs.getPropertyValue('--c-crimson'), dark ? [232, 102, 87] : [192, 57, 43]),
+        purple: parseColor(cs.getPropertyValue('--c-purple'), dark ? [161, 136, 220] : [106, 81, 163]),
+      };
+    }
+
+    let T = getThemeColors();
+
+    const themeBtn = document.getElementById('theme-toggle');
+    const themeLabel = document.getElementById('theme-label');
+    const themeIcon = document.getElementById('theme-icon');
+    function syncThemeBtn() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      themeLabel.textContent = dark ? 'Light' : 'Dark';
+      themeIcon.textContent = dark ? '☀' : '☾';
+    }
+    themeBtn.addEventListener('click', () => {
+      const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      if (nextDark) document.documentElement.setAttribute('data-theme', 'dark');
+      else document.documentElement.removeAttribute('data-theme');
+      try { localStorage.setItem('vp-theme', nextDark ? 'dark' : 'light'); } catch (_) {}
+      syncThemeBtn();
+      T = getThemeColors();
+      syncSwatches();
+      drawDice();
+      drawConvLab();
+      drawCLT();
+    });
+    syncThemeBtn();
+
+    function fitCanvas(canvas, cssH) {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(260, Math.floor(rect.width));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h: cssH };
+    }
+
+    function syncSwatches() {
+      document.getElementById('sw-d-active').style.background = rgba(T.purple, 0.85);
+      document.getElementById('sw-d-cell').style.background = rgba(T.blue, 0.30);
+      document.getElementById('sw-clt-copy').style.background = rgba(T.amber, 0.30);
+      document.getElementById('sw-clt-copy').style.border = `1px solid ${rgba(T.amber, 0.85)}`;
+      document.getElementById('sw-clt-shadow').style.background = rgba(cltShape === 'cauchy' ? T.crimson : T.blue, 1);
+      document.getElementById('sw-clt-norm').style.borderColor = rgba(T.amber, 1);
+      updateConvLegend();
+    }
+
+    // -------------------------------------------------------------------------
+    // TOY 1: Two-Dice Sum Grid (Anti-diagonal slice)
+    // -------------------------------------------------------------------------
+    const DICE_PRESETS = {
+      fair: {
+        p1: [1/6, 1/6, 1/6, 1/6, 1/6, 1/6],
+        p2: [1/6, 1/6, 1/6, 1/6, 1/6, 1/6],
+      },
+      loaded: {
+        p1: [0.05, 0.05, 0.10, 0.15, 0.25, 0.40],
+        p2: [1/6, 1/6, 1/6, 1/6, 1/6, 1/6],
+      },
+      ushape: {
+        p1: [0.35, 0.10, 0.05, 0.05, 0.10, 0.35],
+        p2: [0.35, 0.10, 0.05, 0.05, 0.10, 0.35],
+      },
+    };
+
+    let diceMode = 'fair';
+    let diceS = 7;
+    let diceTimer = null;
+
+    const diceCanvas = document.getElementById('canvas-dice-grid');
+    const slDiceS = document.getElementById('sl-dice-s');
+    const valDiceS = document.getElementById('val-dice-s');
+    const diceReadout = document.getElementById('dice-readout');
+    const diceEq = document.getElementById('dice-eq');
+    const dicePlayBtn = document.getElementById('dice-play-btn');
+    const dicePresetBtns = Array.from(document.querySelectorAll('.dice-preset'));
+
+    function computeDiceSums(p1, p2) {
+      const sums = new Array(13).fill(0);
+      let maxCell = 0;
+      for (let i = 0; i < 6; i++) {
+        for (let j = 0; j < 6; j++) {
+          const prob = p1[i] * p2[j];
+          sums[(i + 1) + (j + 1)] += prob;
+          if (prob > maxCell) maxCell = prob;
+        }
+      }
+      const maxSum = Math.max(...sums.slice(2));
+      return { sums, maxCell, maxSum };
+    }
+
+    function drawDice() {
+      const { ctx, w, h } = fitCanvas(diceCanvas, 290);
+      const { p1, p2 } = DICE_PRESETS[diceMode];
+      const { sums, maxCell, maxSum } = computeDiceSums(p1, p2);
+      const narrow = w < 540;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Left: 6x6 grid
+      const cell = narrow ? Math.floor(Math.min((w - 60) / 6, 30)) : 34;
+      const gridW = cell * 6;
+      const gx = narrow ? Math.round((w - gridW) / 2) : 44;
+      const gy = narrow ? 30 : 38;
+
+      // Grid header
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('Outcome Grid: (Die 1 = x, Die 2 = y)', gx + gridW / 2, gy - 14);
+
+      const pairs = [];
+      for (let x = 1; x <= 6; x++) {
+        for (let y = 1; y <= 6; y++) {
+          const prob = p1[x - 1] * p2[y - 1];
+          const isDiag = (x + y === diceS);
+          const cx = gx + (x - 1) * cell;
+          // y = 1 at bottom, y = 6 at top so "up x, down y" is literally visible!
+          const cy = gy + (6 - y) * cell;
+          const intensity = Math.min(1, prob / Math.max(0.001, maxCell));
+
+          if (isDiag) {
+            ctx.fillStyle = rgba(T.purple, T.dark ? 0.85 : 0.78);
+            pairs.push({ x, y, prob });
+          } else {
+            ctx.fillStyle = rgba(T.blue, 0.08 + intensity * (T.dark ? 0.34 : 0.28));
+          }
+          ctx.fillRect(cx + 1, cy + 1, cell - 2, cell - 2);
+
+          if (isDiag) {
+            ctx.strokeStyle = rgba(T.fg, 0.9);
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(cx + 1.5, cy + 1.5, cell - 3, cell - 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (cell >= 28) ctx.fillText(`${x},${y}`, cx + cell / 2, cy + cell / 2);
+          } else if (cell >= 30) {
+            ctx.fillStyle = rgba(T.muted, 0.65);
+            ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${x + y}`, cx + cell / 2, cy + cell / 2);
+          }
+        }
+      }
+
+      // Axes ticks 1..6
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.muted, 0.95);
+      for (let k = 1; k <= 6; k++) {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(k), gx + (k - 0.5) * cell, gy + gridW + 5);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(k), gx - 7, gy + (6 - k + 0.5) * cell);
+      }
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = rgba(T.fg, 0.85);
+      ctx.fillText('Die 1 (x)', gx + gridW / 2, gy + gridW + 22);
+
+      // Right: Bar chart of P(X + Y = s) for s = 2..12
+      if (!narrow) {
+        const bx = gx + gridW + 54;
+        const bw = w - bx - 18;
+        const by = gy + 6;
+        const bh = gridW - 6;
+
+        ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = rgba(T.fg, 0.92);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Sum Distribution  P(X + Y = s)', bx + bw / 2, gy - 14);
+
+        // Baseline
+        ctx.strokeStyle = rgba(T.muted, 0.65);
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(bx, by + bh);
+        ctx.lineTo(bx + bw, by + bh);
+        ctx.stroke();
+
+        const step = bw / 11;
+        const barW = Math.max(8, step * 0.68);
+        for (let s = 2; s <= 12; s++) {
+          const val = sums[s];
+          const barH = (val / (maxSum * 1.14)) * bh;
+          const xPos = bx + (s - 2 + 0.5) * step - barW / 2;
+          const yPos = by + bh - barH;
+          const active = (s === diceS);
+
+          ctx.fillStyle = active ? rgba(T.purple, 0.92) : rgba(T.blue, T.dark ? 0.42 : 0.34);
+          ctx.fillRect(xPos, yPos, barW, barH);
+          if (active) {
+            ctx.strokeStyle = rgba(T.fg, 0.85);
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(xPos, yPos, barW, barH);
+            ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = rgba(T.fg, 0.95);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(`${(val * 100).toFixed(1)}%`, xPos + barW / 2, yPos - 4);
+          }
+
+          ctx.font = active ? '700 12px ui-monospace, SFMono-Regular, Menlo, monospace' : '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = active ? rgba(T.purple, 1) : rgba(T.muted, 0.9);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(String(s), xPos + barW / 2, by + bh + 6);
+        }
+
+        ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = rgba(T.fg, 0.85);
+        ctx.fillText('Sum s = x + y', bx + bw / 2, gy + gridW + 22);
+      }
+
+      const activeProb = sums[diceS];
+      valDiceS.textContent = `s = ${diceS}`;
+      diceReadout.textContent = `P(X+Y = ${diceS}) = ${(activeProb * 100).toFixed(2)}%`;
+
+      const pairTerms = pairs.map((p) => `(${p.x}, ${p.y})`).join(' + ');
+      diceEq.innerHTML =
+        `Diagonal <strong>x + y = ${diceS}</strong> has <strong>${pairs.length}</strong> cell${pairs.length === 1 ? '' : 's'}: ${pairTerms}` +
+        `<br>Total = &Sigma; P(X=x)&middot;P(Y=${diceS}&minus;x) = <strong>${activeProb.toFixed(4)}</strong> (${(activeProb * 100).toFixed(2)}%)`;
+    }
+
+    slDiceS.addEventListener('input', () => {
+      if (diceTimer) { clearInterval(diceTimer); diceTimer = null; dicePlayBtn.textContent = 'Sweep s'; dicePlayBtn.setAttribute('aria-pressed', 'false'); }
+      diceS = Number(slDiceS.value);
+      drawDice();
+    });
+
+    dicePlayBtn.addEventListener('click', () => {
+      if (diceTimer) {
+        clearInterval(diceTimer);
+        diceTimer = null;
+        dicePlayBtn.textContent = 'Sweep s';
+        dicePlayBtn.setAttribute('aria-pressed', 'false');
+      } else {
+        dicePlayBtn.textContent = 'Stop';
+        dicePlayBtn.setAttribute('aria-pressed', 'true');
+        diceTimer = setInterval(() => {
+          diceS = diceS >= 12 ? 2 : diceS + 1;
+          slDiceS.value = String(diceS);
+          drawDice();
+        }, 650);
+      }
+    });
+
+    dicePresetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        diceMode = btn.dataset.dice;
+        dicePresetBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        drawDice();
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // TOY 2: Continuous Convolution Lab (Flip & Slide vs. Stamp & Stack)
+    // -------------------------------------------------------------------------
+    const C_HALF = 5.0;
+    const C_DX = 0.025;
+    const C_M = Math.round((2 * C_HALF) / C_DX) + 1; // 401
+    const C_CENTER = (C_M - 1) / 2;
+    const C_VIEW_MIN = -3.4;
+    const C_VIEW_MAX = 3.4;
+
+    function cGridX(i) { return -C_HALF + i * C_DX; }
+
+    function normalizeC(arr) {
+      let area = 0;
+      for (let i = 0; i < arr.length; i++) area += arr[i] * C_DX;
+      const out = new Float64Array(arr.length);
+      for (let i = 0; i < arr.length; i++) out[i] = arr[i] / area;
+      return out;
+    }
+
+    function convolveC(f, g) {
+      const out = new Float64Array(C_M);
+      for (let i = 0; i < C_M; i++) {
+        const fi = f[i] * C_DX;
+        if (fi < 1e-9) continue;
+        const base = i - C_CENTER;
+        for (let j = 0; j < C_M; j++) {
+          const k = base + j;
+          if (k >= 0 && k < C_M) out[k] += fi * g[j];
+        }
+      }
+      return normalizeC(out);
+    }
+
+    function sampleC(arr, x) {
+      const pos = (x + C_HALF) / C_DX;
+      if (pos < 0 || pos >= C_M - 1) return 0;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      return arr[idx] * (1 - frac) + arr[idx + 1] * frac;
+    }
+
+    function gauss(x, mu, sd) {
+      return Math.exp(-0.5 * ((x - mu) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
+    }
+
+    function buildConvPair(pairKey) {
+      const f = new Float64Array(C_M);
+      const g = new Float64Array(C_M);
+      for (let i = 0; i < C_M; i++) {
+        const x = cGridX(i);
+        if (pairKey === 'box_box') {
+          f[i] = Math.abs(x) <= 1.0 ? 1 : 0;
+          g[i] = Math.abs(x) <= 1.0 ? 1 : 0;
+        } else if (pairKey === 'box_skew') {
+          f[i] = Math.abs(x) <= 0.8 ? 1 : 0;
+          g[i] = x >= -0.9 ? Math.exp(-1.4 * (x + 0.9)) : 0;
+        } else {
+          // Two Spikes * Bell (sigma = 0.14 fits exact 1:1 scale cleanly)
+          f[i] = 0.5 * gauss(x, -1.2, 0.14) + 0.5 * gauss(x, 1.2, 0.14);
+          g[i] = gauss(x, 0, 0.42);
+        }
+      }
+      const fn = normalizeC(f);
+      const gn = normalizeC(g);
+      const fg = convolveC(fn, gn);
+
+      // Build exact Riemann slices (u_k, w_k, a, b) whose weights sum identically to 1.000
+      let stamps = [];
+      if (pairKey === 'spikes_bell') {
+        stamps = [
+          { u: -1.2, w: 0.5, a: -1.48, b: -0.92 },
+          { u:  1.2, w: 0.5, a:  0.92, b:  1.48 },
+        ];
+      } else {
+        const a0 = pairKey === 'box_box' ? -1.0 : -0.8;
+        const b0 = pairKey === 'box_box' ?  1.0 :  0.8;
+        const K = 16;
+        const du = (b0 - a0) / K;
+        for (let k = 0; k < K; k++) {
+          const sa = a0 + k * du;
+          const sb = sa + du;
+          const u = 0.5 * (sa + sb);
+          stamps.push({ u, w: 1 / K, a: sa, b: sb });
+        }
+      }
+      return { f: fn, g: gn, fg, stamps, pairKey };
+    }
+
+    const convCache = {};
+    function getConvPair(key) {
+      if (!convCache[key]) convCache[key] = buildConvPair(key);
+      return convCache[key];
+    }
+
+    let convMode = 'flip';
+    let convPairKey = 'box_box';
+    let convS = -1.1;
+    let convDir = 1;
+    let stampCount = 1;
+    let stampAccum = 0;
+    let stampHold = 0;
+    let convPlaying = !reducedMotion;
+
+    const convCanvas = document.getElementById('canvas-conv-lab');
+    const slConvS = document.getElementById('sl-conv-s');
+    const valConvS = document.getElementById('val-conv-s');
+    const convSlLabel = document.getElementById('conv-sl-label');
+    const convReadout = document.getElementById('conv-readout');
+    const convPlayBtn = document.getElementById('conv-play-btn');
+    const convLegend = document.getElementById('conv-legend');
+    const convModeBtns = Array.from(document.querySelectorAll('.conv-mode'));
+    const convPairBtns = Array.from(document.querySelectorAll('.conv-pair'));
+
+    function syncConvSliderRange() {
+      const data = getConvPair(convPairKey);
+      if (convMode === 'flip') {
+        slConvS.min = '-3.4';
+        slConvS.max = '3.4';
+        slConvS.step = '0.05';
+        slConvS.value = convS.toFixed(2);
+        convSlLabel.textContent = 'Shift s';
+      } else {
+        const K = data.stamps.length;
+        stampCount = Math.max(1, Math.min(K, stampCount));
+        slConvS.min = '1';
+        slConvS.max = String(K);
+        slConvS.step = '1';
+        slConvS.value = String(stampCount);
+        convSlLabel.textContent = 'Stamps dropped';
+      }
+    }
+
+    function updateConvLegend() {
+      if (convMode === 'flip') {
+        convLegend.innerHTML =
+          `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue,0.8)}"></span>Stationary f(x)</span>` +
+          `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber,0.8)}"></span>Flipped g(s &minus; x)</span>` +
+          `<span class="legend-item"><span class="swatch" style="background:${rgba(T.purple,0.75)}"></span>Exact product f(x)&middot;g(s&minus;x)</span>`;
+      } else {
+        convLegend.innerHTML =
+          `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue,0.55)}"></span>Stacked slices w<sub>k</sub>&middot;g(z&minus;u<sub>k</sub>)</span>` +
+          `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber,0.9)}"></span>Newest slice</span>` +
+          `<span class="legend-item"><span class="swatch" style="height:2px;border-top:2px dashed ${rgba(T.purple,1)};background:none;"></span>Exact (f * g)(z)</span>`;
+      }
+      syncConvSliderRange();
+    }
+
+    function drawConvLab() {
+      const { ctx, w, h } = fitCanvas(convCanvas, 310);
+      const data = getConvPair(convPairKey);
+
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 38;
+      const padR = 16;
+      const plotW = w - padL - padR;
+      const toX = (z) => padL + ((z - C_VIEW_MIN) / (C_VIEW_MAX - C_VIEW_MIN)) * plotW;
+
+      const topY0 = 148;
+      const topH = 118;
+      const botY0 = 284;
+      const botH = 98;
+
+      // Exact unscaled y-axis limits (zero fudge multipliers!)
+      const topPeak = convPairKey === 'box_box' ? 0.65
+                    : convPairKey === 'box_skew' ? 1.50
+                    : 1.55;
+      const botPeak = convPairKey === 'box_box' ? 0.58
+                    : convPairKey === 'box_skew' ? 0.65
+                    : 0.56;
+      const toTopY = (y) => topY0 - (y / topPeak) * topH;
+      const toBotY = (y) => botY0 - (y / botPeak) * botH;
+
+      // Band titles
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = rgba(T.fg, 0.9);
+      ctx.fillText(
+        convMode === 'flip'
+          ? 'Top: Exact 1:1 scale — f(x), flipped g(s−x), and product f(x)·g(s−x)'
+          : `Top: Slice f(u) into ${data.stamps.length} exact pieces (weight w_k = ∫f du)`,
+        padL, 6
+      );
+      ctx.fillText(
+        convMode === 'flip'
+          ? 'Bottom: Exact convolution curve  (f * g)(s)'
+          : `Bottom: Physical vertical stack of stamps 1..${stampCount} vs. exact (f * g)(z)`,
+        padL, 164
+      );
+
+      // Baselines & ticks
+      ctx.strokeStyle = rgba(T.muted, 0.55);
+      ctx.lineWidth = 1;
+      [topY0, botY0].forEach((by) => {
+        ctx.beginPath(); ctx.moveTo(padL, by); ctx.lineTo(padL + plotW, by); ctx.stroke();
+      });
+      ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = rgba(T.muted, 0.85);
+      for (let t = -3; t <= 3; t++) {
+        ctx.fillText(t > 0 ? `+${t}` : String(t), toX(t), botY0 + 5);
+      }
+
+      const samples = 240;
+
+      if (convMode === 'flip') {
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, 22, plotW, topH + 10); ctx.clip();
+
+        // Stationary f(x) — exact 1:1
+        ctx.beginPath();
+        ctx.moveTo(toX(C_VIEW_MIN), topY0);
+        for (let i = 0; i <= samples; i++) {
+          const x = C_VIEW_MIN + (i / samples) * (C_VIEW_MAX - C_VIEW_MIN);
+          ctx.lineTo(toX(x), toTopY(sampleC(data.f, x)));
+        }
+        ctx.lineTo(toX(C_VIEW_MAX), topY0);
+        ctx.closePath();
+        ctx.fillStyle = rgba(T.blue, 0.14);
+        ctx.fill();
+        ctx.strokeStyle = rgba(T.blue, 0.95);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Flipped & shifted g(s - x) — exact 1:1
+        ctx.beginPath();
+        ctx.moveTo(toX(C_VIEW_MIN), topY0);
+        for (let i = 0; i <= samples; i++) {
+          const x = C_VIEW_MIN + (i / samples) * (C_VIEW_MAX - C_VIEW_MIN);
+          ctx.lineTo(toX(x), toTopY(sampleC(data.g, convS - x)));
+        }
+        ctx.lineTo(toX(C_VIEW_MAX), topY0);
+        ctx.closePath();
+        ctx.fillStyle = rgba(T.amber, 0.14);
+        ctx.fill();
+        ctx.strokeStyle = rgba(T.amber, 0.95);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Exact unscaled product f(x) * g(s - x)
+        ctx.beginPath();
+        ctx.moveTo(toX(C_VIEW_MIN), topY0);
+        for (let i = 0; i <= samples; i++) {
+          const x = C_VIEW_MIN + (i / samples) * (C_VIEW_MAX - C_VIEW_MIN);
+          const prod = sampleC(data.f, x) * sampleC(data.g, convS - x);
+          ctx.lineTo(toX(x), toTopY(prod));
+        }
+        ctx.lineTo(toX(C_VIEW_MAX), topY0);
+        ctx.closePath();
+        ctx.fillStyle = rgba(T.purple, 0.48);
+        ctx.fill();
+        ctx.strokeStyle = rgba(T.purple, 0.95);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+
+        // Bottom band: exact convolution curve (f * g)(s)
+        ctx.beginPath();
+        ctx.moveTo(toX(C_VIEW_MIN), botY0);
+        for (let i = 0; i <= samples; i++) {
+          const s = C_VIEW_MIN + (i / samples) * (C_VIEW_MAX - C_VIEW_MIN);
+          ctx.lineTo(toX(s), toBotY(sampleC(data.fg, s)));
+        }
+        ctx.lineTo(toX(C_VIEW_MAX), botY0);
+        ctx.closePath();
+        ctx.fillStyle = rgba(T.purple, 0.18);
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const s = C_VIEW_MIN + (i / samples) * (C_VIEW_MAX - C_VIEW_MIN);
+          const px = toX(s), py = toBotY(sampleC(data.fg, s));
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = rgba(T.purple, 0.96);
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Guide & glowing dot at s
+        const curVal = sampleC(data.fg, convS);
+        ctx.strokeStyle = rgba(T.purple, 0.55);
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(toX(convS), toTopY(0)); ctx.lineTo(toX(convS), botY0); ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = rgba(T.purple, 1);
+        ctx.beginPath(); ctx.arc(toX(convS), toBotY(curVal), 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+
+        slConvS.value = convS.toFixed(2);
+        valConvS.textContent = `s = ${convS >= 0 ? '+' : ''}${convS.toFixed(2)}`;
+        convReadout.textContent = `Exact area = (f * g)(${convS.toFixed(2)}) = ${curVal.toFixed(3)}`;
+      } else {
+        // TRUE PHYSICAL STAMP & STACK MODE (exact vertical cumulative ribbons, zero multipliers!)
+        const K = data.stamps.length;
+        const activeK = Math.max(1, Math.min(K, stampCount));
+
+        // Top band: draw f(u) slices 1..activeK filled; remaining slices outlined faintly
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, 22, plotW, topH + 10); ctx.clip();
+        data.stamps.forEach((st, idx) => {
+          const isDropped = idx < activeK;
+          const isNewest = idx === activeK - 1;
+          ctx.beginPath();
+          ctx.moveTo(toX(st.a), topY0);
+          for (let j = 0; j <= 16; j++) {
+            const u = st.a + (j / 16) * (st.b - st.a);
+            ctx.lineTo(toX(u), toTopY(sampleC(data.f, u)));
+          }
+          ctx.lineTo(toX(st.b), topY0);
+          ctx.closePath();
+          if (isNewest) {
+            ctx.fillStyle = rgba(T.amber, 0.72);
+            ctx.strokeStyle = rgba(T.amber, 1);
+            ctx.lineWidth = 1.6;
+          } else if (isDropped) {
+            ctx.fillStyle = rgba(T.blue, idx % 2 === 0 ? 0.34 : 0.22);
+            ctx.strokeStyle = rgba(T.blue, 0.75);
+            ctx.lineWidth = 0.9;
+          } else {
+            ctx.fillStyle = rgba(T.muted, 0.08);
+            ctx.strokeStyle = rgba(T.muted, 0.35);
+            ctx.lineWidth = 0.8;
+          }
+          ctx.fill();
+          ctx.stroke();
+        });
+        ctx.restore();
+
+        // Subtle vertical drop-line from the newest slice center u_k down to the stack
+        const hotSt = data.stamps[activeK - 1];
+        ctx.strokeStyle = rgba(T.amber, 0.7);
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(toX(hotSt.u), topY0); ctx.lineTo(toX(hotSt.u), botY0); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Bottom band: literally stack ribbons k = 0..activeK-1 vertically on the EXACT same axis!
+        const zArr = new Float64Array(samples + 1);
+        const cumPrev = new Float64Array(samples + 1);
+        const cumNext = new Float64Array(samples + 1);
+        for (let i = 0; i <= samples; i++) {
+          zArr[i] = C_VIEW_MIN + (i / samples) * (C_VIEW_MAX - C_VIEW_MIN);
+        }
+
+        ctx.save();
+        ctx.beginPath(); ctx.rect(padL, botY0 - botH - 6, plotW, botH + 8); ctx.clip();
+        for (let k = 0; k < activeK; k++) {
+          const st = data.stamps[k];
+          const isNewest = k === activeK - 1;
+          for (let i = 0; i <= samples; i++) {
+            cumNext[i] = cumPrev[i] + st.w * sampleC(data.g, zArr[i] - st.u);
+          }
+          // Ribbon polygon between cumPrev and cumNext
+          ctx.beginPath();
+          for (let i = 0; i <= samples; i++) {
+            const px = toX(zArr[i]), py = toBotY(cumNext[i]);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          for (let i = samples; i >= 0; i--) {
+            ctx.lineTo(toX(zArr[i]), toBotY(cumPrev[i]));
+          }
+          ctx.closePath();
+          if (isNewest) {
+            ctx.fillStyle = rgba(T.amber, 0.72);
+            ctx.strokeStyle = rgba(T.amber, 1);
+            ctx.lineWidth = 1.2;
+          } else {
+            ctx.fillStyle = rgba(T.blue, k % 2 === 0 ? 0.36 : 0.22);
+            ctx.strokeStyle = rgba(T.blue, 0.48);
+            ctx.lineWidth = 0.6;
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          cumPrev.set(cumNext);
+        }
+
+        // Exact continuous (f * g)(z) target outline dashed on top
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = rgba(T.purple, 0.96);
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const px = toX(zArr[i]), py = toBotY(sampleC(data.fg, zArr[i]));
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+
+        // Exact stacked area readout
+        let stackArea = 0;
+        const dz = (C_VIEW_MAX - C_VIEW_MIN) / samples;
+        for (let i = 0; i <= samples; i++) stackArea += cumPrev[i] * dz;
+        slConvS.value = String(activeK);
+        valConvS.textContent = `${activeK} / ${K}`;
+        convReadout.textContent = `Stacked area = ${stackArea.toFixed(3)}  (newest: w = ${hotSt.w.toFixed(3)} at u = ${hotSt.u.toFixed(2)})`;
+      }
+    }
+
+    convModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        convMode = btn.dataset.mode;
+        stampCount = convMode === 'stamp' ? 1 : stampCount;
+        stampAccum = 0;
+        stampHold = 0;
+        convModeBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        updateConvLegend();
+        drawConvLab();
+      });
+    });
+
+    convPairBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        convPairKey = btn.dataset.pair;
+        stampCount = 1;
+        stampAccum = 0;
+        stampHold = 0;
+        convPairBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        syncConvSliderRange();
+        drawConvLab();
+      });
+    });
+
+    convPlayBtn.addEventListener('click', () => {
+      convPlaying = !convPlaying;
+      convPlayBtn.textContent = convPlaying ? 'Pause' : 'Play';
+      convPlayBtn.setAttribute('aria-pressed', convPlaying ? 'true' : 'false');
+    });
+
+    slConvS.addEventListener('input', () => {
+      convPlaying = false;
+      convPlayBtn.textContent = 'Play';
+      convPlayBtn.setAttribute('aria-pressed', 'false');
+      if (convMode === 'flip') {
+        convS = Number(slConvS.value);
+      } else {
+        stampCount = Number(slConvS.value);
+      }
+      drawConvLab();
+    });
+
+    // -------------------------------------------------------------------------
+    // TOY 3: Live Monte Carlo Random Stamping (Zero precomputed convolution!)
+    // -------------------------------------------------------------------------
+    const Z_MIN = -4.2;
+    const Z_MAX = 4.2;
+    const Y_MAX = 0.62;
+    const CLT_SAMPLES = 320;
+    const M_TARGET = 2500;
+    const EARLY_STACK_MAX = 30;
+    const RECENT_MAX = 18;
+    const SQRT3 = Math.sqrt(3);
+    const BIMODAL_MU = 0.92;
+    const BIMODAL_SD = Math.sqrt(1 - BIMODAL_MU * BIMODAL_MU);
+    const CAUCHY_GAMMA = 0.65;
+
+    const normalPdf = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+
+    function sampleBaseX(shape) {
+      if (shape === 'box') return (Math.random() * 2 - 1) * SQRT3;
+      if (shape === 'exp') return -Math.log(1 - Math.random()) - 1;
+      if (shape === 'bimodal') {
+        const u1 = Math.max(1e-12, Math.random());
+        const u2 = Math.random();
+        const g = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+        return (Math.random() < 0.5 ? -BIMODAL_MU : BIMODAL_MU) + BIMODAL_SD * g;
+      }
+      return CAUCHY_GAMMA * Math.tan(Math.PI * (Math.random() - 0.5));
+    }
+
+    function evalBasePdf(shape, x) {
+      if (shape === 'box') return Math.abs(x) <= SQRT3 ? 1 / (2 * SQRT3) : 0;
+      if (shape === 'exp') return x >= -1 ? Math.exp(-(x + 1)) : 0;
+      if (shape === 'bimodal') {
+        const c = 1 / (BIMODAL_SD * Math.sqrt(2 * Math.PI));
+        return 0.5 * c * (
+          Math.exp(-0.5 * ((x - BIMODAL_MU) / BIMODAL_SD) ** 2) +
+          Math.exp(-0.5 * ((x + BIMODAL_MU) / BIMODAL_SD) ** 2)
+        );
+      }
+      return CAUCHY_GAMMA / (Math.PI * (x * x + CAUCHY_GAMMA * CAUCHY_GAMMA));
+    }
+
+    function basePeak(shape) {
+      if (shape === 'box') return 1 / (2 * SQRT3);
+      if (shape === 'exp') return 1.0;
+      if (shape === 'bimodal') return 0.5 / (BIMODAL_SD * Math.sqrt(2 * Math.PI));
+      return 1 / (Math.PI * CAUCHY_GAMMA);
+    }
+
+    const cltZ = new Float64Array(CLT_SAMPLES + 1);
+    for (let i = 0; i <= CLT_SAMPLES; i++) {
+      cltZ[i] = Z_MIN + (i / CLT_SAMPLES) * (Z_MAX - Z_MIN);
+    }
+    const cltAccum = new Float64Array(CLT_SAMPLES + 1);
+
+    let cltShape = 'box';
+    let cltN = 4;
+    let cltM = 0;
+    let cltRunning = !reducedMotion;
+    let cltStampBudget = 0;
+    let cltEarlyShifts = [];
+    let cltRecentStamps = [];
+    let cltOffscreenCount = 0;
+    let cltLastShift = null;
+    let cltLastOffscreen = null; // 'left' | 'right' | null
+
+    const cltCanvas = document.getElementById('canvas-clt');
+    const slCltN = document.getElementById('sl-clt-n');
+    const valCltN = document.getElementById('val-clt-n');
+    const cltStatus = document.getElementById('clt-status');
+    const cltPlayBtn = document.getElementById('clt-play-btn');
+    const cltStepBtn = document.getElementById('clt-step-btn');
+    const cltClearBtn = document.getElementById('clt-clear-btn');
+    const cltShapeBtns = Array.from(document.querySelectorAll('.clt-shape'));
+
+    function syncCltPlayBtn() {
+      if (cltM >= M_TARGET && !cltRunning) {
+        cltPlayBtn.textContent = 'Re-run';
+        cltPlayBtn.setAttribute('aria-pressed', 'false');
+      } else if (cltRunning) {
+        cltPlayBtn.textContent = 'Pause';
+        cltPlayBtn.setAttribute('aria-pressed', 'true');
+      } else {
+        cltPlayBtn.textContent = 'Stamp';
+        cltPlayBtn.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    function dropOneStamp() {
+      const sn = Math.sqrt(cltN);
+      let s = 0;
+      for (let j = 0; j < cltN - 1; j++) {
+        s += sampleBaseX(cltShape);
+      }
+      const shift = s / sn;
+
+      for (let i = 0; i <= CLT_SAMPLES; i++) {
+        cltAccum[i] += sn * evalBasePdf(cltShape, sn * cltZ[i] - s);
+      }
+      cltM += 1;
+
+      if (cltEarlyShifts.length < EARLY_STACK_MAX) {
+        cltEarlyShifts.push(s);
+      }
+      cltRecentStamps.push({ s, shift });
+      if (cltRecentStamps.length > RECENT_MAX) {
+        cltRecentStamps.shift();
+      }
+      cltLastShift = shift;
+      if (shift < Z_MIN) {
+        cltOffscreenCount += 1;
+        cltLastOffscreen = 'left';
+      } else if (shift > Z_MAX) {
+        cltOffscreenCount += 1;
+        cltLastOffscreen = 'right';
+      } else {
+        cltLastOffscreen = null;
+      }
+    }
+
+    function resetCltSim(autoPlay) {
+      cltAccum.fill(0);
+      cltM = 0;
+      cltStampBudget = 0;
+      cltEarlyShifts = [];
+      cltRecentStamps = [];
+      cltOffscreenCount = 0;
+      cltLastShift = null;
+      cltLastOffscreen = null;
+
+      if (reducedMotion && autoPlay) {
+        for (let k = 0; k < 1500; k++) dropOneStamp();
+        cltRunning = false;
+      } else {
+        cltRunning = Boolean(autoPlay);
+      }
+      syncCltPlayBtn();
+      drawCLT();
+    }
+
+    function drawCLT() {
+      const { ctx, w, h } = fitCanvas(cltCanvas, 340);
+      const accent = cltShape === 'cauchy' ? T.crimson : T.blue;
+      const sn = Math.sqrt(cltN);
+      const narrow = w < 440;
+
+      const padL = 42, padR = 14;
+      const plotW = w - padL - padR;
+      const topT = 24, topH = 78, topB = topT + topH;
+      const botT = 126, botH = 180, botB = botT + botH;
+
+      const toX = (z) => padL + ((z - Z_MIN) / (Z_MAX - Z_MIN)) * plotW;
+      const toBotY = (y) => botB - (y / Y_MAX) * botH;
+      const topScale = basePeak(cltShape) * 1.12;
+      const toTopY = (v) => topB - (v / topScale) * topH;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Band titles
+      const labels = { box: 'Uniform Box', exp: 'Exponential', bimodal: 'Twin Peaks', cauchy: 'Cauchy (∞ var)' };
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.fillText(
+        narrow
+          ? `Top: ${labels[cltShape]} stamps (n=${cltN})`
+          : `Top: Live random stamps gₘ(z) at shifts sₘ / √${cltN}  —  ${labels[cltShape]}`,
+        padL, 6
+      );
+
+      // Top-right live stats
+      let maxGap = 0;
+      if (cltM > 0) {
+        for (let i = 0; i <= CLT_SAMPLES; i++) {
+          const d = Math.abs(cltAccum[i] / cltM - normalPdf(cltZ[i]));
+          if (d > maxGap) maxGap = d;
+        }
+      }
+      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = cltShape === 'cauchy' ? rgba(T.crimson, 0.95) : rgba(T.fg, 0.85);
+      if (cltShape === 'cauchy') {
+        ctx.fillText(
+          narrow
+            ? `Off-screen: ${cltOffscreenCount}`
+            : `Outliers off-screen: ${cltOffscreenCount} (never converges)`,
+          padL + plotW, 6
+        );
+      } else if (cltM > 0) {
+        ctx.fillText(
+          narrow ? `gap: ${maxGap.toFixed(3)}` : `Max gap to N(0,1): ${maxGap.toFixed(3)}`,
+          padL + plotW, 6
+        );
+      } else {
+        ctx.fillText('M = 0', padL + plotW, 6);
+      }
+
+      // Top band baseline & subtle subtle backdrop
+      ctx.fillStyle = rgba(T.surface, 0.55);
+      ctx.fillRect(padL, topT, plotW, topH);
+      ctx.strokeStyle = rgba(T.border, 0.65);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, topB); ctx.lineTo(padL + plotW, topB); ctx.stroke();
+
+      // Draw recent random stamps in top strip
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, topT, plotW, topH); ctx.clip();
+      const rcLen = cltRecentStamps.length;
+      for (let idx = 0; idx < rcLen; idx++) {
+        const st = cltRecentStamps[idx];
+        const isNewest = idx === rcLen - 1;
+        const ageFrac = rcLen <= 1 ? 1 : idx / (rcLen - 1);
+        const alpha = isNewest ? 0.50 : (0.06 + 0.16 * ageFrac);
+
+        ctx.beginPath();
+        ctx.moveTo(toX(Z_MIN), topB);
+        for (let i = 0; i <= CLT_SAMPLES; i++) {
+          const val = evalBasePdf(cltShape, sn * cltZ[i] - st.s);
+          ctx.lineTo(toX(cltZ[i]), toTopY(val));
+        }
+        ctx.lineTo(toX(Z_MAX), topB);
+        ctx.closePath();
+
+        if (isNewest) {
+          ctx.fillStyle = rgba(T.amber, alpha);
+          ctx.fill();
+          ctx.strokeStyle = rgba(T.amber, 0.98);
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = rgba(accent, alpha * 0.55);
+          ctx.fill();
+          ctx.strokeStyle = rgba(accent, alpha * 1.15);
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Off-screen outlier badge for newest stamp (e.g., Cauchy)
+      if (cltLastOffscreen) {
+        ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = rgba(T.crimson, 0.95);
+        if (cltLastOffscreen === 'left') {
+          ctx.textAlign = 'left';
+          ctx.fillText('← outlier', padL + 6, topT + 14);
+        } else {
+          ctx.textAlign = 'right';
+          ctx.fillText('outlier →', padL + plotW - 6, topT + 14);
+        }
+      }
+
+      // Bottom band title
+      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.fillText(
+        cltM <= EARLY_STACK_MAX && cltM > 0
+          ? `Bottom: Stack of ${cltM} actual random stamps (weight 1/${cltM} each)`
+          : `Bottom: Emergent overlap shadow f̂(z) = average of ${cltM.toLocaleString()} random stamps`,
+        padL, 108
+      );
+
+      // Dashed vertical drop-line connecting newest stamp shift straight down to bottom band
+      if (cltLastShift !== null && cltLastShift >= Z_MIN && cltLastShift <= Z_MAX) {
+        const dropX = toX(cltLastShift);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = rgba(T.amber, cltM < 250 ? 0.72 : 0.38);
+        ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(dropX, topB); ctx.lineTo(dropX, botB); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Bottom band horizontal gridlines & Y ticks
+      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = rgba(T.muted, 0.9);
+      ctx.strokeStyle = rgba(T.border, 0.55);
+      ctx.lineWidth = 1;
+      for (const yt of [0, 0.2, 0.4]) {
+        const py = toBotY(yt);
+        ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(padL + plotW, py); ctx.stroke();
+        ctx.fillText(yt.toFixed(1), padL - 7, py);
+      }
+
+      // X-axis ticks
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let zt = -4; zt <= 4; zt++) {
+        const px = toX(zt);
+        ctx.fillStyle = rgba(T.muted, zt === 0 ? 1 : 0.85);
+        ctx.fillText(zt > 0 ? `+${zt}` : String(zt), px, botB + 8);
+      }
+
+      ctx.strokeStyle = rgba(T.muted, 0.65);
+      ctx.beginPath(); ctx.moveTo(padL, toBotY(0)); ctx.lineTo(padL + plotW, toBotY(0)); ctx.stroke();
+
+      // Bottom band curves (clipped)
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, botT, plotW, botH); ctx.clip();
+
+      if (cltM === 0) {
+        ctx.font = '13px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = rgba(T.muted, 0.9);
+        ctx.fillText('Click "+1 Stamp" or "Stamp" to drop random copies…', padL + plotW / 2, botT + botH * 0.56);
+      } else if (cltM <= EARLY_STACK_MAX) {
+        // Physically stack each of the actual M random stamps at exact 1/M height
+        const wK = 1 / cltM;
+        const cumPrev = new Float64Array(CLT_SAMPLES + 1);
+        const cumNext = new Float64Array(CLT_SAMPLES + 1);
+        for (let k = 0; k < cltM; k++) {
+          const sk = cltEarlyShifts[k];
+          const isNewest = k === cltM - 1;
+          for (let i = 0; i <= CLT_SAMPLES; i++) {
+            cumNext[i] = cumPrev[i] + wK * sn * evalBasePdf(cltShape, sn * cltZ[i] - sk);
+          }
+          ctx.beginPath();
+          for (let i = 0; i <= CLT_SAMPLES; i++) {
+            const px = toX(cltZ[i]), py = toBotY(cumNext[i]);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          for (let i = CLT_SAMPLES; i >= 0; i--) {
+            ctx.lineTo(toX(cltZ[i]), toBotY(cumPrev[i]));
+          }
+          ctx.closePath();
+          if (isNewest) {
+            ctx.fillStyle = rgba(T.amber, 0.55);
+            ctx.fill();
+            ctx.strokeStyle = rgba(T.amber, 0.95);
+            ctx.lineWidth = 1.0;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = rgba(accent, k % 2 === 0 ? 0.28 : 0.16);
+            ctx.fill();
+            ctx.strokeStyle = rgba(accent, 0.28);
+            ctx.lineWidth = 0.45;
+            ctx.stroke();
+          }
+          cumPrev.set(cumNext);
+        }
+
+        // Solid outline of exact running average (= top of stack)
+        ctx.beginPath();
+        for (let i = 0; i <= CLT_SAMPLES; i++) {
+          const px = toX(cltZ[i]), py = toBotY(cumPrev[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = rgba(accent, 0.96);
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      } else {
+        // M > 30: exact running average accum[i] / M
+        const grad = ctx.createLinearGradient(0, toBotY(0.48), 0, toBotY(0));
+        grad.addColorStop(0, rgba(accent, T.dark ? 0.30 : 0.26));
+        grad.addColorStop(1, rgba(accent, 0.04));
+
+        ctx.beginPath();
+        ctx.moveTo(toX(Z_MIN), toBotY(0));
+        for (let i = 0; i <= CLT_SAMPLES; i++) {
+          ctx.lineTo(toX(cltZ[i]), toBotY(cltAccum[i] / cltM));
+        }
+        ctx.lineTo(toX(Z_MAX), toBotY(0));
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let i = 0; i <= CLT_SAMPLES; i++) {
+          const px = toX(cltZ[i]), py = toBotY(cltAccum[i] / cltM);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = rgba(accent, 0.96);
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        // Subtle pulse dot where newest stamp landed on the curve while running
+        if (cltRunning && cltLastShift !== null && cltLastShift >= Z_MIN && cltLastShift <= Z_MAX) {
+          const fIdx = Math.round(((cltLastShift - Z_MIN) / (Z_MAX - Z_MIN)) * CLT_SAMPLES);
+          const idx = Math.max(0, Math.min(CLT_SAMPLES, fIdx));
+          const dotY = toBotY(cltAccum[idx] / cltM);
+          ctx.fillStyle = rgba(T.amber, 0.95);
+          ctx.beginPath(); ctx.arc(toX(cltLastShift), dotY, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
+        }
+      }
+
+      // Dashed Standard Normal N(0,1) target
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      for (let i = 0; i <= CLT_SAMPLES; i++) {
+        const px = toX(cltZ[i]), py = toBotY(normalPdf(cltZ[i]));
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+
+      slCltN.value = String(cltN);
+      valCltN.textContent = `n = ${cltN}`;
+      if (cltShape === 'cauchy') {
+        cltStatus.textContent = `M = ${cltM.toLocaleString()} stamps · ${cltOffscreenCount} off-screen`;
+      } else if (cltM >= M_TARGET) {
+        cltStatus.textContent = `M = ${cltM.toLocaleString()} stamps · done`;
+      } else {
+        cltStatus.textContent = `M = ${cltM.toLocaleString()} / ${M_TARGET.toLocaleString()} stamps`;
+      }
+    }
+
+    cltShapeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cltShape = btn.dataset.shape;
+        cltShapeBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        syncSwatches();
+        resetCltSim(true);
+      });
+    });
+
+    cltPlayBtn.addEventListener('click', () => {
+      if (cltM >= M_TARGET) {
+        resetCltSim(true);
+        return;
+      }
+      cltRunning = !cltRunning;
+      syncCltPlayBtn();
+      drawCLT();
+    });
+
+    cltStepBtn.addEventListener('click', () => {
+      cltRunning = false;
+      dropOneStamp();
+      syncCltPlayBtn();
+      drawCLT();
+    });
+
+    cltClearBtn.addEventListener('click', () => {
+      resetCltSim(false);
+    });
+
+    slCltN.addEventListener('input', () => {
+      cltN = Number(slCltN.value);
+      resetCltSim(true);
+    });
+
+    // -------------------------------------------------------------------------
+    // Intuition Check Quizzes
+    // -------------------------------------------------------------------------
+    const EXPLANATIONS = {
+      b: 'Correct! A spike at +3 stamps a single copy of the bell curve centered at +3 (a Dirac delta is the "identity element" of convolution, just like multiplying by 1).',
+      a: 'Correct! Along any fixed total x + y = s, every +1 step in x forces a −1 step in y = s − x—tracing the anti-diagonal stripe across the outcome grid.',
+    };
+    document.querySelectorAll('.quiz-card').forEach((card) => {
+      const ans = card.dataset.answer;
+      const fb = card.querySelector('.quiz-feedback');
+      const opts = Array.from(card.querySelectorAll('.quiz-opt'));
+      opts.forEach((opt) => {
+        opt.addEventListener('click', () => {
+          opts.forEach((o) => o.classList.remove('is-correct', 'is-wrong'));
+          const ok = opt.dataset.choice === ans;
+          opt.classList.add(ok ? 'is-correct' : 'is-wrong');
+          if (!ok) {
+            const right = opts.find((o) => o.dataset.choice === ans);
+            if (right) right.classList.add('is-correct');
+          }
+          fb.textContent = (ok ? '' : 'Not quite — ') + EXPLANATIONS[ans].replace(/^Correct!\s*/, ok ? 'Correct! ' : '');
+          fb.classList.add('is-visible');
+        });
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // Shared animation loop (Toy 2 sweep + Toy 3 CLT progression)
+    // -------------------------------------------------------------------------
+    let lastTs = null;
+    function frame(ts) {
+      if (lastTs === null) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      if (convPlaying) {
+        if (convMode === 'flip') {
+          convS += convDir * 0.72 * dt;
+          if (convS >= 2.6) { convS = 2.6; convDir = -1; }
+          if (convS <= -2.6) { convS = -2.6; convDir = 1; }
+          drawConvLab();
+        } else {
+          const K = getConvPair(convPairKey).stamps.length;
+          if (stampHold > 0) {
+            stampHold -= dt;
+            if (stampHold <= 0) {
+              stampCount = 1;
+              drawConvLab();
+            }
+          } else {
+            const rate = K <= 2 ? 0.85 : 3.2;
+            stampAccum += rate * dt;
+            if (stampAccum >= 1) {
+              stampAccum -= 1;
+              if (stampCount < K) {
+                stampCount++;
+              } else {
+                stampHold = 1.6;
+              }
+              drawConvLab();
+            }
+          }
+        }
+      }
+
+      if (cltRunning && cltM < M_TARGET) {
+        const rate = cltM < 8 ? 2.6 : cltM < 30 ? 16 : cltM < 250 ? 140 : 720;
+        cltStampBudget += rate * dt;
+        const nDrop = Math.min(M_TARGET - cltM, Math.floor(cltStampBudget));
+        if (nDrop > 0) {
+          cltStampBudget -= nDrop;
+          for (let i = 0; i < nDrop; i++) dropOneStamp();
+          if (cltM >= M_TARGET) {
+            cltRunning = false;
+            syncCltPlayBtn();
+          }
+          drawCLT();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    // Initialize everything
+    getConvPair('box_box');
+    syncSwatches();
+    drawDice();
+    drawConvLab();
+    resetCltSim(!reducedMotion);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        drawDice();
+        drawConvLab();
+        drawCLT();
+      });
+      ro.observe(diceCanvas);
+      ro.observe(convCanvas);
+      ro.observe(cltCanvas);
+    } else {
+      window.addEventListener('resize', () => {
+        drawDice();
+        drawConvLab();
+        drawCLT();
+      });
+    }
+
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
