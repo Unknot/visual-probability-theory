@@ -36,7 +36,7 @@
 |---:|---|---|---|---|---|
 | 1 | `area-and-scissors` | Probability as Area & Conditioning as Scissors | Probability Foundations | Unit square & scissors | **Live** |
 | 2 | `expectation-balance-beam` | Random Variables as Mass & Expectation as a Balance Beam | Probability Foundations | Seesaw & spinning inertia | **Live** |
-| 3 | `distribution-stories` | The Zoo Isn't Random: Stories Behind the Classic Distributions | Distributions & Stories | Coin flips, waiting clocks & twin bells | Planned |
+| 3 | `distribution-stories` | The Zoo Isn't Random: Stories Behind the Classic Distributions | Distributions & Stories | Coin flips, waiting clocks & twin bells | **Live** |
 | 4 | `convolution-and-clt` | What Really Is a Convolution? (Dice to CLT) | Limit Laws & Processes | Diagonal slice, stamp machine & overlap shadow | **Live** |
 | 5 | `lln-and-clt` | The Law of Large Numbers & the CLT Microscope | Limit Laws & Processes | Funnel & `√n×` microscope | **Live** |
 | 6 | `periodic-table-limit-laws` | The Periodic Table of Limit Laws | Limit Laws & Processes | Funnel to universal attractors | Planned |
