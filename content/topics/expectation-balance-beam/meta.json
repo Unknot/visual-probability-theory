@@ -3,7 +3,7 @@
   "title": "Random Variables as Mass & Expectation as a Balance Beam",
   "shortTitle": "Balance Beam",
   "category": "probability-foundations",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Seesaw & spinning inertia",
   "summary": "Attach numerical weights to the unit square: $\\mathbb{E}[X]$ is the exact fulcrum where the beam balances, $\\mathrm{Var}(X)$ is rotational inertia, and independent SDs add like Pythagoras.",
@@ -15,7 +15,10 @@
     "standard-deviation",
     "center-of-mass",
     "inertia",
-    "pythagoras"
+    "pythagoras",
+    "parallel-axis",
+    "linearity",
+    "law-of-cosines"
   ],
   "edges": [
     {

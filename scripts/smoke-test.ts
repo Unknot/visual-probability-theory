@@ -233,14 +233,24 @@ async function main(): Promise<void> {
       await setTheme(page, 'light');
       await checkActiveView(page, r.view, `${r.name} [desktop light]`, failures, r.hasCanvas);
       if (SAVE_SCREENSHOTS) {
-        await page.screenshot({ path: join(SCREENSHOT_DIR, `${r.name}-desktop-light.png`), fullPage: false });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(80);
+        await page.screenshot({
+          path: join(SCREENSHOT_DIR, `${r.name}-desktop-light.png`),
+          fullPage: r.isLesson,
+        });
       }
 
       // Desktop Dark
       await setTheme(page, 'dark');
       await checkActiveView(page, r.view, `${r.name} [desktop dark]`, failures, r.hasCanvas);
       if (SAVE_SCREENSHOTS) {
-        await page.screenshot({ path: join(SCREENSHOT_DIR, `${r.name}-desktop-dark.png`), fullPage: false });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(80);
+        await page.screenshot({
+          path: join(SCREENSHOT_DIR, `${r.name}-desktop-dark.png`),
+          fullPage: r.isLesson,
+        });
       }
 
       // Lesson interactive smoke checks

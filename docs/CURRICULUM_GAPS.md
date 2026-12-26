@@ -9,7 +9,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 ## Core Probability & Inference Track (9 Chapters)
 
 - [x] **Probability as Area & Conditioning as Scissors** (`area-and-scissors`) — Unit square, independence wall, Bayes scissors, Monte Carlo dartboard.
-- [ ] **Random Variables as Mass & Expectation as a Balance Beam** (`expectation-balance-beam`) — Draggable weights, fulcrum `E[X]`, moment of inertia `Var(X)`, Pythagorean SD addition.
+- [x] **Random Variables as Mass & Expectation as a Balance Beam** (`expectation-balance-beam`) — Draggable weights, fulcrum `E[X]`, moment of inertia `Var(X)`, Pythagorean SD addition.
 - [ ] **The Zoo Isn't Random: Stories Behind the Classic Distributions** (`distribution-stories`) — Unified Binomial → Poisson → Exponential → Gamma timeline; Normal vs. Logistic twin bells.
 - [x] **What Really Is a Convolution? (Dice to CLT)** (`convolution-and-clt`) — Anti-diagonal dice grid, Flip & Slide vs. Stamp & Stack lab, live Monte Carlo CLT + Cauchy failure.
 - [x] **The Law of Large Numbers & the CLT Microscope** (`lln-and-clt`) — 12 running averages (+ Cauchy), exact wide-angle LLN vs. `√n×` CLT microscope, `4×` square-root tax.
@@ -73,4 +73,4 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 - [x] Add tabbed `R | Python` code twin content to all 3 live chapters (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`).
 - [ ] Add interactive KaTeX hover-highlight cross-links between formula symbols and canvas regions.
-- [ ] Author full interactive essays for Ch. 2 (`expectation-balance-beam`) and Ch. 3 (`distribution-stories`) in Phase 2.
+- [ ] Author full interactive essay for Ch. 3 (`distribution-stories`) in Phase 2 (`expectation-balance-beam` is live).
