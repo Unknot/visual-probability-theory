@@ -259,7 +259,12 @@ print(f"obs_diff={obs:.3f}  p_perm={p_perm:.4f}")</code></pre>
     statistic $x_{(1)}$ snaps the frequentist interval right onto $[11.23, 12.00]$,
     matching the Bayesian HPD identically. Similarly, Alice and Bob&rsquo;s $p$-values
     disagree only because $p$-values sum over <em>unobserved</em> tail outcomes defined by
-    the experimenter&rsquo;s plan. Explore smooth prior-to-posterior updating in
+    the experimenter&rsquo;s plan. David MacKay
+    (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;37) makes
+    this same point starkly: sampling-theory $p$-values shift with unhappened stopping
+    intentions, whereas likelihood ratios and posterior intervals depend strictly on the
+    data you actually observed&mdash;a strong reason to report interval and likelihood
+    summaries alongside any frequentist check. Explore smooth prior-to-posterior updating in
     <a href="#/topic/continuous-bayes-updating">Continuous Bayes Updating: Sliding Beliefs</a>,
     and turn probabilities into concrete classification decisions in
     <a href="#/topic/regression-odds-and-roc">Probability Meets Decisions: Regression, Odds &amp; Classification</a>.

@@ -65,7 +65,7 @@
   <div class="aha-box">
     <span class="aha-label">The Fulcrum Need Not Touch a Block &mdash; &amp; Linearity Is Free</span>
     Click <strong>Fair Die 1&ndash;6</strong> or <strong>Twin Peaks</strong>: the beam
-    balances cleanly at $3.5$ or right over the empty gap at $5.0$—an outcome that
+    balances cleanly at 3.5 or right over the empty gap at 5.0—an outcome that
     literally <em>never happens</em>. Even better, because center of mass adds linearly
     across coordinates, <strong>expectation always obeys linearity</strong>:
     $$\mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b, \qquad \mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]$$
@@ -304,6 +304,19 @@ print(f"var={var_def:.3f} ({var_alt:.3f}), mse={mse_c:.3f}, parallel={var_def+(m
     <a href="#/topic/lln-and-clt">The Law of Large Numbers &amp; the CLT Microscope</a>.
     To explore what happens when $\rho \ne 0$ in real point clouds, continue to
     <a href="#/topic/covariance-and-correlation">Covariance &amp; Correlation as Shadow Geometry</a>.
+  </div>
+
+  <div class="aha-box">
+    <span class="aha-label">MacKay&rsquo;s High-Dimensional Gaussian Soap Bubble</span>
+    Extend that $n$-dimensional Pythagoras straight to $n$ independent
+    $\mathcal{N}(0, 1)$ coordinates: the squared radius $R^2 = \sum_{i=1}^n X_i^2$ has
+    mean $\mathbb{E}[R^2] = n$ and standard deviation $\mathrm{SD}(R^2) = \sqrt{2n}$,
+    which puts the radius itself at $R \approx \sqrt{n} \pm 1/\sqrt{2}$. As David MacKay
+    highlights in <em>Information Theory, Inference, and Learning Algorithms</em>
+    (Ch.&nbsp;29), almost all probability mass of a high-dimensional Gaussian sits in a
+    thin hollow shell at radius $\sqrt{n}$&mdash;far away from the peak density at the
+    origin! Explore that geometry in
+    <a href="#/topic/multivariate-normal-ellipses">Multivariate Normal &amp; Precision Ellipses</a>.
   </div>
 
   <details class="code-drawer">

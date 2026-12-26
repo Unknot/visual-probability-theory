@@ -79,8 +79,8 @@ function exactExpMeanPdf(n: number, x: number): number {
 }
 
 const QUIZ_EXPLANATIONS: Record<string, string> = {
-  b: 'A fair coin has no memory—the next 100 flips still average around 50/50, which dilutes the early streak from $1.00$ down to about $\\frac{58}{108} \\approx 0.537$.',
-  c: 'Because margin of error shrinks like $1/\\sqrt{n}$, cutting it in half requires $\\sqrt{n}$ to double—which means quadrupling $n$ from $100$ to $400$!',
+  b: 'A fair coin has no memory—the next 100 flips still average around 50/50, which dilutes the early streak from 1.00 down to about $\\frac{58}{108} \\approx 0.537$.',
+  c: 'Because margin of error shrinks like $1/\\sqrt{n}$, cutting it in half requires $\\sqrt{n}$ to double—which means quadrupling $n$ from 100 to 400!',
 };
 
 export function mountToys(root: HTMLElement): () => void {

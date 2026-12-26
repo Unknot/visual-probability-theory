@@ -303,6 +303,11 @@ print(f"odds={odds_post:.2f} db={10*math.log10(odds_post):.2f} p_odds={p_from_od
     flood. Choosing the right $\tau$ is therefore always a cost decision, identical to the
     overlapping-bell tradeoff in
     <a href="#/topic/ab-testing-and-power">A/B Testing, Power &amp; Minimum Detectable Effects</a>.
+    Under asymmetric mistake costs $C_{\mathrm{FP}}$ and $C_{\mathrm{FN}}$, David MacKay
+    (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;36) shows
+    that the Bayes-optimal gate fires whenever posterior odds clear the cost ratio
+    $\frac{p}{1 - p} > \frac{C_{\mathrm{FP}}}{C_{\mathrm{FN}}}$&mdash;which drops
+    straight onto our additive log-odds ledger as $\eta > \log\frac{C_{\mathrm{FP}}}{C_{\mathrm{FN}}}$.
   </div>
 
   <details class="code-drawer">

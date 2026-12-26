@@ -144,7 +144,7 @@ print(dict(zip(range(2, 13), np.round(sum_probs, 4).tolist())))
     of $f$ with a scaled copy of $g$ and sums the overlapping pile</strong>:
     <ul style="margin: 0.45rem 0 0; padding-left: 1.25rem;">
       <li><strong>Probability:</strong> jitter every outcome of $X$ by random shape $Y$ and add the shadows.</li>
-      <li><strong>Images &amp; <a href="#/topic/cnns-and-convolution">CNNs</a>:</strong> replace every pixel with a little blur halo (or edge filter) and add them up.</li>
+      <li><strong>Images &amp; <a href="#/topic/cnns-and-convolution">CNNs</a>:</strong> replace every pixel with a little blur halo (or edge filter) and add them up. <em>Zero-Lies note:</em> deep-learning CNN layers typically compute unflipped cross-correlation $\sum_{u,v} I[i+u, j+v]\,K[u,v]$ rather than flipped convolution (identical up to a $180^\circ$ kernel flip during training).</li>
       <li><strong>Audio reverb:</strong> every instant of a song leaves a fading cathedral echo $g$; the room sound is all overlapping echoes summed.</li>
       <li><strong>Polynomials:</strong> multiplying coefficients of $a(t)\cdot b(t)$ collects every pair $(i, j)$ with $i + j = s$—discrete convolution!</li>
     </ul>
@@ -246,7 +246,12 @@ plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
     E.&nbsp;T. Jaynes (<em>Probability Theory</em>, Ch.&nbsp;7) highlights a remarkable second
     road to the exact same bell: if all you know about a quantity is its mean and variance,
     the Gaussian is also the distribution of <strong>maximum entropy</strong> &mdash; the
-    shape that assumes the least beyond those two facts. See that dual construction inside
+    shape that assumes the least beyond those two facts. David MacKay
+    (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;2 &amp; 8)
+    frames repeated convolution as an <strong>entropy-increasing arrow</strong>: every
+    Stamp &amp; Stack blur smears information and raises differential entropy until
+    variance-normalized sums hit that maximum-entropy Gaussian ceiling. See that dual
+    construction inside
     <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
   </p>
 
@@ -287,7 +292,7 @@ print(f"mean={z.mean():.3f}, sd={z.std():.3f}")  # approx mean = 0, sd = 1</code
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">
       1. What happens when you convolve a <strong>single sharp spike</strong> located at
-      $x = +3$ with a smooth bell curve centered at $0$?
+      $x = +3$ with a smooth bell curve centered at 0?
     </p>
     <div class="quiz-options">
       <button type="button" class="quiz-opt" data-choice="a">

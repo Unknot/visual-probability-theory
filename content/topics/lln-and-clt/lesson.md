@@ -224,6 +224,17 @@ ax[1].plot(xs, np.exp(-0.5 * xs**2) / np.sqrt(2 * np.pi), "--", color="#D95F02")
     </div>
   </div>
 
+  <div class="aha-box">
+    <span class="aha-label">Jaynes&rsquo; Caveat: Fresh Information vs. Raw Sample Size</span>
+    As E.&nbsp;T. Jaynes stresses in <em>Probability Theory: The Logic of Science</em>
+    (Ch.&nbsp;7 &amp; 18), the $4\times$ square-root tax assumes every new observation
+    carries genuinely <em>independent</em> information. When draws are correlated or
+    sticky (as in time series or MCMC), variance inflates and your effective sample size
+    $n_{\mathrm{eff}}$ shrinks sharply below raw $n$&mdash;see that widened funnel live
+    in <a href="#/topic/periodic-table-limit-laws">The Periodic Table of Limit Laws</a>
+    and <a href="#/topic/markov-chains-and-mixing">Markov Chains &amp; Mixing</a>.
+  </div>
+
   <details class="code-drawer">
     <summary>Code Twin &mdash; Verify the 4&times; rule directly (5 lines)</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">

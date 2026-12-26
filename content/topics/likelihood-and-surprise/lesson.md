@@ -281,7 +281,13 @@ print(f"prod_1000={0.3**1000:.1e}  loglik_1000={1000 * np.log(0.3):.2f}")</code>
     Click <strong>Boundary ($k = n$)</strong> to see where the trick fails: the peak sits
     on a hard cliff edge ($\hat{\theta} = 1$) where the slope never flattens to zero, so
     both $\mathrm{SE} = \sqrt{\hat{\theta}(1-\hat{\theta})/n} = 0$ and the symmetric
-    Gaussian bell collapse.
+    Gaussian bell collapse. Notice one more gift of the hilltop: in
+    <em>Information Theory, Inference, and Learning Algorithms</em> (Ch.&nbsp;28),
+    David MacKay derives <strong>Bayesian Occam&rsquo;s Razor</strong> directly by
+    integrating this Gaussian peak &mdash; marginal likelihood (model evidence) equals
+    peak likelihood $L(\hat{\theta})$ times an <strong>Occam factor</strong>
+    ($\approx \sqrt{2\pi}\,\mathrm{SE} / \Delta\theta_{\text{prior}}$), automatically
+    penalizing overly flexible models whose needle-thin peak wastes prior volume.
   </div>
 
   <details class="code-drawer">

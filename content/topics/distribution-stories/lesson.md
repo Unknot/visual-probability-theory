@@ -73,6 +73,19 @@
     events are no longer independent coin flips.
   </div>
 
+  <div class="aha-box">
+    <span class="aha-label">MacKay&rsquo;s Laplace Rule of Succession (Zero-Count Smoothing)</span>
+    Suppose you observe $k$ clicks or successes in $n$ independent coin-flip trials. What
+    probability should you assign to the next trial? Naive frequency $k/n$ declares
+    <em>exact impossibility</em> whenever $k = 0$&mdash;a fatal blunder in rare-event
+    prediction. As David MacKay shows in <em>Information Theory, Inference, and Learning
+    Algorithms</em> (Ch.&nbsp;3), starting from a flat $\mathrm{Beta}(1, 1)$ prior
+    updates smoothly to $\frac{k + 1}{n + 2}$, the exact root of Laplace smoothing in
+    Naive Bayes and language models. Watch that prior-to-posterior shift directly in
+    <a href="#/topic/likelihood-and-surprise">Turning Probability Backwards: Likelihood, Surprise &amp; Information</a>
+    and <a href="#/topic/continuous-bayes-updating">Continuous Bayes Updating: Sliding Beliefs</a>.
+  </div>
+
   <details class="code-drawer">
     <summary>Code Twin &mdash; Compare Bin($n, \lambda/n$) and Pois($\lambda$) in 6 lines</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">

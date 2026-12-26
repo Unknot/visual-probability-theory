@@ -84,6 +84,11 @@
     $\beta \ne 0$, an extra logarithmic drift $c_n = \frac{2}{\pi}\beta n \log n$ centers
     the attractor; and at $\alpha = 2$, skewness $\beta$ drops out completely, leaving
     $\mathcal{S}(2, 0) = \mathcal{N}(0, 2)$ in unit-scale notation.)
+    Notice too that heavy tails have a Maximum-Entropy route of their own: in
+    <em>Probability Theory: The Logic of Science</em> (Ch.&nbsp;11), E.&nbsp;T. Jaynes
+    shows that whereas constraining finite variance $\mathbb{E}[X^2]$ yields the
+    Gaussian bell, constraining only the logarithmic scale moment
+    $\mathbb{E}[\log(1 + x^2)]$ produces the <strong>Cauchy</strong> law.
   </div>
 
   <details class="code-drawer">
@@ -276,6 +281,18 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
       </div>
     </div>
     <div class="eq-bridge" id="mul-eq"></div>
+  </div>
+
+  <div class="aha-box">
+    <span class="aha-label">MacKay&rsquo;s Kelly Criterion: Why Typical Growth Maximizes $\mathbb{E}[\log R]$</span>
+    On <strong>Trap (0.7&times; / 1.4&times;)</strong>, the arithmetic mean factor is
+    $\mathbb{E}[R] = 1.05 > 1$, yet typical wealth shrinks toward 0 because long-run
+    compounding tracks the <em>geometric</em> rate
+    $\mathbb{E}[\log R] = \frac{1}{2}\log(0.98) < 0$. As David MacKay shows in
+    <em>Information Theory, Inference, and Learning Algorithms</em> (Ch.&nbsp;1 &amp; 4),
+    avoiding ruin means maximizing $\mathbb{E}[\log R]$ rather than $\mathbb{E}[R]$:
+    betting only an optimal <strong>Kelly fraction</strong> $f^*$ of wealth flips the
+    log-growth rate positive and drives the fastest sustainable compounding.
   </div>
 
   <p>

@@ -44,7 +44,7 @@ const BIMODAL_SD = Math.sqrt(1 - BIMODAL_MU * BIMODAL_MU);
 const CAUCHY_GAMMA = 0.65;
 
 const QUIZ_EXPLANATIONS: Record<string, string> = {
-  b: 'A spike at $+3$ stamps a single copy of the bell curve centered at $+3$ (a Dirac delta is the identity element of convolution, just like multiplying by $1$).',
+  b: 'A spike at $+3$ stamps a single copy of the bell curve centered at $+3$ (a Dirac delta is the identity element of convolution, just like multiplying by 1).',
   a: 'Along any fixed total $x + y = s$, every $+1$ step in $x$ forces a $-1$ step in $y = s - x$—tracing the anti-diagonal stripe across the outcome grid.',
 };
 
