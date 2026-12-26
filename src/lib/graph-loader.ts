@@ -8,6 +8,7 @@ import type {
   LessonModule,
   ResolvedRelation,
   TopicMeta,
+  TopicPathMembership,
 } from './types';
 
 const metaModules = import.meta.glob<TopicMeta>('../../content/topics/*/meta.json', {
@@ -40,10 +41,23 @@ export function getGraphModel(): GraphModel {
   const seenEdgeKey = new Set<string>();
   const neighbors = new Map<string, Set<string>>();
   const relations = new Map<string, ResolvedRelation[]>();
+  const topicPaths = new Map<string, TopicPathMembership[]>();
 
   for (const t of topics) {
     neighbors.set(t.id, new Set());
     relations.set(t.id, []);
+    topicPaths.set(t.id, []);
+  }
+
+  for (const path of paths) {
+    const total = path.topics.length;
+    path.topics.forEach((slug, idx) => {
+      topicPaths.get(slug)?.push({
+        path,
+        ordinal: idx + 1,
+        total,
+      });
+    });
   }
 
   for (const topic of topics) {
@@ -93,6 +107,7 @@ export function getGraphModel(): GraphModel {
     links,
     neighbors,
     relations,
+    topicPaths,
     liveCount,
     plannedCount,
   };

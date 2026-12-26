@@ -6,7 +6,7 @@ import type { CategoryDef, EdgeType, GraphModel, ResolvedRelation, TopicMeta } f
 export interface LessonReaderCallbacks {
   onBackToRoadmap: () => void;
   onOpenTopic: (slug: string, pathId?: string) => void;
-  onShowInGraph: (slug: string) => void;
+  onShowInGraph: (slug: string, pathId?: string) => void;
 }
 
 const EDGE_LABELS: Record<EdgeType, string> = {
@@ -98,6 +98,33 @@ export class LessonReader {
 
     const relationsHtml = this.buildRelationsHtml(topic.id);
 
+    const memberships = this.model.topicPaths.get(topic.id) ?? [];
+    const dark = isDarkTheme();
+    const pathPillsHtml = memberships.length
+      ? `
+        <div class="lesson-path-pills" role="group" aria-label="Learning paths containing this topic">
+          ${memberships
+            .map((m) => {
+              const mc = dark ? m.path.colorDark : m.path.colorLight;
+              const isCurrent = path?.id === m.path.id;
+              return `
+                <button
+                  type="button"
+                  class="graph-path-chip ${isCurrent ? 'is-active' : ''}"
+                  style="--path-color: ${mc};"
+                  data-lesson-path="${escapeHtml(m.path.id)}"
+                  aria-pressed="${isCurrent ? 'true' : 'false'}"
+                >
+                  <span class="path-dot" style="background:${mc};"></span>
+                  <span>${escapeHtml(m.path.shortTitle)} &middot; #${m.ordinal} of ${m.total}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+      : '';
+
     this.el.innerHTML = `
       <article style="--accent: ${col};">
         <header class="hero">
@@ -113,6 +140,7 @@ export class LessonReader {
           </p>
           <h1>${escapeHtml(topic.title)}</h1>
           <p class="subtitle">${escapeHtml(topic.summary)}</p>
+          ${pathPillsHtml}
           <div class="meta-row">
             <span class="badge ${isLive ? 'badge-live' : 'badge-planned'}">${isLive ? 'Live Interactive Essay' : 'Planned Stub'}</span>
             <span><strong>Metaphor:</strong> ${escapeHtml(topic.metaphor)}</span>
@@ -201,7 +229,13 @@ export class LessonReader {
       this.cb.onBackToRoadmap();
     });
     this.el.querySelector('#lr-show-3d')?.addEventListener('click', () => {
-      this.cb.onShowInGraph(slug);
+      this.cb.onShowInGraph(slug, pathId);
+    });
+    this.el.querySelectorAll<HTMLButtonElement>('[data-lesson-path]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextPathId = btn.dataset.lessonPath;
+        if (nextPathId) this.cb.onOpenTopic(slug, nextPathId);
+      });
     });
     this.el.querySelector('#lr-foot-graph')?.addEventListener('click', (ev) => {
       ev.preventDefault();

@@ -47,18 +47,24 @@ export class SequentialRoadmap {
     const activePath = paths.find((p) => p.id === this.activePathId) ?? paths[0];
 
     const pathTabsHtml = paths
-      .map(
-        (p) => `
+      .map((p) => {
+        const pCol = isDarkTheme() ? p.colorDark : p.colorLight;
+        return `
           <button
             type="button"
             class="pill path-tab-btn"
             data-path-id="${escapeHtml(p.id)}"
+            style="--path-color: ${pCol};"
             aria-pressed="${p.id === activePath.id ? 'true' : 'false'}"
-          >${escapeHtml(p.title)}</button>
-        `,
-      )
+          >
+            <span class="path-dot" style="background:${pCol};" aria-hidden="true"></span>
+            ${escapeHtml(p.title)}
+          </button>
+        `;
+      })
       .join('');
 
+    const activePathColor = activePath ? (isDarkTheme() ? activePath.colorDark : activePath.colorLight) : 'var(--accent)';
     const pathCardsHtml = (activePath?.topics ?? [])
       .map((slug, idx) => {
         const topic = topicMap.get(slug);
@@ -75,7 +81,7 @@ export class SequentialRoadmap {
             data-open-topic="${escapeHtml(topic.id)}"
           >
             <div class="chapter-card-top">
-              <span class="ch-num">Step ${num}</span>
+              <span class="ch-num" style="color:${activePathColor};">Step ${num}</span>
               <span class="badge ${isLive ? 'badge-live' : 'badge-planned'}">${isLive ? 'Live' : 'Planned'}</span>
             </div>
             <span class="cat-chip">

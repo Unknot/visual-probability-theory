@@ -2,7 +2,10 @@
   {
     "id": "core-probability-inference",
     "title": "Core Probability & Inference",
+    "shortTitle": "Core Path",
     "description": "The canonical 9-chapter visual arc — from unit-square probability and expectation to convolutions, limit laws, likelihood, confidence intervals, and decision thresholds.",
+    "colorLight": "#d95f02",
+    "colorDark": "#f08a38",
     "topics": [
       "area-and-scissors",
       "expectation-balance-beam",
@@ -18,7 +21,10 @@
   {
     "id": "ml-bridge",
     "title": "From Probability to Machine Learning",
+    "shortTitle": "ML Track",
     "description": "How convolutions, surprise, log-odds, and resampling evolve directly into modern classification, regularization, EM, and CNNs.",
+    "colorLight": "#6a51a3",
+    "colorDark": "#a188dc",
     "topics": [
       "area-and-scissors",
       "convolution-and-clt",
@@ -34,7 +40,10 @@
   {
     "id": "causal-data-science",
     "title": "Causal Reasoning & Honest Data Science",
+    "shortTitle": "Causal DS",
     "description": "Why conditioning carelessly flips trends, invents correlations, and misleads decisions — and how causal graphs and power keep analysis honest.",
+    "colorLight": "#a6427b",
+    "colorDark": "#dc7ab1",
     "topics": [
       "area-and-scissors",
       "joint-marginal-landscapes",
@@ -44,6 +53,40 @@
       "interval-rainstorms-and-shuffles",
       "ab-testing-and-power",
       "multiple-testing-fdr"
+    ]
+  },
+  {
+    "id": "bayesian-and-stochastic",
+    "title": "Bayesian Thinking & Stochastic Worlds",
+    "shortTitle": "Bayes & Markov",
+    "description": "Follow beliefs as they slide, diffuse, and mix — from Bayes scissors and continuous updates to Brownian paths, Markov equilibrium, and EM.",
+    "colorLight": "#1b9e77",
+    "colorDark": "#34c39a",
+    "topics": [
+      "area-and-scissors",
+      "joint-marginal-landscapes",
+      "continuous-bayes-updating",
+      "lln-and-clt",
+      "random-walks-brownian-motion",
+      "markov-chains-and-mixing",
+      "expectation-maximization"
+    ]
+  },
+  {
+    "id": "applied-regression-modeling",
+    "title": "Applied Regression & Regularization",
+    "shortTitle": "Modeling",
+    "description": "Build linear modeling from balance beams and covariance shadows through Gaussian ellipses, projections, shrinkage diamonds, and bootstrap uncertainty.",
+    "colorLight": "#c28b00",
+    "colorDark": "#e5b93a",
+    "topics": [
+      "expectation-balance-beam",
+      "covariance-and-correlation",
+      "multivariate-normal-ellipses",
+      "linear-regression-geometry",
+      "regularization-ridge-lasso",
+      "bias-variance-tradeoff",
+      "bootstrap-and-resampling"
     ]
   }
 ]

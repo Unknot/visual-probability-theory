@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { getThemeColors, observeResize, rgba } from '../lib/canvas';
 import { createSeededRng } from '../lib/math';
 import { isDarkTheme, onThemeChange, prefersReducedMotion } from '../lib/theme';
-import type { CategoryDef, EdgeType, GraphModel, TopicMeta } from '../lib/types';
+import type { CategoryDef, EdgeType, GraphModel, LearningPath, TopicMeta } from '../lib/types';
 
 export interface Graph3DCallbacks {
   onOpenTopic: (slug: string, pathId?: string) => void;
+  onPathChange?: (pathId: string | null) => void;
 }
 
 interface GraphNode extends NodeObject {
@@ -23,7 +24,6 @@ interface GraphNode extends NodeObject {
   __core?: THREE.Mesh;
   __halo?: THREE.Mesh;
   __label?: THREE.Sprite;
-  __labelKey?: string;
 }
 
 interface GraphEdge extends LinkObject<GraphNode> {
@@ -31,7 +31,10 @@ interface GraphEdge extends LinkObject<GraphNode> {
   target: string | GraphNode;
   type: EdgeType;
   label?: string;
-  isPathTrail?: boolean;
+  isPathEdge?: boolean;
+  pathId?: string;
+  stepFrom?: number;
+  stepTo?: number;
 }
 
 function escapeHtml(s: string): string {
@@ -46,6 +49,11 @@ function endpointId(ep: string | GraphNode): string {
   return typeof ep === 'string' ? ep : ep.id;
 }
 
+function pathColor(path: LearningPath | undefined, dark: boolean): string {
+  if (!path) return dark ? '#f08a38' : '#d95f02';
+  return dark ? path.colorDark : path.colorLight;
+}
+
 function makeTextSprite(
   text: string,
   options: {
@@ -55,23 +63,41 @@ function makeTextSprite(
     fontSize?: number;
     weight?: string;
     scale?: number;
+    ordinal?: number;
+    ordinalBg?: string;
+    ordinalColor?: string;
   },
 ): THREE.Sprite {
   const fontSize = options.fontSize ?? 26;
   const weight = options.weight ?? '600';
   const padX = 16;
   const padY = 9;
+  const hasOrd = options.ordinal !== undefined;
+  const ordText = hasOrd ? String(options.ordinal) : '';
+  const ordFontSize = Math.round(fontSize * 0.92);
+  const ordGap = 9;
+
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
   const font = `${weight} ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const ordFont = `800 ${ordFontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+
   ctx.font = font;
-  const metrics = ctx.measureText(text);
-  const w = Math.ceil(metrics.width + padX * 2);
+  const textWidth = ctx.measureText(text).width;
+
+  let badgeW = 0;
+  const badgeH = fontSize + 6;
+  if (hasOrd) {
+    ctx.font = ordFont;
+    badgeW = Math.max(badgeH, Math.ceil(ctx.measureText(ordText).width + 14));
+  }
+
+  const leftPad = hasOrd ? 7 : padX;
+  const w = Math.ceil(leftPad + (hasOrd ? badgeW + ordGap : 0) + textWidth + padX);
   const h = Math.ceil(fontSize + padY * 2);
   canvas.width = w;
   canvas.height = h;
 
-  ctx.font = font;
   ctx.fillStyle = options.bg;
   const r = h / 2;
   ctx.beginPath();
@@ -80,14 +106,33 @@ function makeTextSprite(
 
   if (options.border) {
     ctx.strokeStyle = options.border;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = hasOrd ? 2.6 : 2;
     ctx.stroke();
   }
 
+  let textX = w / 2;
+  if (hasOrd) {
+    const bx = leftPad;
+    const by = (h - badgeH) / 2;
+    ctx.fillStyle = options.ordinalBg ?? options.border ?? '#d95f02';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, badgeW, badgeH, badgeH / 2);
+    ctx.fill();
+
+    ctx.font = ordFont;
+    ctx.fillStyle = options.ordinalColor ?? '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ordText, bx + badgeW / 2, h / 2 + 0.5);
+
+    textX = leftPad + badgeW + ordGap + textWidth / 2;
+  }
+
+  ctx.font = font;
   ctx.fillStyle = options.color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + 1);
+  ctx.fillText(text, textX, h / 2 + 1);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.minFilter = THREE.LinearFilter;
@@ -120,15 +165,18 @@ export class Graph3D {
   private nodeMap = new Map<string, GraphNode>();
   private links: GraphEdge[] = [];
   private clusterSprites = new Map<string, THREE.Sprite>();
+  private shellEl!: HTMLElement;
   private canvasHost!: HTMLElement;
   private previewEl!: HTMLElement;
   private outlineEl!: HTMLElement;
+  private pathRailEl!: HTMLElement;
   private pathSelect!: HTMLSelectElement;
+  private pathLegendLine!: HTMLElement;
 
   private activeCategory: string | null = null;
   private activePathId: string | null = null;
   private activePathSet = new Set<string>();
-  private activePathEdgeSet = new Set<string>();
+  private activePathOrdinals = new Map<string, number>();
   private selectedNodeId: string | null = null;
   private hoveredNodeId: string | null = null;
   private outlineOpen = false;
@@ -178,7 +226,6 @@ export class Graph3D {
     const cat = this.model.categoryMap.get(catId);
     if (!cat) return;
     const [ax, ay, az] = cat.anchor;
-    // Compute centroid of cluster nodes if simulated
     const members = this.nodes.filter((n) => n.category.id === catId);
     const cx = members.reduce((s, n) => s + (n.x ?? ax), 0) / Math.max(1, members.length);
     const cy = members.reduce((s, n) => s + (n.y ?? ay), 0) / Math.max(1, members.length);
@@ -192,28 +239,36 @@ export class Graph3D {
     );
   }
 
-  public highlightPath(pathId: string | null): void {
-    this.activePathId = pathId;
+  public highlightPath(pathId: string | null, shouldZoom = true, notifyUrl = false): void {
+    const validPath = pathId ? this.model.paths.find((p) => p.id === pathId) : undefined;
+    this.activePathId = validPath?.id ?? null;
     this.activePathSet.clear();
-    this.activePathEdgeSet.clear();
-    if (this.pathSelect) this.pathSelect.value = pathId ?? '';
+    this.activePathOrdinals.clear();
+    if (this.pathSelect) this.pathSelect.value = this.activePathId ?? '';
 
-    if (pathId) {
-      const path = this.model.paths.find((p) => p.id === pathId);
-      if (path) {
-        for (const slug of path.topics) this.activePathSet.add(slug);
-        for (let i = 0; i < path.topics.length - 1; i++) {
-          const a = path.topics[i];
-          const b = path.topics[i + 1];
-          this.activePathEdgeSet.add(`${a}|${b}`);
-          this.activePathEdgeSet.add(`${b}|${a}`);
-        }
-      }
+    if (validPath) {
+      validPath.topics.forEach((slug, idx) => {
+        this.activePathSet.add(slug);
+        this.activePathOrdinals.set(slug, idx + 1);
+      });
     }
+
+    this.syncPathLegend();
+    this.renderPathRail();
+    this.renderOutline();
+    if (this.selectedNodeId) {
+      this.renderPreviewCard(this.selectedNodeId);
+    }
+    this.rebuildNodeLabels();
     this.updateVisualStyles();
-    if (pathId && this.graph) {
+
+    if (notifyUrl) {
+      this.cb.onPathChange?.(this.activePathId);
+    }
+
+    if (shouldZoom && this.activePathId && this.graph) {
       const dur = prefersReducedMotion() ? 0 : 900;
-      this.graph.zoomToFit(dur, 80, (n) => this.activePathSet.has(n.id));
+      this.graph.zoomToFit(dur, 90, (n) => this.activePathSet.has(n.id));
     }
   }
 
@@ -224,6 +279,7 @@ export class Graph3D {
     this.syncCategoryPills();
     this.selectedNodeId = slug;
     this.renderPreviewCard(slug);
+    this.renderPathRail();
     this.updateVisualStyles();
 
     const node = this.nodeMap.get(slug);
@@ -247,6 +303,15 @@ export class Graph3D {
     this.offResize?.();
     this.graph?._destructor();
     this.graph = null;
+  }
+
+  private getActivePath(): LearningPath | undefined {
+    if (!this.activePathId) return undefined;
+    return this.model.paths.find((p) => p.id === this.activePathId);
+  }
+
+  private getActivePathColor(): string {
+    return pathColor(this.getActivePath(), isDarkTheme());
   }
 
   private renderShell(): void {
@@ -275,7 +340,7 @@ export class Graph3D {
     ].join('');
 
     this.el.innerHTML = `
-      <div class="graph-shell">
+      <div class="graph-shell" id="graph-shell">
         <div class="graph-canvas-host" id="graph-canvas-host" aria-label="Interactive 3D knowledge network of probability, statistics, ML, and data science topics"></div>
 
         <div class="graph-hud-top">
@@ -288,7 +353,7 @@ export class Graph3D {
 
           <div class="graph-panel graph-controls-right">
             <label for="graph-path-select" class="sr-only">Highlight sequential path</label>
-            <select id="graph-path-select" class="graph-select" title="Highlight a sequential learning path as a 3D trail">
+            <select id="graph-path-select" class="graph-select" title="Highlight a sequential learning path as a directed 3D trail">
               ${pathOptions}
             </select>
             <button type="button" class="pill" id="graph-outline-btn" aria-pressed="false">2D Outline</button>
@@ -298,6 +363,7 @@ export class Graph3D {
 
         <aside class="graph-outline-drawer" id="graph-outline-drawer" hidden aria-label="2D list outline of all curriculum topics"></aside>
         <aside class="graph-preview-card" id="graph-preview-card" hidden aria-label="Selected topic details"></aside>
+        <aside class="graph-path-rail" id="graph-path-rail" hidden aria-label="Active learning path step navigator"></aside>
 
         <div class="graph-hud-bottom">
           <div class="graph-panel graph-legend">
@@ -307,7 +373,7 @@ export class Graph3D {
             <span class="edge-key"><span class="edge-line" style="background:var(--c-purple);"></span>Bridge / Dual</span>
             <span class="edge-key"><span class="edge-line" style="background:var(--c-teal);"></span>Generalizes</span>
             <span class="edge-key"><span class="edge-line" style="background:var(--c-crimson);"></span>Breaks When</span>
-            <span class="edge-key"><span class="edge-line" style="background:var(--c-amber);"></span>Path Trail</span>
+            <span class="edge-key"><span class="edge-line" id="graph-path-legend-line" style="background:var(--c-amber);"></span>Path Trail &rarr;</span>
           </div>
           <div class="graph-panel" style="font-size:0.72rem;color:var(--muted);">
             Drag to orbit &middot; Scroll to zoom &middot; Click node to inspect
@@ -316,12 +382,16 @@ export class Graph3D {
       </div>
     `;
 
+    this.shellEl = this.el.querySelector('#graph-shell')!;
     this.canvasHost = this.el.querySelector('#graph-canvas-host')!;
     this.previewEl = this.el.querySelector('#graph-preview-card')!;
     this.outlineEl = this.el.querySelector('#graph-outline-drawer')!;
+    this.pathRailEl = this.el.querySelector('#graph-path-rail')!;
     this.pathSelect = this.el.querySelector('#graph-path-select')!;
+    this.pathLegendLine = this.el.querySelector('#graph-path-legend-line')!;
 
     this.renderOutline();
+    this.syncPathLegend();
 
     this.el.querySelectorAll<HTMLButtonElement>('.graph-cat-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -331,12 +401,13 @@ export class Graph3D {
     });
 
     this.pathSelect.addEventListener('change', () => {
-      this.highlightPath(this.pathSelect.value || null);
+      this.highlightPath(this.pathSelect.value || null, true, true);
     });
 
     this.el.querySelector('#graph-reset-btn')?.addEventListener('click', () => {
       this.selectedNodeId = null;
       this.previewEl.hidden = true;
+      this.renderPathRail();
       this.focusCategory(null);
     });
 
@@ -348,8 +419,94 @@ export class Graph3D {
     });
   }
 
+  private syncPathLegend(): void {
+    if (!this.pathLegendLine) return;
+    this.pathLegendLine.style.background = this.getActivePathColor();
+  }
+
+  private renderPathRail(): void {
+    const path = this.getActivePath();
+    if (!path) {
+      this.pathRailEl.hidden = true;
+      this.shellEl.classList.remove('has-path-rail');
+      this.pathRailEl.innerHTML = '';
+      return;
+    }
+
+    const dark = isDarkTheme();
+    const col = pathColor(path, dark);
+    const currentIdx = this.selectedNodeId ? path.topics.indexOf(this.selectedNodeId) : -1;
+    const prevIdx = currentIdx > 0 ? currentIdx - 1 : -1;
+    const nextIdx = currentIdx >= 0 ? (currentIdx < path.topics.length - 1 ? currentIdx + 1 : -1) : 0;
+
+    const stepsHtml = path.topics
+      .map((slug, idx) => {
+        const topic = this.model.topicMap.get(slug);
+        if (!topic) return '';
+        const isCurrent = idx === currentIdx;
+        const isLive = topic.status === 'live';
+        return `
+          <button
+            type="button"
+            class="path-rail-step ${isCurrent ? 'is-current' : ''} ${isLive ? 'is-live' : 'is-planned'}"
+            data-rail-slug="${escapeHtml(slug)}"
+            aria-current="${isCurrent ? 'step' : 'false'}"
+            title="${escapeHtml(topic.title)}"
+          >
+            <span class="path-rail-ord">${idx + 1}</span>
+            <span class="path-rail-title">${escapeHtml(topic.shortTitle ?? topic.title)}</span>
+          </button>
+        `;
+      })
+      .join('<span class="path-rail-arrow" aria-hidden="true">&rarr;</span>');
+
+    this.pathRailEl.style.setProperty('--path-color', col);
+    this.pathRailEl.innerHTML = `
+      <div class="path-rail-head">
+        <span class="path-rail-name">
+          <span class="path-dot" style="background:${col};"></span>
+          <strong>${escapeHtml(path.title)}</strong>
+          <span class="path-rail-meta">${currentIdx >= 0 ? `Step ${currentIdx + 1} of ${path.topics.length}` : `${path.topics.length} steps`}</span>
+        </span>
+        <div class="path-rail-nav">
+          <button type="button" class="pill path-rail-btn" id="rail-prev" ${prevIdx < 0 ? 'disabled' : ''}>&larr; Prev</button>
+          <button type="button" class="pill path-rail-btn" id="rail-next" ${nextIdx < 0 ? 'disabled' : ''}>Next &rarr;</button>
+          <button type="button" class="graph-preview-close" id="rail-clear" aria-label="Clear learning path trail">&times;</button>
+        </div>
+      </div>
+      <div class="path-rail-steps" role="navigation" aria-label="Steps in ${escapeHtml(path.title)}">
+        ${stepsHtml}
+      </div>
+    `;
+    this.pathRailEl.hidden = false;
+    this.shellEl.classList.add('has-path-rail');
+
+    this.pathRailEl.querySelector('#rail-prev')?.addEventListener('click', () => {
+      if (prevIdx >= 0) this.focusNode(path.topics[prevIdx]);
+    });
+    this.pathRailEl.querySelector('#rail-next')?.addEventListener('click', () => {
+      if (nextIdx >= 0) this.focusNode(path.topics[nextIdx]);
+    });
+    this.pathRailEl.querySelector('#rail-clear')?.addEventListener('click', () => {
+      this.highlightPath(null, false, true);
+    });
+    this.pathRailEl.querySelectorAll<HTMLButtonElement>('[data-rail-slug]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const slug = btn.dataset.railSlug;
+        if (slug) this.focusNode(slug);
+      });
+    });
+
+    if (currentIdx >= 0) {
+      const currentBtn = this.pathRailEl.querySelector<HTMLElement>('.path-rail-step.is-current');
+      currentBtn?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }
+
   private renderOutline(): void {
     const dark = isDarkTheme();
+    const activePath = this.getActivePath();
+    const pCol = pathColor(activePath, dark);
     const groups = this.model.categories
       .map((cat) => {
         const items = this.model.topics
@@ -357,19 +514,21 @@ export class Graph3D {
           .sort((a, b) => (a.status === b.status ? a.title.localeCompare(b.title) : a.status === 'live' ? -1 : 1));
         const col = dark ? cat.colorDark : cat.colorLight;
         const rows = items
-          .map(
-            (t) => `
+          .map((t) => {
+            const ord = this.activePathOrdinals.get(t.id);
+            return `
               <li>
                 <button type="button" class="graph-outline-btn" data-outline-slug="${escapeHtml(t.id)}">
                   <span style="display:inline-flex;align-items:center;gap:0.42rem;min-width:0;">
                     <span class="status-dot ${t.status === 'live' ? 'is-live' : 'is-planned'}" style="--cat-color:${col};"></span>
+                    ${ord !== undefined ? `<span class="outline-ord" style="background:${pCol};">${ord}</span>` : ''}
                     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(t.title)}</span>
                   </span>
                   <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--subtle);flex-shrink:0;">${t.status === 'live' ? 'live' : 'stub'}</span>
                 </button>
               </li>
-            `,
-          )
+            `;
+          })
           .join('');
         return `
           <div class="graph-outline-group">
@@ -450,23 +609,19 @@ export class Graph3D {
       label: l.label,
     }));
 
-    // Ensure sequential path edges exist visually even if not directly declared
-    const existingPairs = new Set<string>();
-    for (const l of this.links) {
-      const a = endpointId(l.source);
-      const b = endpointId(l.target);
-      existingPairs.add(`${a}|${b}`);
-      existingPairs.add(`${b}|${a}`);
-    }
+    // Dedicated directed edges for every learning path so arrows & curvature match step order exactly
     for (const path of this.model.paths) {
       for (let i = 0; i < path.topics.length - 1; i++) {
-        const a = path.topics[i];
-        const b = path.topics[i + 1];
-        if (!existingPairs.has(`${a}|${b}`)) {
-          existingPairs.add(`${a}|${b}`);
-          existingPairs.add(`${b}|${a}`);
-          this.links.push({ source: a, target: b, type: 'unlocks', isPathTrail: true });
-        }
+        this.links.push({
+          source: path.topics[i],
+          target: path.topics[i + 1],
+          type: 'unlocks',
+          isPathEdge: true,
+          pathId: path.id,
+          stepFrom: i + 1,
+          stepTo: i + 2,
+          label: `${path.shortTitle} · Step ${i + 1} → ${i + 2}`,
+        });
       }
     }
 
@@ -482,15 +637,34 @@ export class Graph3D {
       this.graph
         .backgroundColor(isDarkTheme() ? '#12151c' : '#faf9f5')
         .showNavInfo(false)
-        .nodeLabel((node) => `${node.topic.title} — ${node.topic.metaphor}`)
+        .nodeLabel((node) => {
+          const ord = this.activePathOrdinals.get(node.id);
+          const activePath = this.getActivePath();
+          const prefix = ord !== undefined && activePath ? `#${ord} in ${activePath.shortTitle} · ` : '';
+          return `${prefix}${node.topic.title} — ${node.topic.metaphor}`;
+        })
         .nodeThreeObject((node) => this.buildNodeObject(node))
+        .linkVisibility((link) => !link.isPathEdge || link.pathId === this.activePathId)
+        .linkCurvature((link) => (link.isPathEdge ? 0.16 : 0))
         .linkColor((link) => this.getLinkColor(link))
         .linkWidth((link) => this.getLinkWidth(link))
-        .linkOpacity(0.85)
-        .linkDirectionalParticles((link) => (prefersReducedMotion() ? 0 : this.isHighlightedPathEdge(link) ? 3 : 0))
-        .linkDirectionalParticleWidth(2.4)
+        .linkOpacity(0.88)
+        .linkLabel((link) => {
+          if (this.isActivePathEdge(link)) {
+            const path = this.getActivePath();
+            const fromTopic = this.model.topicMap.get(endpointId(link.source));
+            const toTopic = this.model.topicMap.get(endpointId(link.target));
+            return `${path?.shortTitle ?? 'Path'} · Step ${link.stepFrom} → ${link.stepTo}: ${fromTopic?.shortTitle ?? ''} → ${toTopic?.shortTitle ?? ''}`;
+          }
+          return link.label ?? '';
+        })
+        .linkDirectionalArrowLength((link) => (this.isActivePathEdge(link) ? 10 : 0))
+        .linkDirectionalArrowRelPos(0.56)
+        .linkDirectionalArrowColor(() => this.getActivePathColor())
+        .linkDirectionalParticles((link) => (prefersReducedMotion() ? 0 : this.isActivePathEdge(link) ? 3 : 0))
+        .linkDirectionalParticleWidth(2.6)
         .linkDirectionalParticleSpeed(0.006)
-        .linkDirectionalParticleColor(() => (isDarkTheme() ? '#f08a38' : '#d95f02'))
+        .linkDirectionalParticleColor(() => this.getActivePathColor())
         .onNodeClick((node) => this.focusNode(node.id))
         .onNodeHover((node) => {
           this.hoveredNodeId = node?.id ?? null;
@@ -500,6 +674,7 @@ export class Graph3D {
           if (this.selectedNodeId) {
             this.selectedNodeId = null;
             this.previewEl.hidden = true;
+            this.renderPathRail();
             this.updateVisualStyles();
           }
         });
@@ -518,23 +693,26 @@ export class Graph3D {
       const charge = this.graph.d3Force('charge') as unknown as { strength?: (n: number) => void } | undefined;
       charge?.strength?.(-120);
 
-      const linkForce = this.graph.d3Force('link') as unknown as { distance?: (fn: (l: GraphEdge) => number) => void } | undefined;
+      const linkForce = this.graph.d3Force('link') as unknown as
+        | {
+            distance?: (fn: (l: GraphEdge) => number) => void;
+            strength?: (fn: (l: GraphEdge) => number) => void;
+          }
+        | undefined;
       linkForce?.distance?.((l: GraphEdge) => {
         const s = this.nodeMap.get(endpointId(l.source));
         const t = this.nodeMap.get(endpointId(l.target));
         return s && t && s.category.id === t.category.id ? 48 : 115;
       });
+      linkForce?.strength?.((l: GraphEdge) => (l.isPathEdge ? 0 : 0.45));
 
       this.graph.graphData({ nodes: this.nodes, links: this.links });
 
-      // Add subtle fog matching editorial background
       const scene = this.graph.scene();
       scene.fog = new THREE.Fog(isDarkTheme() ? 0x12151c : 0xfaf9f5, 580, 1480);
 
-      // Add category constellation banners
       this.buildClusterLabels();
 
-      // Add gentle ambient lighting polish
       this.graph.lights([
         new THREE.AmbientLight(0xffffff, isDarkTheme() ? 0.9 : 1.05),
         new THREE.DirectionalLight(0xffffff, 0.7),
@@ -545,12 +723,15 @@ export class Graph3D {
       if (bgHex) this.updateVisualStyles();
 
       if (this.activeCategory) this.focusCategory(this.activeCategory);
-      if (this.activePathId) this.highlightPath(this.activePathId);
+      if (this.activePathId) this.highlightPath(this.activePathId, !this.selectedNodeId && !this.activeCategory);
       if (this.selectedNodeId) this.focusNode(this.selectedNodeId);
 
       this.offTheme = onThemeChange(() => {
         this.syncCategoryPills();
+        this.syncPathLegend();
         this.renderOutline();
+        this.renderPathRail();
+        if (this.selectedNodeId) this.renderPreviewCard(this.selectedNodeId);
         this.rebuildThemeMaterials();
         this.updateVisualStyles();
       });
@@ -583,6 +764,29 @@ export class Graph3D {
     if (rect.width > 0 && rect.height > 0) {
       this.graph.width(rect.width).height(rect.height);
     }
+  }
+
+  private createNodeLabelSprite(node: GraphNode): THREE.Sprite {
+    const dark = isDarkTheme();
+    const isLive = node.topic.status === 'live';
+    const colHex = dark ? node.category.colorDark : node.category.colorLight;
+    const ord = this.activePathOrdinals.get(node.id);
+    const pCol = this.getActivePathColor();
+    const radius = isLive ? 10 : node.topic.hub ? 7.8 : 5.6;
+
+    const label = makeTextSprite(node.topic.shortTitle ?? node.topic.title, {
+      color: dark ? '#e8ebf0' : '#1c1d21',
+      bg: dark ? 'rgba(25, 30, 40, 0.90)' : 'rgba(250, 249, 245, 0.94)',
+      border: ord !== undefined ? pCol : isLive ? colHex : undefined,
+      fontSize: ord !== undefined || isLive ? 22 : 18,
+      weight: ord !== undefined || isLive ? '700' : '500',
+      scale: ord !== undefined ? 0.3 : isLive ? 0.28 : 0.24,
+      ordinal: ord,
+      ordinalBg: pCol,
+      ordinalColor: dark ? '#0e131b' : '#ffffff',
+    });
+    label.position.set(0, radius + 9.5, 0);
+    return label;
   }
 
   private buildNodeObject(node: GraphNode): THREE.Group {
@@ -630,24 +834,28 @@ export class Graph3D {
       group.add(halo);
     }
 
-    const labelText = node.topic.shortTitle ?? node.topic.title;
-    const label = makeTextSprite(labelText, {
-      color: dark ? '#e8ebf0' : '#1c1d21',
-      bg: dark ? 'rgba(25, 30, 40, 0.88)' : 'rgba(250, 249, 245, 0.92)',
-      border: isLive ? colHex : undefined,
-      fontSize: isLive ? 22 : 18,
-      weight: isLive ? '700' : '500',
-      scale: isLive ? 0.28 : 0.24,
-    });
-    label.position.set(0, radius + 9.5, 0);
+    const label = this.createNodeLabelSprite(node);
     group.add(label);
 
     node.__group = group;
     node.__core = core;
     node.__halo = halo;
     node.__label = label;
-    node.__labelKey = `${dark ? 'd' : 'l'}:${isLive ? '1' : '0'}`;
     return group;
+  }
+
+  private rebuildNodeLabels(): void {
+    for (const node of this.nodes) {
+      if (!node.__group) continue;
+      if (node.__label) {
+        node.__group.remove(node.__label);
+        node.__label.material.map?.dispose();
+        node.__label.material.dispose();
+      }
+      const next = this.createNodeLabelSprite(node);
+      node.__group.add(next);
+      node.__label = next;
+    }
   }
 
   private buildClusterLabels(): void {
@@ -696,64 +904,38 @@ export class Graph3D {
         const mat = node.__halo.material as THREE.MeshBasicMaterial;
         mat.color.copy(color);
       }
-      if (node.__group && node.__label) {
-        node.__group.remove(node.__label);
-        node.__label.material.map?.dispose();
-        node.__label.material.dispose();
-        const isLive = node.topic.status === 'live';
-        const label = makeTextSprite(node.topic.shortTitle ?? node.topic.title, {
-          color: dark ? '#e8ebf0' : '#1c1d21',
-          bg: dark ? 'rgba(25, 30, 40, 0.88)' : 'rgba(250, 249, 245, 0.92)',
-          border: isLive ? colHex : undefined,
-          fontSize: isLive ? 22 : 18,
-          weight: isLive ? '700' : '500',
-          scale: isLive ? 0.28 : 0.24,
-        });
-        label.position.set(0, (isLive ? 10 : node.topic.hub ? 7.8 : 5.6) + 9.5, 0);
-        node.__group.add(label);
-        node.__label = label;
-      }
     }
-
-    this.graph
-      .linkColor((l) => this.getLinkColor(l))
-      .linkWidth((l) => this.getLinkWidth(l))
-      .linkDirectionalParticleColor(() => (dark ? '#f08a38' : '#d95f02'));
+    this.rebuildNodeLabels();
+    this.syncLinkAccessors();
   }
 
-  private isHighlightedPathEdge(link: GraphEdge): boolean {
-    if (!this.activePathId) return false;
-    const a = endpointId(link.source);
-    const b = endpointId(link.target);
-    return this.activePathEdgeSet.has(`${a}|${b}`);
+  private isActivePathEdge(link: GraphEdge): boolean {
+    return Boolean(link.isPathEdge && this.activePathId && link.pathId === this.activePathId);
   }
 
   private isEdgeActive(link: GraphEdge): boolean {
+    if (link.isPathEdge) return this.isActivePathEdge(link);
     const a = endpointId(link.source);
     const b = endpointId(link.target);
-    if (this.activePathId && this.activePathEdgeSet.has(`${a}|${b}`)) return true;
     const focus = this.hoveredNodeId ?? this.selectedNodeId;
     if (focus && (a === focus || b === focus)) return true;
     if (this.activeCategory) {
       const na = this.nodeMap.get(a);
       const nb = this.nodeMap.get(b);
-      if (na?.category.id === this.activeCategory || nb?.category.id === this.activeCategory) {
-        return true;
-      }
-      return false;
+      return na?.category.id === this.activeCategory || nb?.category.id === this.activeCategory;
     }
     if (this.activePathId || focus) return false;
-    return !link.isPathTrail;
+    return true;
   }
 
   private getLinkColor(link: GraphEdge): string {
     const dark = isDarkTheme();
-    if (this.isHighlightedPathEdge(link)) {
-      return dark ? '#f08a38' : '#d95f02';
+    if (this.isActivePathEdge(link)) {
+      return this.getActivePathColor();
     }
     const active = this.isEdgeActive(link);
     if (!active) {
-      return dark ? 'rgba(120, 132, 154, 0.12)' : 'rgba(130, 126, 116, 0.14)';
+      return dark ? 'rgba(120, 132, 154, 0.11)' : 'rgba(130, 126, 116, 0.13)';
     }
     switch (link.type) {
       case 'breaks_when':
@@ -770,14 +952,30 @@ export class Graph3D {
   }
 
   private getLinkWidth(link: GraphEdge): number {
-    if (this.isHighlightedPathEdge(link)) return 2.8;
+    if (this.isActivePathEdge(link)) return 3.2;
+    if (link.isPathEdge) return 0;
     const focus = this.hoveredNodeId ?? this.selectedNodeId;
     if (focus) {
       const a = endpointId(link.source);
       const b = endpointId(link.target);
       if (a === focus || b === focus) return 1.8;
     }
-    return link.isPathTrail ? 0 : 0.75;
+    return 0.75;
+  }
+
+  private syncLinkAccessors(): void {
+    if (!this.graph) return;
+    const pCol = this.getActivePathColor();
+    this.graph
+      .linkVisibility((l) => !l.isPathEdge || l.pathId === this.activePathId)
+      .linkCurvature((l) => (l.isPathEdge ? 0.16 : 0))
+      .linkColor((l) => this.getLinkColor(l))
+      .linkWidth((l) => this.getLinkWidth(l))
+      .linkDirectionalArrowLength((l) => (this.isActivePathEdge(l) ? 10 : 0))
+      .linkDirectionalArrowRelPos(0.56)
+      .linkDirectionalArrowColor(() => pCol)
+      .linkDirectionalParticles((l) => (prefersReducedMotion() ? 0 : this.isActivePathEdge(l) ? 3 : 0))
+      .linkDirectionalParticleColor(() => pCol);
   }
 
   private updateVisualStyles(): void {
@@ -789,18 +987,14 @@ export class Graph3D {
 
     for (const node of this.nodes) {
       const isLive = node.topic.status === 'live';
-      const inFocus =
-        !focus ||
-        node.id === focus ||
-        Boolean(focusNeighbors?.has(node.id));
+      const inFocus = !focus || node.id === focus || Boolean(focusNeighbors?.has(node.id));
       const inCat = !this.activeCategory || node.category.id === this.activeCategory;
       const inPath = !this.activePathId || this.activePathSet.has(node.id);
-
       const emphasized = inFocus && inCat && inPath;
 
       if (node.__core) {
         const mat = node.__core.material as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
-        mat.opacity = emphasized ? (isLive ? 0.98 : 0.62) : isLive ? 0.24 : 0.12;
+        mat.opacity = emphasized ? (isLive ? 0.98 : 0.68) : isLive ? 0.22 : 0.11;
       }
       if (node.__halo) {
         const mat = node.__halo.material as THREE.MeshBasicMaterial;
@@ -808,15 +1002,16 @@ export class Graph3D {
         mat.opacity = emphasized ? (pathBoost ? 0.42 : isDarkTheme() ? 0.24 : 0.18) : 0.04;
       }
       if (node.__label) {
+        const onActivePath = this.activePathId !== null && this.activePathSet.has(node.id);
         const showLabel =
           node.id === focus ||
+          onActivePath ||
           (this.activeCategory !== null && node.category.id === this.activeCategory) ||
-          (this.activePathId !== null && this.activePathSet.has(node.id)) ||
-          isLive ||
-          (!zoomedOut && emphasized) ||
-          (zoomedOut && Boolean(node.topic.hub) && emphasized);
+          (this.activePathId === null && isLive) ||
+          (this.activePathId === null && !zoomedOut && emphasized) ||
+          (this.activePathId === null && zoomedOut && Boolean(node.topic.hub) && emphasized);
         node.__label.visible = showLabel;
-        node.__label.material.opacity = emphasized ? 0.96 : 0.25;
+        node.__label.material.opacity = onActivePath || emphasized ? 0.98 : 0.22;
       }
     }
 
@@ -834,7 +1029,6 @@ export class Graph3D {
         this.selectedNodeId !== null ||
         distToCam < 210;
       sprite.material.opacity = dim ? 0.14 : 0.88;
-      // Gently clamp perceived size when camera moves close to foreground clusters
       const scaleFactor = Math.max(0.55, Math.min(1.0, distToCam / 620));
       const img = sprite.material.map?.image as HTMLCanvasElement | undefined;
       if (img) {
@@ -842,12 +1036,7 @@ export class Graph3D {
       }
     }
 
-    if (this.graph) {
-      this.graph
-        .linkColor((l) => this.getLinkColor(l))
-        .linkWidth((l) => this.getLinkWidth(l))
-        .linkDirectionalParticles((l) => (prefersReducedMotion() ? 0 : this.isHighlightedPathEdge(l) ? 3 : 0));
-    }
+    this.syncLinkAccessors();
   }
 
   private renderPreviewCard(slug: string): void {
@@ -856,9 +1045,30 @@ export class Graph3D {
       this.previewEl.hidden = true;
       return;
     }
+    const dark = isDarkTheme();
     const cat = this.model.categoryMap.get(topic.category);
-    const col = cat ? (isDarkTheme() ? cat.colorDark : cat.colorLight) : 'var(--accent)';
+    const col = cat ? (dark ? cat.colorDark : cat.colorLight) : 'var(--accent)';
     const isLive = topic.status === 'live';
+
+    const memberships = this.model.topicPaths.get(slug) ?? [];
+    const pathChipsHtml = memberships
+      .map((m) => {
+        const mc = pathColor(m.path, dark);
+        const isActive = m.path.id === this.activePathId;
+        return `
+          <button
+            type="button"
+            class="graph-path-chip ${isActive ? 'is-active' : ''}"
+            style="--path-color: ${mc};"
+            data-switch-path="${escapeHtml(m.path.id)}"
+            aria-pressed="${isActive ? 'true' : 'false'}"
+          >
+            <span class="path-dot" style="background:${mc};"></span>
+            <span>${escapeHtml(m.path.shortTitle)} &middot; #${m.ordinal}/${m.total}</span>
+          </button>
+        `;
+      })
+      .join('');
 
     const rels = this.model.relations.get(slug) ?? [];
     const prereqs = rels.filter(
@@ -897,6 +1107,7 @@ export class Graph3D {
       <div class="graph-preview-metaphor">Metaphor: ${escapeHtml(topic.metaphor)}</div>
       <p class="graph-preview-summary">${escapeHtml(topic.summary)}</p>
       <div class="graph-preview-links">
+        ${memberships.length ? `<div><strong>In Learning Paths</strong><div class="graph-chip-row">${pathChipsHtml}</div></div>` : ''}
         ${prereqs.length ? `<div><strong>Prerequisites</strong><div class="graph-chip-row">${chipList(prereqs)}</div></div>` : ''}
         ${unlocks.length ? `<div><strong>Unlocks</strong><div class="graph-chip-row">${chipList(unlocks)}</div></div>` : ''}
         ${bridges.length ? `<div><strong>Bridges &amp; Caveats</strong><div class="graph-chip-row">${chipList(bridges)}</div></div>` : ''}
@@ -913,6 +1124,7 @@ export class Graph3D {
     this.previewEl.querySelector('#preview-close-btn')?.addEventListener('click', () => {
       this.selectedNodeId = null;
       this.previewEl.hidden = true;
+      this.renderPathRail();
       this.updateVisualStyles();
     });
     this.previewEl.querySelector('#preview-open-lesson')?.addEventListener('click', () => {
@@ -920,6 +1132,12 @@ export class Graph3D {
     });
     this.previewEl.querySelector('#preview-focus-cat')?.addEventListener('click', () => {
       this.focusCategory(topic.category);
+    });
+    this.previewEl.querySelectorAll<HTMLButtonElement>('[data-switch-path]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextPathId = btn.dataset.switchPath || null;
+        this.highlightPath(nextPathId, false, true);
+      });
     });
     this.previewEl.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {

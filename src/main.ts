@@ -81,12 +81,24 @@ const roadmap = new SequentialRoadmap(viewRoadmap, model, {
 
 const graph3d = new Graph3D(viewGraph, model, {
   onOpenTopic: (slug, pathId) => navigateTopic(slug, pathId),
+  onPathChange: (pathId) => {
+    if (!window.location.hash.startsWith('#/graph')) return;
+    const [, queryPart = ''] = window.location.hash.slice(1).split('?');
+    const params = new URLSearchParams(queryPart);
+    if (pathId) params.set('path', pathId);
+    else params.delete('path');
+    const qs = params.toString();
+    const nextHash = qs ? `#/graph?${qs}` : '#/graph';
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  },
 });
 
 const lessonReader = new LessonReader(viewLesson, model, {
   onBackToRoadmap: () => navigateRoadmap(),
   onOpenTopic: (slug, pathId) => navigateTopic(slug, pathId),
-  onShowInGraph: (slug) => navigateGraph({ node: slug }),
+  onShowInGraph: (slug, pathId) => navigateGraph({ node: slug, pathId }),
 });
 
 const palette = new CommandPalette(model, {
@@ -160,7 +172,7 @@ function navigateGraph(
   setActiveContainer('graph');
   window.scrollTo({ top: 0, behavior: 'auto' });
 
-  if (opts?.pathId) graph3d.highlightPath(opts.pathId);
+  if (opts?.pathId) graph3d.highlightPath(opts.pathId, !opts.node && !opts.category);
   if (opts?.category) graph3d.focusCategory(opts.category);
   else if (opts?.node) graph3d.focusNode(opts.node);
   viewGraph.focus({ preventScroll: true });

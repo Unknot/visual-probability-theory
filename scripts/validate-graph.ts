@@ -25,6 +25,9 @@ interface Category {
 interface LearningPath {
   id: string;
   title: string;
+  shortTitle: string;
+  colorLight: string;
+  colorDark: string;
   topics: string[];
 }
 
@@ -193,10 +196,24 @@ for (const path of paths) {
     errors.push(`Invalid learning path entry: ${JSON.stringify(path.id)}`);
     continue;
   }
+  if (!path.shortTitle || typeof path.shortTitle !== 'string') {
+    errors.push(`Path "${path.id}" is missing a valid shortTitle.`);
+  }
+  if (!path.colorLight || typeof path.colorLight !== 'string') {
+    errors.push(`Path "${path.id}" is missing a valid colorLight.`);
+  }
+  if (!path.colorDark || typeof path.colorDark !== 'string') {
+    errors.push(`Path "${path.id}" is missing a valid colorDark.`);
+  }
+  const seen = new Set<string>();
   for (const slug of path.topics) {
     if (!topics.has(slug)) {
       errors.push(`Path "${path.id}" references missing topic "${slug}".`);
     }
+    if (seen.has(slug)) {
+      errors.push(`Path "${path.id}" contains duplicate topic "${slug}".`);
+    }
+    seen.add(slug);
   }
 }
 

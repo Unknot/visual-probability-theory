@@ -1558,6 +1558,219 @@ details.r-code pre,
   color: var(--accent);
 }
 
+.path-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.path-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+}
+
+.path-tab-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--path-color, var(--accent)) 14%, var(--card));
+  border-color: var(--path-color, var(--accent));
+  color: var(--fg);
+}
+
+.graph-path-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.graph-path-chip:hover {
+  border-color: var(--path-color, var(--accent));
+}
+
+.graph-path-chip.is-active,
+.graph-path-chip[aria-pressed="true"] {
+  border-color: var(--path-color, var(--accent));
+  background: color-mix(in srgb, var(--path-color, var(--accent)) 18%, var(--card));
+}
+
+.lesson-path-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.95rem;
+}
+
+.outline-ord {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .outline-ord {
+  color: #0e131b;
+}
+
+/* Floating Ordered Path Stepper Rail */
+.graph-path-rail {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 3.35rem;
+  width: min(920px, calc(100vw - 1.7rem));
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--path-color, var(--accent)) 55%, var(--border-strong));
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 0.5rem 0.72rem;
+  z-index: 14;
+}
+
+.path-rail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.42rem;
+}
+
+.path-rail-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.79rem;
+  color: var(--fg);
+  min-width: 0;
+}
+
+.path-rail-meta {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+
+.path-rail-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.path-rail-btn {
+  font-size: 0.72rem;
+  padding: 0.18rem 0.52rem;
+}
+
+.path-rail-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.path-rail-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.05rem;
+}
+
+.path-rail-steps::-webkit-scrollbar {
+  display: none;
+}
+
+.path-rail-step {
+  appearance: none;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 0.73rem;
+  font-weight: 500;
+  padding: 0.2rem 0.5rem 0.2rem 0.24rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.path-rail-step.is-planned {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.path-rail-step:hover {
+  border-color: var(--path-color, var(--accent));
+}
+
+.path-rail-step.is-current {
+  border-style: solid;
+  border-color: var(--path-color, var(--accent));
+  background: color-mix(in srgb, var(--path-color, var(--accent)) 18%, var(--card));
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.path-rail-ord {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--path-color, var(--accent));
+  color: #ffffff;
+}
+
+[data-theme="dark"] .path-rail-ord {
+  color: #0e131b;
+}
+
+.path-rail-arrow {
+  color: var(--subtle);
+  font-size: 0.74rem;
+  flex: none;
+}
+
+.graph-shell.has-path-rail .graph-preview-card {
+  bottom: 8.65rem;
+  max-height: calc(100dvh - var(--nav-h) - 13.4rem);
+}
+
+.graph-shell.has-path-rail .graph-outline-drawer {
+  bottom: 8.65rem;
+}
+
 /* 2D Outline fallback drawer inside 3D view */
 .graph-outline-drawer {
   pointer-events: auto;

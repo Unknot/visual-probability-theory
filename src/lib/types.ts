@@ -28,8 +28,17 @@ export interface CategoryDef {
 export interface LearningPath {
   id: string;
   title: string;
+  shortTitle: string;
   description: string;
+  colorLight: string;
+  colorDark: string;
   topics: string[];
+}
+
+export interface TopicPathMembership {
+  path: LearningPath;
+  ordinal: number;
+  total: number;
 }
 
 export interface TopicMeta {
@@ -70,6 +79,7 @@ export interface GraphModel {
   links: GraphLink[];
   neighbors: Map<string, Set<string>>;
   relations: Map<string, ResolvedRelation[]>;
+  topicPaths: Map<string, TopicPathMembership[]>;
   liveCount: number;
   plannedCount: number;
 }
