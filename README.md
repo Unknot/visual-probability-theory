@@ -1,0 +1,64 @@
+# Visual Probability Theory & Statistics
+
+An intuition-first, highly visual interactive web platform covering **Probability**, **Statistics**, **Machine Learning**, and **Data Science**.
+
+Inspired by Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, and Grant Sanderson's *3Blue1Brown*. Built as a 100% static `Vite + TypeScript` single-page app with high-DPI Canvas 2D simulations, KaTeX notation, tabbed `R | Python` code twins, and a dual **Chapters | 3D Graph** interface.
+
+## Key Features
+
+- **Dual Navigation, Single Source of Truth:** Switch smoothly between the linear **Sequential Roadmap** (default) and an Obsidian-style **3D Knowledge Graph** (`3d-force-graph` + Three.js) driven by the same `content/` manifests.
+- **8 Domain Constellations & 33 Mapped Topics:** `3` live interactive essays (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`) plus `30` planned bridge stubs across Probability, Distributions, Limit Laws & Processes, Information & Likelihood, Statistical Inference, Regression & GLMs, ML & Optimization, and Data Science & Causality.
+- **5 Directed Learning Paths:** Highlight any track on the 3D graph as smooth, animated dotted curved lines with forward arrows, dynamic per-path step ordinals (`#4` on *Core Path* vs. `#2` on *ML Track*), and a floating **Path Stepper Rail**.
+- **Light & Dark Editorial Themes:** Warm-paper Light and deep-slate Dark palettes synced live across DOM, KaTeX, Canvas 2D toys, and WebGL 3D.
+- **Accessible & Motion-Respectful:** Native `<dialog>` `Cmd+K` / `Ctrl+K` search palette, 2D outline fallback, `hidden="until-found"` code-drawer tabs, keyboard navigation, and full `prefers-reduced-motion` support.
+
+## Local Development
+
+```bash
+npm install
+npm run dev            # start local Vite dev server
+npm run validate:graph # verify schema, edge IDs, no prereq cycles, no orphans
+npm run build          # validate-graph + tsc --noEmit + static build to dist/
+npm run preview        # preview the production dist/ build locally
+```
+
+## Project Structure
+
+```text
+visual-probability-stats/
+├── docs/
+│   ├── PEDAGOGY.md              # Four Needham Rules & canonical 9-chapter track
+│   ├── CURRICULUM_GAPS.md       # Living checklist of gaps & cross-domain bridges
+│   └── DECISIONS.md             # Architecture & design decision record (ADRs)
+├── content/
+│   ├── categories.json          # 8 domains: colors, descriptions, 3D cluster anchors
+│   ├── paths.json               # 5 color-coded sequential learning tracks
+│   └── topics/                  # Stable slug IDs (NO numeric prefixes)
+│       ├── area-and-scissors/   # meta.json + lesson.md + toys.ts
+│       ├── convolution-and-clt/ # meta.json + lesson.md + toys.ts
+│       ├── lln-and-clt/         # meta.json + lesson.md + toys.ts
+│       └── <planned-slug>/      # meta.json stub only
+├── src/
+│   ├── styles/main.css          # Editorial design tokens, views, HUD, dialogs
+│   ├── lib/                     # canvas, math, theme, markdown, types, graph-loader
+│   ├── components/              # SequentialRoadmap, Graph3D, LessonReader, VizStage, CommandPalette
+│   └── main.ts                  # Hash router & cached SPA shell
+├── scripts/
+│   └── validate-graph.ts        # Graph schema & DAG integrity validator
+└── .github/workflows/
+    └── deploy-pages.yml         # Automated GitHub Pages build & deploy workflow
+```
+
+## Adding a Topic or Essay
+
+1. Create `content/topics/<slug>/meta.json` (no numeric prefixes) referencing a valid `category` and connecting via at least one typed edge (`prereq`, `unlocks`, `generalizes`, `special_case`, `bridge`, `dual`, `breaks_when`).
+2. To make a topic `live`, set `"status": "live"` in `meta.json` and add `lesson.md` + `toys.ts` (exporting `mountToys(root): () => void`).
+3. Optionally add the slug to one or more tracks in `content/paths.json`.
+4. Run `npm run validate:graph` (or `npm run build`).
+
+## Static Deployment
+
+This project builds to pure static files in `dist/` with `base: './'` and hash routing (`#/`).
+
+- **GitHub Pages (pre-configured):** Push to `main` or `master`, then in your repo go to **Settings → Pages → Build and deployment → Source: GitHub Actions**. The workflow in `.github/workflows/deploy-pages.yml` builds and publishes `./dist`.
+- **Cloudflare Pages / Vercel (optional upgrade for PR previews & custom domains):** Connect the repository, set build command to `npm run build`, and output directory to `dist`.

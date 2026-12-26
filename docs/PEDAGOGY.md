@@ -22,6 +22,7 @@
 - **Dual Navigation, Single Source of Truth:**
   - **Sequential View (default):** Learners follow curated linear paths (`content/paths.json`) with clear ordering and Previous/Next progression so they never lose structure.
   - **3D Knowledge Network:** An interactive WebGL constellation (`3d-force-graph`) reads the exact same `content/topics/*/meta.json` manifests, anchoring 8 top-level domains in space so learners see prerequisites, unlocks, generalizations, cross-domain bridges, and failure modes at a glance.
+  - **Directed Learning Paths & Per-Path Ordinals:** Five color-coded tracks from `content/paths.json` overlay the 3D graph as smooth, animated dotted curved arcs with forward arrowheads, dynamic `#k` step badges on every node (so shared topics re-number live across tracks), and a floating Path Stepper Rail.
 - **Domain-Universal Framing:** All essays are framed universally for probability, statistics, machine learning, and data science rather than tied to a single external course or week number.
 - **Accessibility & Motion Respect:** Native semantic controls, `aria-pressed` states, native `<dialog>` for `Cmd+K` search, keyboard navigation, a 2D list outline fallback for the 3D graph, and full `prefers-reduced-motion` compliance.
 
