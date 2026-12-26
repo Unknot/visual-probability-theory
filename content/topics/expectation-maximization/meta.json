@@ -3,7 +3,7 @@
   "title": "Expectation–Maximization: Soft-Label Seesaws",
   "shortTitle": "EM Algorithm",
   "category": "ml-and-optimization",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Color-blending clusters & sliding fulcrums",
   "summary": "Paint unlabeled dots with fractional responsibilities (E-step), slide each Gaussian center of mass to its weighted fulcrum (M-step), and view the climb through MacKay’s Variational Free Energy / ELBO lens: the E-step minimizes KL(q(Z) ‖ p(Z | X)) to tighten a lower bound on log-evidence, and the M-step lifts it.",
   "signatureVisual": "Step-by-step 2D Gaussian mixture E/M animation with variational free-energy (ELBO) bound climbing beneath log-evidence",

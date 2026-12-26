@@ -57,7 +57,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Bias–Variance Tradeoff** (`bias-variance-tradeoff`) — Shoot arrows across repeated training worlds to separate systematic off-center shift (bias) from dart scatter (variance), plus MacKay's Bayesian Occam's razor.
 - [x] **Gradient Descent & SGD** (`gradient-descent-and-sgd`) — Roll marbles down convex bowls and noisy mini-batch valleys; compare step sizes, momentum, and saddle escapes.
 - [ ] **Softmax & Cross-Entropy in Classifiers** (`cross-entropy-softmax`) — Generalize logistic log-odds into multi-class competing springs normalized through `exp` and penalized by surprise.
-- [ ] **Expectation–Maximization (EM)** (`expectation-maximization`) — Alternate responsibility shading (E-step) and balance-beam center updates (M-step) on overlapping unlabeled clusters.
+- [x] **Expectation–Maximization (EM)** (`expectation-maximization`) — Alternate responsibility shading (E-step) and balance-beam center updates (M-step) on overlapping unlabeled clusters, plus MacKay's variational free-energy (ELBO) bound.
 - [ ] **Factor Graphs & Belief Propagation** (`factor-graphs-belief-propagation`) — MacKay's sum-product message passing on trees (exact marginals, HMMs, Kalman) vs. loopy cycles.
 - [ ] **CNNs & Spatial Convolution** (`cnns-and-convolution`) — Carry Chapter 4's Stamp & Stack intuition straight onto 2D image pixels, blurs, and edge-detection kernels.
 
