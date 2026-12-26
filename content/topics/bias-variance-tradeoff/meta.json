@@ -3,7 +3,7 @@
   "title": "Bias–Variance Tradeoff: Archery & Bullseyes",
   "shortTitle": "Bias–Variance",
   "category": "ml-and-optimization",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Archery scatter across parallel training worlds",
   "summary": "Refit the same flexible curve on dozens of fresh training samples and watch test error split into bias², variance, and noise — then see MacKay’s Bayesian Occam’s Razor: because predictive mass $\\mathbb{P}(D \\mid H)$ sums to 1 over all datasets, overly complex models spread mass thinly and automatically lose to simpler models.",
