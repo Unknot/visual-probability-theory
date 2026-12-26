@@ -3,7 +3,7 @@
   "title": "Gradient Descent & SGD: Rolling Down Noisy Valleys",
   "shortTitle": "Gradient Descent & SGD",
   "category": "ml-and-optimization",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Marbles rolling through vibrating valleys",
   "summary": "Release full-batch and noisy mini-batch marbles down curved loss bowls to feel learning-rate overshoot, momentum inertia, and why SGD noise escapes shallow plateaus.",
