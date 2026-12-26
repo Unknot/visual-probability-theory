@@ -13,7 +13,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **The Zoo Isn't Random: Stories Behind the Classic Distributions** (`distribution-stories`) — Unified Binomial → Poisson → Exponential → Gamma timeline; Normal vs. Logistic twin bells.
 - [x] **What Really Is a Convolution? (Dice to CLT)** (`convolution-and-clt`) — Anti-diagonal dice grid, Flip & Slide vs. Stamp & Stack lab, live Monte Carlo CLT + Cauchy failure.
 - [x] **The Law of Large Numbers & the CLT Microscope** (`lln-and-clt`) — 12 running averages (+ Cauchy), exact wide-angle LLN vs. `√n×` CLT microscope, `4×` square-root tax.
-- [ ] **The Periodic Table of Limit Laws** (`periodic-table-limit-laws`) — Add (α-stable), Max (Gumbel / Fréchet / Weibull, difference of Gumbels = Logistic), Multiply (Log-Normal), ergodic mixing preview.
+- [x] **The Periodic Table of Limit Laws** (`periodic-table-limit-laws`) — Add (α-stable), Max (Gumbel / Fréchet / Weibull, difference of Gumbels = Logistic), Multiply (Log-Normal), ergodic mixing preview.
 - [ ] **Turning Probability Backwards: Likelihood, Surprise & Information** (`likelihood-and-surprise`) — Perpendicular 2D surface slices, bankruptcy surprise `−log p` vs. `(1−p)²`, quadratic peak zoom.
 - [ ] **Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles** (`interval-rainstorms-and-shuffles`) — 100 falling CI nets, live label-shuffling permutation null, visual heavy-tailed `t`.
 - [ ] **Probability Meets Decisions: Regression, Odds & Classification** (`regression-odds-and-roc`) — Latent stress bell → logistic S-curve & Divide-by-4 rule, log-odds ledger, live threshold/ROC/AUC sweeper.
@@ -73,4 +73,4 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 - [x] Add tabbed `R | Python` code twin content to all 3 live chapters (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`).
 - [ ] Add interactive KaTeX hover-highlight cross-links between formula symbols and canvas regions.
-- [ ] Author full interactive essay for Ch. 6 (`periodic-table-limit-laws`) on Core Path (`expectation-balance-beam` and `distribution-stories` are live — completing Ch. 1–5).
+- [ ] Author full interactive essay for Ch. 7 (`likelihood-and-surprise`) on Core Path (Ch. 1–6 are live).

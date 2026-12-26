@@ -3,7 +3,7 @@
   "title": "The Periodic Table of Limit Laws",
   "shortTitle": "Limit Law Attractor Table",
   "category": "limit-laws-and-processes",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Funnel to universal attractors",
   "summary": "Switch between Add (α-stable: Normal, Cauchy, Lévy), Max (Gumbel, Fréchet, Weibull — difference of two Gumbels = Logistic!), and Multiply (Log-Normal), plus ergodic mixing.",
   "signatureVisual": "Add / Max / Multiply universal attractor switcher with live tail-index slider",
