@@ -5,7 +5,7 @@
   "category": "statistical-inference",
   "status": "planned",
   "metaphor": "20 simultaneous dart throws & rising ramp",
-  "summary": "Run 20 tests on pure noise to watch false alarms light up automatically—then sweep the Benjamini–Hochberg line to control the share of false discoveries.",
+  "summary": "Run 20 tests on pure noise to watch false alarms light up automatically, sweep the Benjamini–Hochberg line to control the share of false discoveries, and contrast frequentist peeking / optional-stopping inflation against invariant Bayes factors (Jaynes & MacKay).",
   "signatureVisual": "Sorted p-value dot ramp vs. Bonferroni wall and Benjamini–Hochberg slope",
   "keyFormula": "p_{(k)} \\le \\frac{k}{m}\\,q",
   "tags": [
@@ -13,7 +13,10 @@
     "fdr",
     "bonferroni",
     "benjamini-hochberg",
-    "p-hacking"
+    "p-hacking",
+    "bayes-factor",
+    "optional-stopping",
+    "jaynes"
   ],
   "edges": [
     {

@@ -30,6 +30,7 @@
       "convolution-and-clt",
       "likelihood-and-surprise",
       "entropy-kl-divergence",
+      "noisy-channels-mutual-info",
       "regression-odds-and-roc",
       "cross-entropy-softmax",
       "bias-variance-tradeoff",
@@ -66,10 +67,12 @@
       "area-and-scissors",
       "joint-marginal-landscapes",
       "continuous-bayes-updating",
+      "bayesian-decision-theory",
       "lln-and-clt",
       "random-walks-brownian-motion",
       "markov-chains-and-mixing",
-      "expectation-maximization"
+      "expectation-maximization",
+      "factor-graphs-belief-propagation"
     ]
   },
   {

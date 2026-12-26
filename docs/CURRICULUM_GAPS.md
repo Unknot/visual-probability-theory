@@ -23,8 +23,8 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 ## Missing Core Probability Gaps (High Priority)
 
 - [ ] **Joint, Marginal & Conditional 2D Landscapes** (`joint-marginal-landscapes`) — Turn the discrete unit square into a continuous 2D density surface; shine flashlights along axes to project marginals and slice ribbons to condition.
-- [ ] **Covariance & Correlation as Shadow Geometry** (`covariance-and-correlation`) — Tilt a 2D point cloud and watch signed corner rectangles sum to covariance; show nonlinear circles with `r = 0` but strong dependence.
-- [ ] **Transformations & Jacobians** (`transformations-and-jacobians`) — Stretch and warp rubber probability paper (`Y = g(X)`) so learners see density height divide by stretch factor `|g'(x)|` to conserve area.
+- [ ] **Covariance & Correlation as Shadow Geometry** (`covariance-and-correlation`) — Tilt a 2D point cloud and watch signed corner rectangles sum to covariance; contrast `r = 0` on a circle against MacKay's nonlinear Mutual Information `I(X; Y) > 0`.
+- [ ] **Transformations & Jacobians** (`transformations-and-jacobians`) — Stretch and warp rubber probability paper (`Y = g(X)`) so density height divides by `|g'(x)|`, plus Jaynes' Bertrand Paradox (`1/3` vs. `1/2` vs. `1/4`) resolved by invariance.
 - [x] **Continuous Bayes Updating** (`continuous-bayes-updating`) — Watch a prior density physically multiply pointwise by a likelihood curve and re-normalize as observations stream in (Beta–Binomial & Normal–Normal conjugate updates).
 - [ ] **Markov Chains & Mixing** (`markov-chains-and-mixing`) — Pour glowing probability sand across state nodes until the stationary equilibrium stops changing; contrast ergodic chains with absorbing/periodic traps.
 - [ ] **Random Walks to Brownian Motion** (`random-walks-brownian-motion`) — Zoom out on coin-flip walks with diffusive `√t` rescaling to birth continuous Brownian paths.
@@ -35,18 +35,20 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 ## Distributions & Information Theory Bridges
 
 - [ ] **Multivariate Normal & Precision Ellipses** (`multivariate-normal-ellipses`) — Slice a 3D Gaussian hill in any direction; watch covariance vs. inverse-covariance (precision) control marginal vs. conditional ellipses.
-- [ ] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as one tilting mechanism (exponential tilting of a base measure).
+- [ ] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as exponential tilting of a base measure, paired with Jaynes' MaxEnt ↔ Exponential Family duality.
 - [x] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
-- [ ] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance.
+- [ ] **Noisy Channels, Mutual Information & Error-Correcting Codes** (`noisy-channels-mutual-info`) — MacKay's 3-circle Hamming `(7,4)` Venn parity bit-flipper, Binary Symmetric Channel capacity `C = 1 − H_2(f)`, and Mutual Information `I(X; Y)`.
+- [ ] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance, and defines Jeffreys' invariant prior `√I(θ)` (`Beta(1/2, 1/2)` for coins, generalizing `1/σ`).
 
 ---
 
 ## Statistical Inference & Regression Bridges
 
 - [ ] **The Bootstrap** (`bootstrap-and-resampling`) — Clone your observed sample into an empirical universe and resample thousands of times to see uncertainty without formulas.
-- [ ] **Multiple Testing & FDR** (`multiple-testing-fdr`) — Run 20 simultaneous jellybean tests under a pure null to watch false positives ignite; slide the Benjamini–Hochberg ramp.
+- [ ] **Multiple Testing & FDR** (`multiple-testing-fdr`) — Run 20 simultaneous jellybean tests under a pure null to watch false positives ignite; slide the Benjamini–Hochberg ramp and contrast peeking inflation against invariant Bayes factors.
 - [x] **Linear Regression as Orthogonal Projection** (`linear-regression-geometry`) — Drop a perpendicular shadow from outcome vector `y` onto the span of predictors so residuals literally stand at 90°.
 - [ ] **Ridge vs. Lasso Regularization** (`regularization-ridge-lasso`) — Expand elliptical loss contours until they kiss an `L2` circle (smooth shrinkage) vs. an `L1` diamond (sparse corner zeros).
+- [ ] **Bayesian Decision Theory** (`bayesian-decision-theory`) — Slide a decision point across a skewed posterior under L2 (mean), L1 (median), 0–1 (mode), and asymmetric loss cradles (Jaynes Ch. 13–14 & MacKay Ch. 36).
 
 ---
 
@@ -56,6 +58,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Gradient Descent & SGD** (`gradient-descent-and-sgd`) — Roll marbles down convex bowls and noisy mini-batch valleys; compare step sizes, momentum, and saddle escapes.
 - [ ] **Softmax & Cross-Entropy in Classifiers** (`cross-entropy-softmax`) — Generalize logistic log-odds into multi-class competing springs normalized through `exp` and penalized by surprise.
 - [ ] **Expectation–Maximization (EM)** (`expectation-maximization`) — Alternate responsibility shading (E-step) and balance-beam center updates (M-step) on overlapping unlabeled clusters.
+- [ ] **Factor Graphs & Belief Propagation** (`factor-graphs-belief-propagation`) — MacKay's sum-product message passing on trees (exact marginals, HMMs, Kalman) vs. loopy cycles.
 - [ ] **CNNs & Spatial Convolution** (`cnns-and-convolution`) — Carry Chapter 4's Stamp & Stack intuition straight onto 2D image pixels, blurs, and edge-detection kernels.
 
 ---
@@ -64,7 +67,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 - [ ] **Simpson's Paradox** (`simpsons-paradox`) — Split one pooled unit square or scatter cloud across a lurking wall and watch every trend reverse inside every subgroup.
 - [ ] **Causal DAGs & Confounding** (`causal-dags-confounding`) — Distinguish forks (confounders), chains (mediators), and colliders interactively; animate blocking backdoor paths.
-- [ ] **A/B Testing & Statistical Power** (`ab-testing-and-power`) — Drag effect size, variance, and `n` across two overlapping sampling bells to see Type I (`α`), Type II (`β`), and power (`1−β`) breathe together.
+- [ ] **A/B Testing & Statistical Power** (`ab-testing-and-power`) — Drag effect size, variance, and `n` across two overlapping sampling bells to see Type I (`α`), Type II (`β`), and power (`1−β`) breathe together; compare optional-stopping `p`-values vs. invariant Bayes factors.
 - [ ] **Missing Data & Selection Bias** (`missing-data-and-selection-bias`) — Apply Bayes scissors to an entire dataset by accident (survivorship & collider bias) and watch spurious correlations materialize out of thin air.
 
 ---

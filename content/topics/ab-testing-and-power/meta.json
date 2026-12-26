@@ -5,8 +5,8 @@
   "category": "data-science-and-causality",
   "status": "planned",
   "metaphor": "Two overlapping bells & a decision gate",
-  "summary": "Drag effect size, sample size, and significance α to watch Type I error, Type II error, and statistical power breathe together—and feel why tiny effects demand colossal traffic.",
-  "signatureVisual": "Dual H₀ / H₁ sampling-bell overlap with draggable α threshold and power shading",
+  "summary": "Drag effect size, sample size, and significance α to watch Type I error, Type II error, and statistical power breathe together—and compare why optional stopping (sequential peeking) breaks frequentist α while Jaynes & MacKay’s Bayes factors / likelihood ratios remain invariant.",
+  "signatureVisual": "Dual H₀ / H₁ sampling-bell overlap with draggable α threshold and power shading, plus optional-stopping p-value vs. Bayes-factor trace",
   "keyFormula": "n \\approx \\frac{2\\sigma^2(z_{1-\\alpha/2}+z_{1-\\beta})^2}{\\delta^2}",
   "tags": [
     "ab-testing",
@@ -14,7 +14,10 @@
     "sample-size",
     "type-i-error",
     "type-ii-error",
-    "experimentation"
+    "experimentation",
+    "bayes-factor",
+    "optional-stopping",
+    "jaynes"
   ],
   "edges": [
     {
@@ -30,6 +33,11 @@
       "to": "multiple-testing-fdr",
       "type": "breaks_when",
       "label": "repeated peeking breaks α"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "bridge",
+      "label": "Bayes factors ignore stopping rules"
     }
   ]
 }

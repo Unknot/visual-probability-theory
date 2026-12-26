@@ -1,0 +1,41 @@
+{
+  "id": "factor-graphs-belief-propagation",
+  "title": "Factor Graphs & Belief Propagation: Passing Probability Messages",
+  "shortTitle": "Factor Graphs & BP",
+  "category": "ml-and-optimization",
+  "status": "planned",
+  "metaphor": "Passing belief envelopes across a graph",
+  "summary": "Factor a high-dimensional joint distribution into local compatibility tiles and watch MacKay’s sum-product messages propagate exact marginals on trees (generalizing Bayes scissors, HMM forward–backward, and Kalman filters)—then close a loop to see loopy belief propagation oscillate or converge.",
+  "signatureVisual": "Interactive bipartite variable/factor graph animating sum-product message packets along trees vs. loopy cycles",
+  "keyFormula": "\\mu_{f \\to x}(x) = \\sum_{\\sim x} f(x, \\mathbf{x}_{\\sim x}) \\prod_{y \\in \\mathcal{N}(f)\\setminus\\{x\\}} \\mu_{y \\to f}(y)",
+  "tags": [
+    "factor-graphs",
+    "belief-propagation",
+    "message-passing",
+    "graphical-models",
+    "sum-product",
+    "hmm",
+    "ldpc",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq"
+    },
+    {
+      "to": "markov-chains-and-mixing",
+      "type": "prereq"
+    },
+    {
+      "to": "causal-dags-confounding",
+      "type": "bridge",
+      "label": "undirected factor view of DAGs"
+    },
+    {
+      "to": "expectation-maximization",
+      "type": "bridge",
+      "label": "exact E-step on chains & trees"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "noisy-channels-mutual-info",
+  "title": "Noisy Channels, Mutual Information & Error-Correcting Codes",
+  "shortTitle": "Noisy Channels & Codes",
+  "category": "information-and-likelihood",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Parity-circle safety net & noisy pipe",
+  "summary": "Flip bits across a noisy Binary Symmetric Channel and watch MacKay’s 3-circle Hamming (7,4) Venn diagram catch and repair single errors automatically—then visualize Mutual Information $I(X; Y) = H(X) - H(X \\mid Y)$ and Shannon’s channel capacity limit.",
+  "signatureVisual": "Interactive 3-circle Hamming (7,4) Venn parity-check bit-flipper; Binary Symmetric Channel capacity $C = 1 - H_2(f)$ and $I(X; Y) = D_{\\mathrm{KL}}(P_{XY} \\parallel P_X P_Y)$ matrix/Venn explorer",
+  "keyFormula": "I(X; Y) = D_{\\mathrm{KL}}(P_{XY} \\parallel P_X P_Y) = H(X) - H(X \\mid Y), \\quad C_{\\mathrm{BSC}} = 1 - H_2(f)",
+  "tags": [
+    "mutual-information",
+    "noisy-channel",
+    "channel-capacity",
+    "error-correcting-codes",
+    "hamming",
+    "shannon",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "entropy-kl-divergence",
+      "type": "prereq"
+    },
+    {
+      "to": "area-and-scissors",
+      "type": "prereq"
+    },
+    {
+      "to": "covariance-and-correlation",
+      "type": "bridge",
+      "label": "I(X;Y) catches nonlinear dependence"
+    },
+    {
+      "to": "factor-graphs-belief-propagation",
+      "type": "unlocks",
+      "label": "LDPC parity-check message passing"
+    }
+  ]
+}

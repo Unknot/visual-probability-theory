@@ -1,0 +1,41 @@
+{
+  "id": "bayesian-decision-theory",
+  "title": "Bayesian Decision Theory: Posterior Beliefs Meet Loss",
+  "shortTitle": "Bayesian Decisions",
+  "category": "regression-glm-decisions",
+  "status": "planned",
+  "metaphor": "Tilted cost cradle under a belief curve",
+  "summary": "Slide a decision point across a skewed posterior to minimize expected loss (Jaynes Ch. 13–14 & MacKay Ch. 36): squared error locks onto the mean, absolute error picks the median, 0–1 loss chooses the mode, and asymmetric medical or engineering costs shift the optimal action.",
+  "signatureVisual": "Skewed posterior paired with interactive L2 / L1 / 0–1 / asymmetric loss cradle dragging the Bayes-optimal action across mean, median, and mode",
+  "keyFormula": "a^* = \\arg\\min_a \\int L(\\theta, a)\\,p(\\theta \\mid x)\\,d\\theta",
+  "tags": [
+    "decision-theory",
+    "loss-functions",
+    "bayes-optimal",
+    "posterior-mean",
+    "posterior-median",
+    "map",
+    "jaynes",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "continuous-bayes-updating",
+      "type": "prereq"
+    },
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "bridge",
+      "label": "asymmetric costs set ROC threshold"
+    },
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "bridge",
+      "label": "decision rules vs. pure inference"
+    }
+  ]
+}

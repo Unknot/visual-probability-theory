@@ -5,15 +5,17 @@
   "category": "probability-foundations",
   "status": "planned",
   "metaphor": "Signed corner rectangles",
-  "summary": "Tilt a point cloud and watch positive vs. negative area rectangles sum into covariance—then bend the cloud into a circle to see zero correlation despite total dependence.",
-  "signatureVisual": "Draggable scatter cloud with pairwise signed rectangles and r = 0 circle trap",
+  "summary": "Tilt a point cloud and watch positive vs. negative area rectangles sum into covariance—then bend the cloud into a circle to see linear Pearson r = 0 even while MacKay’s Mutual Information $I(X; Y) > 0$ cleanly detects strong nonlinear dependence.",
+  "signatureVisual": "Draggable scatter cloud with pairwise signed rectangles and r = 0 circle trap contrasting linear r against nonlinear Mutual Information $I(X; Y)$",
   "keyFormula": "\\mathrm{Cov}(X,Y) = \\mathbb{E}[(X-\\mu_X)(Y-\\mu_Y)]",
   "tags": [
     "covariance",
     "correlation",
     "dependence",
     "linear",
-    "angles"
+    "angles",
+    "mutual-information",
+    "mackay"
   ],
   "edges": [
     {
@@ -37,6 +39,11 @@
       "to": "area-and-scissors",
       "type": "breaks_when",
       "label": "r = 0 does not imply independence"
+    },
+    {
+      "to": "noisy-channels-mutual-info",
+      "type": "bridge",
+      "label": "I(X;Y) > 0 even when r = 0"
     }
   ]
 }
