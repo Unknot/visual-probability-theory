@@ -1,0 +1,35 @@
+{
+  "id": "ab-testing-and-power",
+  "title": "A/B Testing, Power & Minimum Detectable Effects",
+  "shortTitle": "A/B Testing & Power",
+  "category": "data-science-and-causality",
+  "status": "planned",
+  "metaphor": "Two overlapping bells & a decision gate",
+  "summary": "Drag effect size, sample size, and significance α to watch Type I error, Type II error, and statistical power breathe together—and feel why tiny effects demand colossal traffic.",
+  "signatureVisual": "Dual H₀ / H₁ sampling-bell overlap with draggable α threshold and power shading",
+  "keyFormula": "n \\approx \\frac{2\\sigma^2(z_{1-\\alpha/2}+z_{1-\\beta})^2}{\\delta^2}",
+  "tags": [
+    "ab-testing",
+    "power",
+    "sample-size",
+    "type-i-error",
+    "type-ii-error",
+    "experimentation"
+  ],
+  "edges": [
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "prereq"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "bridge",
+      "label": "same threshold tradeoff as ROC bells"
+    },
+    {
+      "to": "multiple-testing-fdr",
+      "type": "breaks_when",
+      "label": "repeated peeking breaks α"
+    }
+  ]
+}

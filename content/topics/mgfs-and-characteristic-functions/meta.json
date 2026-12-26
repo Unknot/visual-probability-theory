@@ -1,0 +1,34 @@
+{
+  "id": "mgfs-and-characteristic-functions",
+  "title": "MGFs & Characteristic Functions: Probability’s Fourier Lens",
+  "shortTitle": "MGFs & Char. Functions",
+  "category": "limit-laws-and-processes",
+  "status": "planned",
+  "metaphor": "Spinning phasor compasses",
+  "summary": "Watch convolution turn into simple multiplication in frequency space, and see why wrapping a distribution around the unit circle always exists even when moments explode.",
+  "signatureVisual": "Unit-circle winding curve multiplying frequencies to prove the CLT visually",
+  "keyFormula": "\\varphi_{X+Y}(t) = \\varphi_X(t)\\,\\varphi_Y(t)",
+  "tags": [
+    "mgf",
+    "characteristic-function",
+    "fourier",
+    "convolution-theorem",
+    "moments"
+  ],
+  "edges": [
+    {
+      "to": "convolution-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "exponential-families",
+      "type": "bridge",
+      "label": "log-MGF = cumulant A(η)"
+    },
+    {
+      "to": "periodic-table-limit-laws",
+      "type": "bridge",
+      "label": "exp(−|t|^α) characterizes stable laws"
+    }
+  ]
+}

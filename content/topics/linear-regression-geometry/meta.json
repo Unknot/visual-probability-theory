@@ -1,0 +1,38 @@
+{
+  "id": "linear-regression-geometry",
+  "title": "Linear Regression as Orthogonal Shadow Projection",
+  "shortTitle": "Linear Regression",
+  "category": "regression-glm-decisions",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Casting a 90° perpendicular shadow",
+  "summary": "Drop a plumb line straight down from outcome vector y onto the flat span of your predictors: least squares simply picks the closest shadow, forcing residuals to stand orthogonal.",
+  "signatureVisual": "Interactive 2D/3D vector projection plane with live perpendicular residual drop",
+  "keyFormula": "\\hat{\\mathbf{y}} = X(X^\\top X)^{-1}X^\\top \\mathbf{y}, \\quad X^\\top(\\mathbf{y}-\\hat{\\mathbf{y}}) = 0",
+  "tags": [
+    "ols",
+    "linear-regression",
+    "projection",
+    "least-squares",
+    "orthogonality",
+    "geometry"
+  ],
+  "edges": [
+    {
+      "to": "covariance-and-correlation",
+      "type": "prereq"
+    },
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "prereq"
+    },
+    {
+      "to": "regularization-ridge-lasso",
+      "type": "unlocks"
+    },
+    {
+      "to": "bias-variance-tradeoff",
+      "type": "unlocks"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "likelihood-and-surprise",
+  "title": "Turning Probability Backwards: Likelihood, Surprise & Information",
+  "shortTitle": "Likelihood & Surprise",
+  "category": "information-and-likelihood",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Fixed data vs. sliding curve; bankruptcy penalty",
+  "summary": "Slice one 2D surface in perpendicular directions (Probability vs. Likelihood), feel −log p as bankruptcy surprise, and zoom into smooth log-likelihood peaks to see Normal bells appear.",
+  "signatureVisual": "Dual Probability-vs-Likelihood slice; −log p vs. (1−p)² meter; quadratic hilltop zoom",
+  "keyFormula": "\\ell(\\theta) = \\sum_{i=1}^n \\log p(x_i \\mid \\theta)",
+  "tags": [
+    "likelihood",
+    "mle",
+    "log-loss",
+    "surprise",
+    "information",
+    "wilks"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq"
+    },
+    {
+      "to": "distribution-stories",
+      "type": "prereq"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "unlocks"
+    },
+    {
+      "to": "fisher-information-cramer-rao",
+      "type": "unlocks"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "unlocks",
+      "label": "logistic regression fits by MLE"
+    },
+    {
+      "to": "gradient-descent-and-sgd",
+      "type": "unlocks",
+      "label": "optimizing negative log-likelihood"
+    }
+  ]
+}

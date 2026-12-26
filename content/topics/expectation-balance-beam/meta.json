@@ -1,0 +1,46 @@
+{
+  "id": "expectation-balance-beam",
+  "title": "Random Variables as Mass & Expectation as a Balance Beam",
+  "shortTitle": "Balance Beam",
+  "category": "probability-foundations",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Seesaw & spinning inertia",
+  "summary": "Attach numerical weights to the unit square: E[X] is the exact fulcrum where the beam balances, Var(X) is rotational inertia, and independent SDs add like Pythagoras.",
+  "signatureVisual": "Draggable mass blocks balancing on a fulcrum; visual Pythagorean variance additivity",
+  "keyFormula": "\\mathbb{E}[X] = \\sum x_i p_i, \\quad \\mathrm{Var}(X+Y) = \\mathrm{Var}(X) + \\mathrm{Var}(Y)",
+  "tags": [
+    "expectation",
+    "variance",
+    "standard-deviation",
+    "center-of-mass",
+    "inertia",
+    "pythagoras"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq"
+    },
+    {
+      "to": "distribution-stories",
+      "type": "unlocks",
+      "label": "summarizes classic families"
+    },
+    {
+      "to": "covariance-and-correlation",
+      "type": "unlocks",
+      "label": "cross-product torque"
+    },
+    {
+      "to": "lln-and-clt",
+      "type": "unlocks",
+      "label": "target of running averages"
+    },
+    {
+      "to": "bias-variance-tradeoff",
+      "type": "bridge",
+      "label": "Pythagorean error split"
+    }
+  ]
+}

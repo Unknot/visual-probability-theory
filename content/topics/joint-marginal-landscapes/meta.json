@@ -1,0 +1,42 @@
+{
+  "id": "joint-marginal-landscapes",
+  "title": "Joint, Marginal & Conditional 2D Landscapes",
+  "shortTitle": "Joint & Marginal",
+  "category": "probability-foundations",
+  "status": "planned",
+  "metaphor": "Terrain hill & flashlight shadows",
+  "summary": "Lift the flat unit square into a 3D probability hill: shine a flashlight along an axis to read marginal shadows, and slice the terrain with a knife to get conditional curves.",
+  "signatureVisual": "Interactive 2D contour heatmap with axis-projection shadows and draggable slice line",
+  "keyFormula": "f_{X\\mid Y}(x\\mid y) = \\frac{f_{X,Y}(x,y)}{\\int f_{X,Y}(u,y)\\,du}",
+  "tags": [
+    "joint",
+    "marginal",
+    "conditional",
+    "multivariate",
+    "density",
+    "slice"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq"
+    },
+    {
+      "to": "covariance-and-correlation",
+      "type": "unlocks"
+    },
+    {
+      "to": "transformations-and-jacobians",
+      "type": "unlocks"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "unlocks"
+    },
+    {
+      "to": "causal-dags-confounding",
+      "type": "bridge",
+      "label": "conditioning on backdoors"
+    }
+  ]
+}

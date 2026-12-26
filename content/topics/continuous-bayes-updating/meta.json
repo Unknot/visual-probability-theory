@@ -1,0 +1,40 @@
+{
+  "id": "continuous-bayes-updating",
+  "title": "Continuous Bayes Updating: Sliding Beliefs",
+  "shortTitle": "Continuous Bayes",
+  "category": "probability-foundations",
+  "status": "planned",
+  "metaphor": "Shifting belief lens & rain of evidence",
+  "summary": "Multiply a smooth prior curve pointwise by incoming likelihood curves and re-normalize live as observations arrive (Beta–Binomial and Normal–Normal updates).",
+  "signatureVisual": "Live prior × likelihood → posterior animation with sequential coin/data taps",
+  "keyFormula": "p(\\theta \\mid x) \\propto p(\\theta)\\,p(x \\mid \\theta)",
+  "tags": [
+    "bayesian",
+    "prior",
+    "posterior",
+    "conjugate",
+    "beta-binomial",
+    "updating"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq",
+      "label": "discrete scissor prototype"
+    },
+    {
+      "to": "joint-marginal-landscapes",
+      "type": "prereq"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "bridge",
+      "label": "likelihood drives the update"
+    },
+    {
+      "to": "expectation-maximization",
+      "type": "unlocks",
+      "label": "soft latent posteriors"
+    }
+  ]
+}

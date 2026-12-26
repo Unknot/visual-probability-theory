@@ -1,0 +1,29 @@
+{
+  "id": "bootstrap-and-resampling",
+  "title": "The Bootstrap: Resampling the Only World You Saw",
+  "shortTitle": "The Bootstrap",
+  "category": "statistical-inference",
+  "status": "planned",
+  "metaphor": "Cloning your sample into an urn",
+  "summary": "When formulas break on medians, ratios, or skewed small samples, turn the observed dataset into a stand-in universe and draw thousands of resamples with replacement.",
+  "signatureVisual": "Observed sample urn pouring animated resamples into a live bootstrap histogram",
+  "keyFormula": "\\hat{\\theta}^*_{(b)} = T(X^*_{(b)}), \\quad \\widehat{\\mathrm{SE}}_{\\mathrm{boot}} = \\mathrm{sd}(\\hat{\\theta}^*)",
+  "tags": [
+    "bootstrap",
+    "resampling",
+    "nonparametric",
+    "confidence-interval",
+    "monte-carlo"
+  ],
+  "edges": [
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "prereq"
+    },
+    {
+      "to": "bias-variance-tradeoff",
+      "type": "bridge",
+      "label": "bagging averages bootstrap trees"
+    }
+  ]
+}

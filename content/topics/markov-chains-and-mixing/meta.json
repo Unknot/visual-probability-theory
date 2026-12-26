@@ -1,0 +1,39 @@
+{
+  "id": "markov-chains-and-mixing",
+  "title": "Markov Chains, Stationary Worlds & Mixing",
+  "shortTitle": "Markov Chains",
+  "category": "limit-laws-and-processes",
+  "status": "planned",
+  "metaphor": "Pouring glowing probability sand",
+  "summary": "Pour probability mass between connected rooms step by step until flows balance into equilibrium—then spot absorbing traps and periodic ping-pong loops where mixing fails.",
+  "signatureVisual": "Interactive state-flow graph with sand particle pouring and eigenvalue mixing meter",
+  "keyFormula": "\\pi = \\pi P, \\quad P^t \\to \\mathbf{1}\\pi",
+  "tags": [
+    "markov-chains",
+    "stationary",
+    "ergodic",
+    "mixing",
+    "mcmc",
+    "transition-matrix"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq"
+    },
+    {
+      "to": "lln-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "bridge",
+      "label": "MCMC samples posteriors"
+    },
+    {
+      "to": "expectation-maximization",
+      "type": "bridge",
+      "label": "latent state dynamics"
+    }
+  ]
+}

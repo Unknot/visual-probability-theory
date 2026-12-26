@@ -1,0 +1,53 @@
+{
+  "id": "area-and-scissors",
+  "title": "Probability as Area & Conditioning as Scissors",
+  "shortTitle": "Area & Scissors",
+  "category": "probability-foundations",
+  "status": "live",
+  "hub": true,
+  "metaphor": "Unit square & scissors",
+  "summary": "See independence as a flat horizontal roof inside a 1×1 square, cut away impossible outcomes with animated Bayes scissors, and test exact areas with a Monte Carlo dartboard.",
+  "signatureVisual": "Unit-square independence wall (5 real-world examples), Bayes scissor cut, Monte Carlo dartboard",
+  "keyFormula": "P(D \\mid +) = \\frac{P(D)\\,P(+\\mid D)}{P(D)\\,P(+\\mid D) + P(D^c)\\,P(+\\mid D^c)}",
+  "tags": [
+    "probability",
+    "unit-square",
+    "independence",
+    "bayes",
+    "conditioning",
+    "monte-carlo",
+    "base-rate"
+  ],
+  "edges": [
+    {
+      "to": "expectation-balance-beam",
+      "type": "unlocks",
+      "label": "adds numerical weights"
+    },
+    {
+      "to": "joint-marginal-landscapes",
+      "type": "unlocks",
+      "label": "continuous 2D density"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "unlocks",
+      "label": "continuous prior × likelihood"
+    },
+    {
+      "to": "simpsons-paradox",
+      "type": "bridge",
+      "label": "same pooled vs. sliced slabs"
+    },
+    {
+      "to": "missing-data-and-selection-bias",
+      "type": "breaks_when",
+      "label": "unintentional conditioning"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "unlocks",
+      "label": "fixing data vs. parameter"
+    }
+  ]
+}

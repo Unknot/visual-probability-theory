@@ -1,0 +1,51 @@
+{
+  "id": "lln-and-clt",
+  "title": "The Law of Large Numbers & the CLT Microscope",
+  "shortTitle": "LLN & CLT Microscope",
+  "category": "limit-laws-and-processes",
+  "status": "live",
+  "hub": true,
+  "metaphor": "Funnel & √n× microscope",
+  "summary": "Watch 12 running averages dilute toward μ (except Cauchy!), compare the wide-angle LLN camera against the √n× CLT microscope, and feel the 4× square-root tax.",
+  "signatureVisual": "12 running-average paths (+ Cauchy), exact wide-angle LLN vs. zoomed CLT, 4× tax curve",
+  "keyFormula": "\\sqrt{n}\\left(\\bar{X}_n - \\mu\\right) \\xrightarrow{d} \\mathcal{N}(0, \\sigma^2)",
+  "tags": [
+    "lln",
+    "clt",
+    "standard-error",
+    "sample-size",
+    "cauchy",
+    "microscope",
+    "gamblers-fallacy"
+  ],
+  "edges": [
+    {
+      "to": "convolution-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "periodic-table-limit-laws",
+      "type": "unlocks",
+      "label": "beyond finite variance"
+    },
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "unlocks",
+      "label": "SE powers confidence nets"
+    },
+    {
+      "to": "random-walks-brownian-motion",
+      "type": "unlocks",
+      "label": "pathwise √t limit"
+    },
+    {
+      "to": "ab-testing-and-power",
+      "type": "bridge",
+      "label": "4× sample-size tax in experiments"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "random-walks-brownian-motion",
+  "title": "Random Walks to Brownian Motion",
+  "shortTitle": "Brownian Motion",
+  "category": "limit-laws-and-processes",
+  "status": "planned",
+  "metaphor": "Diffusing pollen & fractal staircase",
+  "summary": "Shrink coin-flip steps in time and space by √dt simultaneously until a jagged staircase transforms into continuous, nowhere-differentiable Brownian motion.",
+  "signatureVisual": "Continuous zoom-out scaling Δx = √Δt with live variance envelope ±√t",
+  "keyFormula": "W_{t+\\Delta t} - W_t \\sim \\mathcal{N}(0, \\Delta t)",
+  "tags": [
+    "stochastic-processes",
+    "random-walk",
+    "brownian-motion",
+    "diffusion",
+    "donsker"
+  ],
+  "edges": [
+    {
+      "to": "lln-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "markov-chains-and-mixing",
+      "type": "bridge",
+      "label": "continuous-time Markov process"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "distribution-stories",
+  "title": "The Zoo Isn't Random: Stories Behind Classic Distributions",
+  "shortTitle": "Distribution Stories",
+  "category": "distributions-and-stories",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Coin flips, waiting clocks & twin bells",
+  "summary": "Connect Binomial, Poisson, Exponential, and Gamma on one continuous timeline of random events, and meet the Logistic bell as the Normal curve’s closed-form twin.",
+  "signatureVisual": "Unified Binomial → Poisson → Exponential → Gamma timeline; Normal vs. Logistic overlay",
+  "keyFormula": "X\\sim\\mathrm{Bin}(n,\\tfrac{\\lambda}{n}) \\xrightarrow{n\\to\\infty} \\mathrm{Pois}(\\lambda)",
+  "tags": [
+    "binomial",
+    "poisson",
+    "exponential",
+    "gamma",
+    "normal",
+    "logistic",
+    "distributions"
+  ],
+  "edges": [
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "convolution-and-clt",
+      "type": "unlocks",
+      "label": "adding random stories together"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "unlocks"
+    },
+    {
+      "to": "exponential-families",
+      "type": "special_case",
+      "label": "classic family members"
+    },
+    {
+      "to": "multivariate-normal-ellipses",
+      "type": "unlocks"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "expectation-maximization",
+  "title": "Expectation–Maximization: Soft-Label Seesaws",
+  "shortTitle": "EM Algorithm",
+  "category": "ml-and-optimization",
+  "status": "planned",
+  "metaphor": "Color-blending clusters & sliding fulcrums",
+  "summary": "Paint unlabeled dots with fractional cluster responsibilities (E-step), slide each Gaussian center of mass to its weighted fulcrum (M-step), and watch log-likelihood climb monotonically.",
+  "signatureVisual": "Step-by-step 2D Gaussian mixture E/M animation with likelihood ascent strip",
+  "keyFormula": "Q(\\theta \\mid \\theta^{(t)}) = \\mathbb{E}_{Z\\mid X,\\theta^{(t)}}[\\log p(X,Z\\mid\\theta)]",
+  "tags": [
+    "em",
+    "mixture-models",
+    "latent-variables",
+    "clustering",
+    "gmm"
+  ],
+  "edges": [
+    {
+      "to": "continuous-bayes-updating",
+      "type": "prereq"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "prereq"
+    },
+    {
+      "to": "expectation-balance-beam",
+      "type": "bridge",
+      "label": "M-step updates weighted balance fulcrums"
+    }
+  ]
+}

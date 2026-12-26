@@ -1,0 +1,34 @@
+{
+  "id": "multiple-testing-fdr",
+  "title": "Multiple Testing, p-Hacking & False Discovery Rate",
+  "shortTitle": "Multiple Testing & FDR",
+  "category": "statistical-inference",
+  "status": "planned",
+  "metaphor": "20 simultaneous dart throws & rising ramp",
+  "summary": "Run 20 tests on pure noise to watch false alarms light up automatically—then sweep the Benjamini–Hochberg line to control the share of false discoveries.",
+  "signatureVisual": "Sorted p-value dot ramp vs. Bonferroni wall and Benjamini–Hochberg slope",
+  "keyFormula": "p_{(k)} \\le \\frac{k}{m}\\,q",
+  "tags": [
+    "multiple-testing",
+    "fdr",
+    "bonferroni",
+    "benjamini-hochberg",
+    "p-hacking"
+  ],
+  "edges": [
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "prereq"
+    },
+    {
+      "to": "area-and-scissors",
+      "type": "bridge",
+      "label": "base rate of true nulls drives FDR"
+    },
+    {
+      "to": "ab-testing-and-power",
+      "type": "breaks_when",
+      "label": "peeking inflates false alarms"
+    }
+  ]
+}

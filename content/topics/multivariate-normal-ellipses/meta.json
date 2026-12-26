@@ -1,0 +1,38 @@
+{
+  "id": "multivariate-normal-ellipses",
+  "title": "Multivariate Normal & Precision Ellipses",
+  "shortTitle": "MVN & Precision",
+  "category": "distributions-and-stories",
+  "status": "planned",
+  "metaphor": "Sliced Gaussian hill & rubber springs",
+  "summary": "Every slice and shadow of a multivariate Gaussian bell stays Gaussian—compare covariance ellipses (marginals) against inverse-covariance precision matrices (conditionals).",
+  "signatureVisual": "Interactive 2D/3D Gaussian contours contrasting marginal projection vs. conditional slice",
+  "keyFormula": "p(x) \\propto \\exp\\!\\left(-\\tfrac{1}{2}(x-\\mu)^\\top\\Sigma^{-1}(x-\\mu)\\right)",
+  "tags": [
+    "multivariate-normal",
+    "covariance",
+    "precision",
+    "gaussian",
+    "contours"
+  ],
+  "edges": [
+    {
+      "to": "covariance-and-correlation",
+      "type": "prereq"
+    },
+    {
+      "to": "distribution-stories",
+      "type": "prereq"
+    },
+    {
+      "to": "linear-regression-geometry",
+      "type": "bridge",
+      "label": "conditional mean is a line"
+    },
+    {
+      "to": "causal-dags-confounding",
+      "type": "bridge",
+      "label": "zeros in precision = conditional independence"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "interval-rainstorms-and-shuffles",
+  "title": "Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles",
+  "shortTitle": "Intervals & Shuffles",
+  "category": "statistical-inference",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Falling nets & shuffled decks",
+  "summary": "Drop 100 confidence-interval nets onto a fixed true parameter line (~95 catch it, ~5 miss), shuffle labels live for exact permutation nulls, and see why small-sample t-curves grow heavier tails.",
+  "signatureVisual": "100-CI rainstorm coverage simulator, live permutation card shuffler, visual t vs. z overlay",
+  "keyFormula": "\\bar{x} \\pm t^*_{\\alpha/2,\\,n-1}\\,\\frac{s}{\\sqrt{n}}",
+  "tags": [
+    "confidence-interval",
+    "hypothesis-test",
+    "permutation",
+    "p-value",
+    "t-distribution"
+  ],
+  "edges": [
+    {
+      "to": "lln-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "bootstrap-and-resampling",
+      "type": "unlocks"
+    },
+    {
+      "to": "multiple-testing-fdr",
+      "type": "unlocks"
+    },
+    {
+      "to": "ab-testing-and-power",
+      "type": "unlocks"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "unlocks"
+    }
+  ]
+}

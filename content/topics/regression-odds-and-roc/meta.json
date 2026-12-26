@@ -1,0 +1,46 @@
+{
+  "id": "regression-odds-and-roc",
+  "title": "Probability Meets Decisions: Regression, Odds & Classification",
+  "shortTitle": "Regression, Odds & ROC",
+  "category": "regression-glm-decisions",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Sliding bell past a cliff & sweeping gate",
+  "summary": "Slide a latent stress bell past zero to birth the logistic S-curve (and the Divide-by-4 rule), then drag a cutoff across two overlapping class bells to trace confusion matrices and ROC/AUC live.",
+  "signatureVisual": "Hidden-threshold logistic S-curve builder; draggable class-bell cutoff tracing ROC/AUC",
+  "keyFormula": "\\log\\frac{p}{1-p} = \\beta_0 + \\beta_1 x",
+  "tags": [
+    "logistic-regression",
+    "odds",
+    "roc",
+    "auc",
+    "precision-recall",
+    "thresholds",
+    "glm"
+  ],
+  "edges": [
+    {
+      "to": "likelihood-and-surprise",
+      "type": "prereq"
+    },
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "prereq"
+    },
+    {
+      "to": "area-and-scissors",
+      "type": "bridge",
+      "label": "rare base rates crush precision even at high AUC"
+    },
+    {
+      "to": "cross-entropy-softmax",
+      "type": "unlocks",
+      "label": "multi-class generalization"
+    },
+    {
+      "to": "linear-regression-geometry",
+      "type": "bridge",
+      "label": "linear predictor core"
+    }
+  ]
+}

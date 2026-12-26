@@ -1,0 +1,40 @@
+{
+  "id": "exponential-families",
+  "title": "Exponential Families: One Blueprint for Many Shapes",
+  "shortTitle": "Exponential Families",
+  "category": "distributions-and-stories",
+  "status": "planned",
+  "metaphor": "Tilting a base measure with a lever",
+  "summary": "See how Normal, Bernoulli, Poisson, Exponential, and Gamma all emerge by exponentially tilting a reference curve with one natural parameter lever.",
+  "signatureVisual": "Exponential-tilting dial morphing base distributions while keeping log-partition convex",
+  "keyFormula": "p(x\\mid\\eta) = h(x)\\exp\\!\\left(\\eta^\\top T(x) - A(\\eta)\\right)",
+  "tags": [
+    "exponential-family",
+    "glm",
+    "tilting",
+    "sufficient-statistics",
+    "cumulant"
+  ],
+  "edges": [
+    {
+      "to": "distribution-stories",
+      "type": "generalizes",
+      "label": "unifies classic distributions"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "bridge",
+      "label": "foundation of GLMs"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "bridge",
+      "label": "maximum-entropy shapes"
+    },
+    {
+      "to": "fisher-information-cramer-rao",
+      "type": "bridge",
+      "label": "A″(η) = Fisher info"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "cross-entropy-softmax",
+  "title": "Softmax & Cross-Entropy in Classifiers",
+  "shortTitle": "Softmax & Cross-Entropy",
+  "category": "ml-and-optimization",
+  "status": "planned",
+  "metaphor": "Competing springs & surprise penalty",
+  "summary": "Generalize two-class log-odds into K competing logits stretched through exp() and scored by bankruptcy surprise—and see why gradients simplify cleanly to (p − y).",
+  "signatureVisual": "Interactive logit sliders shifting softmax bars and real-time surprise gradient vector",
+  "keyFormula": "p_k = \\frac{e^{z_k}}{\\sum_j e^{z_j}}, \\quad \\frac{\\partial \\mathcal{L}}{\\partial z_k} = p_k - y_k",
+  "tags": [
+    "softmax",
+    "cross-entropy",
+    "classification",
+    "deep-learning",
+    "logits"
+  ],
+  "edges": [
+    {
+      "to": "entropy-kl-divergence",
+      "type": "prereq"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "generalizes",
+      "label": "K-class logistic regression"
+    },
+    {
+      "to": "periodic-table-limit-laws",
+      "type": "bridge",
+      "label": "Gumbel-max trick samples softmax"
+    }
+  ]
+}

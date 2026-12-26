@@ -1,0 +1,51 @@
+{
+  "id": "convolution-and-clt",
+  "title": "What Really Is a Convolution? (Dice to CLT)",
+  "shortTitle": "Convolution & CLT",
+  "category": "limit-laws-and-processes",
+  "status": "live",
+  "hub": true,
+  "metaphor": "Diagonal slice, stamp machine & overlap shadow",
+  "summary": "See g(s−x) as a two-dice anti-diagonal, toggle between Flip & Slide and Stamp & Stack, and watch repeated convolutions melt into the Normal bell while Cauchy drifts away.",
+  "signatureVisual": "Two-dice diagonal grid, Flip-&-Slide vs. Stamp-&-Stack lab, live Monte Carlo CLT stamper",
+  "keyFormula": "(f * g)(s) = \\int_{-\\infty}^{\\infty} f(x)\\,g(s - x)\\,dx",
+  "tags": [
+    "convolution",
+    "clt",
+    "central-limit-theorem",
+    "dice",
+    "cauchy",
+    "gaussian",
+    "blur"
+  ],
+  "edges": [
+    {
+      "to": "distribution-stories",
+      "type": "prereq"
+    },
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "lln-and-clt",
+      "type": "unlocks",
+      "label": "zooming into the sample mean"
+    },
+    {
+      "to": "periodic-table-limit-laws",
+      "type": "unlocks",
+      "label": "general attractors"
+    },
+    {
+      "to": "mgfs-and-characteristic-functions",
+      "type": "dual",
+      "label": "convolution becomes product"
+    },
+    {
+      "to": "cnns-and-convolution",
+      "type": "bridge",
+      "label": "2D spatial stamp & stack"
+    }
+  ]
+}

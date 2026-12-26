@@ -1,0 +1,33 @@
+{
+  "id": "transformations-and-jacobians",
+  "title": "Transformations & Jacobians: Stretching Probability Paper",
+  "shortTitle": "Jacobians",
+  "category": "probability-foundations",
+  "status": "planned",
+  "metaphor": "Rubber probability sheet",
+  "summary": "Warp an elastic sheet with Y = g(X) and watch probability height shrink wherever the sheet stretches, keeping total area strictly equal to 1.",
+  "signatureVisual": "Elastic coordinate warper showing local stretch factor |g′(x)| vs. density height",
+  "keyFormula": "f_Y(y) = f_X\\!\\left(g^{-1}(y)\\right)\\left|\\frac{dx}{dy}\\right|",
+  "tags": [
+    "jacobian",
+    "change-of-variables",
+    "transformations",
+    "area-conservation"
+  ],
+  "edges": [
+    {
+      "to": "joint-marginal-landscapes",
+      "type": "prereq"
+    },
+    {
+      "to": "distribution-stories",
+      "type": "bridge",
+      "label": "links Uniform → Exp → Log-Normal"
+    },
+    {
+      "to": "periodic-table-limit-laws",
+      "type": "bridge",
+      "label": "log maps multiply to add"
+    }
+  ]
+}

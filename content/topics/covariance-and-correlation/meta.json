@@ -1,0 +1,42 @@
+{
+  "id": "covariance-and-correlation",
+  "title": "Covariance & Correlation as Shadow Geometry",
+  "shortTitle": "Covariance",
+  "category": "probability-foundations",
+  "status": "planned",
+  "metaphor": "Signed corner rectangles",
+  "summary": "Tilt a point cloud and watch positive vs. negative area rectangles sum into covariance—then bend the cloud into a circle to see zero correlation despite total dependence.",
+  "signatureVisual": "Draggable scatter cloud with pairwise signed rectangles and r = 0 circle trap",
+  "keyFormula": "\\mathrm{Cov}(X,Y) = \\mathbb{E}[(X-\\mu_X)(Y-\\mu_Y)]",
+  "tags": [
+    "covariance",
+    "correlation",
+    "dependence",
+    "linear",
+    "angles"
+  ],
+  "edges": [
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "joint-marginal-landscapes",
+      "type": "prereq"
+    },
+    {
+      "to": "multivariate-normal-ellipses",
+      "type": "unlocks"
+    },
+    {
+      "to": "linear-regression-geometry",
+      "type": "unlocks",
+      "label": "slope from Cov / Var"
+    },
+    {
+      "to": "area-and-scissors",
+      "type": "breaks_when",
+      "label": "r = 0 does not imply independence"
+    }
+  ]
+}

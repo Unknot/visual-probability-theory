@@ -1,0 +1,39 @@
+{
+  "id": "entropy-kl-divergence",
+  "title": "Entropy, Cross-Entropy & KL Divergence",
+  "shortTitle": "Entropy & KL",
+  "category": "information-and-likelihood",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Compression tax & wrong codebook",
+  "summary": "Visualize entropy as average yes/no questions and KL divergence as the wasted bits paid when you compress truth P using an approximate belief Q.",
+  "signatureVisual": "Two-bar code-length comparison showing H(P) + D_KL(P ‖ Q) = Cross-Entropy",
+  "keyFormula": "D_{\\mathrm{KL}}(P \\parallel Q) = \\sum_x p(x)\\log\\frac{p(x)}{q(x)}",
+  "tags": [
+    "entropy",
+    "cross-entropy",
+    "kl-divergence",
+    "information-theory",
+    "bits"
+  ],
+  "edges": [
+    {
+      "to": "likelihood-and-surprise",
+      "type": "prereq"
+    },
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "cross-entropy-softmax",
+      "type": "bridge",
+      "label": "MLE = minimize KL(data ‖ model)"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "dual",
+      "label": "avg negative log-likelihood"
+    }
+  ]
+}

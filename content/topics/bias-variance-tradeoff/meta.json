@@ -1,0 +1,34 @@
+{
+  "id": "bias-variance-tradeoff",
+  "title": "Bias–Variance Tradeoff: Archery & Bullseyes",
+  "shortTitle": "Bias–Variance",
+  "category": "ml-and-optimization",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Archery scatter across parallel training worlds",
+  "summary": "Refit the same flexible curve on dozens of fresh training samples and watch total test error split cleanly into off-center aim (bias²), scatter (variance), and irreducible floor (noise).",
+  "signatureVisual": "Complexity slider fitting 30 parallel worlds simultaneously beside stacked U-curve error",
+  "keyFormula": "\\mathbb{E}[(y - \\hat{f})^2] = \\mathrm{Bias}^2 + \\mathrm{Var} + \\sigma^2",
+  "tags": [
+    "bias-variance",
+    "overfitting",
+    "underfitting",
+    "generalization",
+    "model-complexity"
+  ],
+  "edges": [
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "linear-regression-geometry",
+      "type": "prereq"
+    },
+    {
+      "to": "gradient-descent-and-sgd",
+      "type": "bridge",
+      "label": "early stopping acts as shrinkage"
+    }
+  ]
+}

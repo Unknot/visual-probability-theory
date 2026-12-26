@@ -1,0 +1,36 @@
+{
+  "id": "gradient-descent-and-sgd",
+  "title": "Gradient Descent & SGD: Rolling Down Noisy Valleys",
+  "shortTitle": "Gradient Descent & SGD",
+  "category": "ml-and-optimization",
+  "status": "planned",
+  "hub": true,
+  "metaphor": "Marbles rolling through vibrating valleys",
+  "summary": "Release full-batch and noisy mini-batch marbles down curved loss bowls to feel learning-rate overshoot, momentum inertia, and why SGD noise escapes shallow plateaus.",
+  "signatureVisual": "Interactive 2D contour valley with step-size, batch-size, and momentum controls",
+  "keyFormula": "\\theta_{t+1} = \\theta_t - \\eta \\nabla \\hat{\\mathcal{L}}(\\theta_t)",
+  "tags": [
+    "optimization",
+    "gradient-descent",
+    "sgd",
+    "momentum",
+    "learning-rate",
+    "convexity"
+  ],
+  "edges": [
+    {
+      "to": "likelihood-and-surprise",
+      "type": "prereq"
+    },
+    {
+      "to": "cross-entropy-softmax",
+      "type": "bridge",
+      "label": "trains neural classifiers"
+    },
+    {
+      "to": "lln-and-clt",
+      "type": "bridge",
+      "label": "mini-batch gradient SE scales as 1/√B"
+    }
+  ]
+}

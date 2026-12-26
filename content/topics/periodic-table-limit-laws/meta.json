@@ -1,0 +1,45 @@
+{
+  "id": "periodic-table-limit-laws",
+  "title": "The Periodic Table of Limit Laws",
+  "shortTitle": "Limit Law Attractor Table",
+  "category": "limit-laws-and-processes",
+  "status": "planned",
+  "metaphor": "Funnel to universal attractors",
+  "summary": "Switch between Add (α-stable: Normal, Cauchy, Lévy), Max (Gumbel, Fréchet, Weibull — difference of two Gumbels = Logistic!), and Multiply (Log-Normal), plus ergodic mixing.",
+  "signatureVisual": "Add / Max / Multiply universal attractor switcher with live tail-index slider",
+  "keyFormula": "S_n / n^{1/\\alpha} \\xrightarrow{d} \\mathcal{S}(\\alpha, \\beta)",
+  "tags": [
+    "alpha-stable",
+    "extreme-value",
+    "gumbel",
+    "frechet",
+    "weibull",
+    "log-normal",
+    "heavy-tails"
+  ],
+  "edges": [
+    {
+      "to": "lln-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "convolution-and-clt",
+      "type": "prereq"
+    },
+    {
+      "to": "convolution-and-clt",
+      "type": "breaks_when",
+      "label": "infinite variance → non-Gaussian stable laws"
+    },
+    {
+      "to": "distribution-stories",
+      "type": "bridge",
+      "label": "Gumbel − Gumbel = Logistic"
+    },
+    {
+      "to": "markov-chains-and-mixing",
+      "type": "bridge",
+      "label": "ergodic mixing speed"
+    }
+  ]
+}

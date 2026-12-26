@@ -1,0 +1,77 @@
+# Curriculum Gaps & Cross-Domain Bridges
+
+A living checklist tracking what is **live**, what is **planned** from the core 9-chapter track, and where **essential probability, statistics, ML, and causal-inference bridges** still need interactive essays.
+
+---
+
+## Core Probability & Inference Track (9 Chapters)
+
+- [x] **Probability as Area & Conditioning as Scissors** (`area-and-scissors`) — Unit square, independence wall, Bayes scissors, Monte Carlo dartboard.
+  - *Future polish:* Add Python twin tab alongside base R.
+- [ ] **Random Variables as Mass & Expectation as a Balance Beam** (`expectation-balance-beam`) — Draggable weights, fulcrum `E[X]`, moment of inertia `Var(X)`, Pythagorean SD addition.
+- [ ] **The Zoo Isn't Random: Stories Behind the Classic Distributions** (`distribution-stories`) — Unified Binomial → Poisson → Exponential → Gamma timeline; Normal vs. Logistic twin bells.
+- [x] **What Really Is a Convolution? (Dice to CLT)** (`convolution-and-clt`) — Anti-diagonal dice grid, Flip & Slide vs. Stamp & Stack lab, live Monte Carlo CLT + Cauchy failure.
+  - *Future polish:* Add Python (`numpy.convolve`) twin tab.
+- [x] **The Law of Large Numbers & the CLT Microscope** (`lln-and-clt`) — 12 running averages (+ Cauchy), exact wide-angle LLN vs. `√n×` CLT microscope, `4×` square-root tax.
+  - *Future polish:* Add Python (`scipy.stats` / `numpy`) twin tab.
+- [ ] **The Periodic Table of Limit Laws** (`periodic-table-limit-laws`) — Add (α-stable), Max (Gumbel / Fréchet / Weibull, difference of Gumbels = Logistic), Multiply (Log-Normal), ergodic mixing preview.
+- [ ] **Turning Probability Backwards: Likelihood, Surprise & Information** (`likelihood-and-surprise`) — Perpendicular 2D surface slices, bankruptcy surprise `−log p` vs. `(1−p)²`, quadratic peak zoom.
+- [ ] **Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles** (`interval-rainstorms-and-shuffles`) — 100 falling CI nets, live label-shuffling permutation null, visual heavy-tailed `t`.
+- [ ] **Probability Meets Decisions: Regression, Odds & Classification** (`regression-odds-and-roc`) — Latent stress bell → logistic S-curve & Divide-by-4 rule, log-odds ledger, live threshold/ROC/AUC sweeper.
+
+---
+
+## Missing Core Probability Gaps (High Priority)
+
+- [ ] **Joint, Marginal & Conditional 2D Landscapes** (`joint-marginal-landscapes`) — Turn the discrete unit square into a continuous 2D density surface; shine flashlights along axes to project marginals and slice ribbons to condition.
+- [ ] **Covariance & Correlation as Shadow Geometry** (`covariance-and-correlation`) — Tilt a 2D point cloud and watch signed corner rectangles sum to covariance; show nonlinear circles with `r = 0` but strong dependence.
+- [ ] **Transformations & Jacobians** (`transformations-and-jacobians`) — Stretch and warp rubber probability paper (`Y = g(X)`) so learners see density height divide by stretch factor `|g'(x)|` to conserve area.
+- [ ] **Continuous Bayes Updating** (`continuous-bayes-updating`) — Watch a prior density physically multiply pointwise by a likelihood curve and re-normalize as observations stream in (Beta–Binomial & Normal–Normal conjugate updates).
+- [ ] **Markov Chains & Mixing** (`markov-chains-and-mixing`) — Pour glowing probability sand across state nodes until the stationary equilibrium stops changing; contrast ergodic chains with absorbing/periodic traps.
+- [ ] **Random Walks to Brownian Motion** (`random-walks-brownian-motion`) — Zoom out on coin-flip walks with diffusive `√t` rescaling to birth continuous Brownian paths.
+- [ ] **MGFs & Characteristic Functions** (`mgfs-and-characteristic-functions`) — Show why convolution turns into effortless multiplication in frequency space (bridge to CLT proof without measure theory).
+
+---
+
+## Distributions & Information Theory Bridges
+
+- [ ] **Multivariate Normal & Precision Ellipses** (`multivariate-normal-ellipses`) — Slice a 3D Gaussian hill in any direction; watch covariance vs. inverse-covariance (precision) control marginal vs. conditional ellipses.
+- [ ] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as one tilting mechanism (exponential tilting of a base measure).
+- [ ] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
+- [ ] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance.
+
+---
+
+## Statistical Inference & Regression Bridges
+
+- [ ] **The Bootstrap** (`bootstrap-and-resampling`) — Clone your observed sample into an empirical universe and resample thousands of times to see uncertainty without formulas.
+- [ ] **Multiple Testing & FDR** (`multiple-testing-fdr`) — Run 20 simultaneous jellybean tests under a pure null to watch false positives ignite; slide the Benjamini–Hochberg ramp.
+- [ ] **Linear Regression as Orthogonal Projection** (`linear-regression-geometry`) — Drop a perpendicular shadow from outcome vector `y` onto the span of predictors so residuals literally stand at 90°.
+- [ ] **Ridge vs. Lasso Regularization** (`regularization-ridge-lasso`) — Expand elliptical loss contours until they kiss an `L2` circle (smooth shrinkage) vs. an `L1` diamond (sparse corner zeros).
+
+---
+
+## Machine Learning & Optimization Bridges
+
+- [ ] **Bias–Variance Tradeoff** (`bias-variance-tradeoff`) — Shoot arrows across repeated training worlds to separate systematic off-center shift (bias) from dart scatter (variance).
+- [ ] **Gradient Descent & SGD** (`gradient-descent-and-sgd`) — Roll marbles down convex bowls and noisy mini-batch valleys; compare step sizes, momentum, and saddle escapes.
+- [ ] **Softmax & Cross-Entropy in Classifiers** (`cross-entropy-softmax`) — Generalize logistic log-odds into multi-class competing springs normalized through `exp` and penalized by surprise.
+- [ ] **Expectation–Maximization (EM)** (`expectation-maximization`) — Alternate responsibility shading (E-step) and balance-beam center updates (M-step) on overlapping unlabeled clusters.
+- [ ] **CNNs & Spatial Convolution** (`cnns-and-convolution`) — Carry Chapter 4's Stamp & Stack intuition straight onto 2D image pixels, blurs, and edge-detection kernels.
+
+---
+
+## Data Science & Causality Bridges
+
+- [ ] **Simpson's Paradox** (`simpsons-paradox`) — Split one pooled unit square or scatter cloud across a lurking wall and watch every trend reverse inside every subgroup.
+- [ ] **Causal DAGs & Confounding** (`causal-dags-confounding`) — Distinguish forks (confounders), chains (mediators), and colliders interactively; animate blocking backdoor paths.
+- [ ] **A/B Testing & Statistical Power** (`ab-testing-and-power`) — Drag effect size, variance, and `n` across two overlapping sampling bells to see Type I (`α`), Type II (`β`), and power (`1−β`) breathe together.
+- [ ] **Missing Data & Selection Bias** (`missing-data-and-selection-bias`) — Apply Bayes scissors to an entire dataset by accident (survivorship & collider bias) and watch spurious correlations materialize out of thin air.
+
+---
+
+## Cross-Cutting Platform Backlog
+
+- [ ] Add tabbed `R | Python` code twin content to all 3 live chapters (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`).
+- [ ] Add interactive KaTeX hover-highlight cross-links between formula symbols and canvas regions.
+- [ ] Author full interactive essays for Ch. 2 (`expectation-balance-beam`) and Ch. 3 (`distribution-stories`) in Phase 2.

@@ -1,0 +1,49 @@
+[
+  {
+    "id": "core-probability-inference",
+    "title": "Core Probability & Inference",
+    "description": "The canonical 9-chapter visual arc — from unit-square probability and expectation to convolutions, limit laws, likelihood, confidence intervals, and decision thresholds.",
+    "topics": [
+      "area-and-scissors",
+      "expectation-balance-beam",
+      "distribution-stories",
+      "convolution-and-clt",
+      "lln-and-clt",
+      "periodic-table-limit-laws",
+      "likelihood-and-surprise",
+      "interval-rainstorms-and-shuffles",
+      "regression-odds-and-roc"
+    ]
+  },
+  {
+    "id": "ml-bridge",
+    "title": "From Probability to Machine Learning",
+    "description": "How convolutions, surprise, log-odds, and resampling evolve directly into modern classification, regularization, EM, and CNNs.",
+    "topics": [
+      "area-and-scissors",
+      "convolution-and-clt",
+      "likelihood-and-surprise",
+      "entropy-kl-divergence",
+      "regression-odds-and-roc",
+      "cross-entropy-softmax",
+      "bias-variance-tradeoff",
+      "gradient-descent-and-sgd",
+      "cnns-and-convolution"
+    ]
+  },
+  {
+    "id": "causal-data-science",
+    "title": "Causal Reasoning & Honest Data Science",
+    "description": "Why conditioning carelessly flips trends, invents correlations, and misleads decisions — and how causal graphs and power keep analysis honest.",
+    "topics": [
+      "area-and-scissors",
+      "joint-marginal-landscapes",
+      "simpsons-paradox",
+      "causal-dags-confounding",
+      "missing-data-and-selection-bias",
+      "interval-rainstorms-and-shuffles",
+      "ab-testing-and-power",
+      "multiple-testing-fdr"
+    ]
+  }
+]

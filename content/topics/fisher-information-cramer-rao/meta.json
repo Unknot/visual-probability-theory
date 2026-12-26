@@ -1,0 +1,38 @@
+{
+  "id": "fisher-information-cramer-rao",
+  "title": "Fisher Information & the Cramér–Rao Speed Limit",
+  "shortTitle": "Fisher Information",
+  "category": "information-and-likelihood",
+  "status": "planned",
+  "metaphor": "Sharpness of the hilltop",
+  "summary": "A needle-sharp log-likelihood peak pins θ tightly while a flat plateau leaves uncertainty wide—curvature sets the universal floor on any unbiased estimator’s variance.",
+  "signatureVisual": "Osculating parabola fitting the log-likelihood crest with live 1/√I(θ) band",
+  "keyFormula": "\\mathrm{Var}(\\hat{\\theta}) \\ge \\frac{1}{\\mathcal{I}(\\theta)}",
+  "tags": [
+    "fisher-information",
+    "cramer-rao",
+    "curvature",
+    "hessian",
+    "efficiency"
+  ],
+  "edges": [
+    {
+      "to": "likelihood-and-surprise",
+      "type": "prereq"
+    },
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq"
+    },
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "bridge",
+      "label": "Wald SE = 1/√I(θ̂)"
+    },
+    {
+      "to": "gradient-descent-and-sgd",
+      "type": "bridge",
+      "label": "natural gradient uses Fisher metric"
+    }
+  ]
+}

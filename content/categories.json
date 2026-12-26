@@ -1,0 +1,74 @@
+[
+  {
+    "id": "probability-foundations",
+    "title": "Probability Foundations",
+    "shortTitle": "Foundations",
+    "description": "Area, scissors, balance beams, joint landscapes, transformations, and continuous Bayes updating.",
+    "colorLight": "#1f78b4",
+    "colorDark": "#4ea5e0",
+    "anchor": [-270, 125, 70]
+  },
+  {
+    "id": "distributions-and-stories",
+    "title": "Distributions & Stories",
+    "shortTitle": "Distributions",
+    "description": "Physical stories behind classic univariate and multivariate distributions and exponential families.",
+    "colorLight": "#1b9e77",
+    "colorDark": "#34c39a",
+    "anchor": [-115, 165, -145]
+  },
+  {
+    "id": "limit-laws-and-processes",
+    "title": "Limit Laws & Processes",
+    "shortTitle": "Limits & Processes",
+    "description": "Convolution, LLN, CLT microscopes, stable attractors, Markov mixing, Brownian motion, and transforms.",
+    "colorLight": "#6a51a3",
+    "colorDark": "#a188dc",
+    "anchor": [105, 160, -70]
+  },
+  {
+    "id": "information-and-likelihood",
+    "title": "Information & Likelihood",
+    "shortTitle": "Likelihood & Info",
+    "description": "Perpendicular data/parameter slices, bankruptcy surprise, entropy, KL divergence, and Fisher curvature.",
+    "colorLight": "#d95f02",
+    "colorDark": "#f08a38",
+    "anchor": [20, 5, 165]
+  },
+  {
+    "id": "statistical-inference",
+    "title": "Statistical Inference",
+    "shortTitle": "Inference",
+    "description": "Interval rainstorms, permutation null worlds, bootstrap resampling, and false discovery control.",
+    "colorLight": "#c0392b",
+    "colorDark": "#e86657",
+    "anchor": [230, 18, 95]
+  },
+  {
+    "id": "regression-glm-decisions",
+    "title": "Regression, GLMs & Decisions",
+    "shortTitle": "Regression & GLMs",
+    "description": "Orthogonal projections, logistic thresholds, ROC curves, and geometric shrinkage penalties.",
+    "colorLight": "#c28b00",
+    "colorDark": "#e5b93a",
+    "anchor": [245, -125, -80]
+  },
+  {
+    "id": "ml-and-optimization",
+    "title": "ML & Optimization",
+    "shortTitle": "ML & Optim.",
+    "description": "Bias–variance geometry, noisy valley descent, softmax surprise, EM seesaws, and convolutional kernels.",
+    "colorLight": "#2f5d8a",
+    "colorDark": "#6aa3e0",
+    "anchor": [25, -165, -155]
+  },
+  {
+    "id": "data-science-and-causality",
+    "title": "Data Science & Causality",
+    "shortTitle": "Data & Causality",
+    "description": "Simpson's paradox, causal DAGs, backdoors, A/B power calculations, and selection bias.",
+    "colorLight": "#a6427b",
+    "colorDark": "#dc7ab1",
+    "anchor": [-200, -125, -45]
+  }
+]

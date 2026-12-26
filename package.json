@@ -1,0 +1,28 @@
+{
+  "name": "visual-probability-stats",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Visual Probability Theory & Statistics — an intuition-first interactive platform for Probability, Statistics, Machine Learning, and Data Science.",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run validate:graph && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "validate:graph": "tsx scripts/validate-graph.ts"
+  },
+  "dependencies": {
+    "3d-force-graph": "^1.79.0",
+    "katex": "^0.16.25",
+    "marked": "^16.4.0"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.7",
+    "@types/node": "^22.15.0",
+    "@types/three": "^0.181.0",
+    "three": "^0.188.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
