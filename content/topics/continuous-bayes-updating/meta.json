@@ -3,7 +3,7 @@
   "title": "Continuous Bayes Updating: Sliding Beliefs",
   "shortTitle": "Continuous Bayes",
   "category": "probability-foundations",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Shifting belief lens & rain of evidence",
   "summary": "Multiply a smooth prior curve pointwise by incoming likelihood curves and re-normalize live (Beta–Binomial and Normal–Normal). Explore sequential order invariance, Cromwell’s Rule (dogmatic P = 0 priors never recover), and Jaynes’ scale-invariance 1/σ prior vs. flat-prior reparameterization warp.",
   "signatureVisual": "Live prior × likelihood → posterior animation with sequential order-invariance toggle, Cromwell’s Rule zero-trap preset, and flat-vs-1/σ scale-invariance warp",
