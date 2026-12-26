@@ -3,7 +3,7 @@
   "title": "Ridge vs. Lasso: Balls vs. Diamonds",
   "shortTitle": "Ridge vs. Lasso",
   "category": "regression-glm-decisions",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Expanding ellipses kissing a circle vs. diamond",
   "summary": "Inflate elliptical squared-error contours around the unconstrained OLS peak until they first kiss the constraint boundary—smooth L2 shrinks gently while sharp L1 corners snap coefficients to zero—and connect λ to MacKay’s Bayesian evidence framework (learning regularization strength via marginal likelihood / automatic relevance determination).",
   "signatureVisual": "Draggable loss-ellipse expansion against draggable L1 diamond and L2 circle",
