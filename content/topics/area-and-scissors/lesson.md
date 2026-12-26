@@ -63,7 +63,7 @@
     immediately has area <code>width &times; height = P(A) &middot; P(B)</code>.
   </div>
 
-  <div class="principles" style="margin: 1.25rem 0 1.4rem;">
+  <div class="principles">
     <div class="principle-card">
       <strong style="color: var(--c-teal);">Independent (Flat Roof)</strong>
       <span><strong>Coin &amp; Die:</strong> Heads doesn&rsquo;t touch the die (33% vs 33%).<br />

@@ -31,10 +31,69 @@ interface GraphEdge extends LinkObject<GraphNode> {
   target: string | GraphNode;
   type: EdgeType;
   label?: string;
-  isPathEdge?: boolean;
-  pathId?: string;
-  stepFrom?: number;
-  stepTo?: number;
+  __lineObj?: THREE.Object3D;
+}
+
+interface PathEdgeVisual {
+  from: GraphNode;
+  to: GraphNode;
+  tube: THREE.Mesh;
+  arrow: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
+  arrowMat: THREE.MeshBasicMaterial;
+  lastSig: string;
+}
+
+function nodeRadius(node: GraphNode): number {
+  return node.topic.status === 'live' ? 10 : node.topic.hub ? 7.8 : 5.6;
+}
+
+function buildPathCurve(from: GraphNode, to: GraphNode): THREE.QuadraticBezierCurve3 | THREE.CubicBezierCurve3 {
+  const vStart = new THREE.Vector3(from.x ?? from.category.anchor[0], from.y ?? from.category.anchor[1], from.z ?? from.category.anchor[2]);
+  const vEnd = new THREE.Vector3(to.x ?? to.category.anchor[0], to.y ?? to.category.anchor[1], to.z ?? to.category.anchor[2]);
+  const curvature = 0.16;
+  const dist = vStart.distanceTo(vEnd);
+  if (dist > 0.001) {
+    const dx = vEnd.x - vStart.x;
+    const dy = vEnd.y - vStart.y;
+    const vLine = new THREE.Vector3().subVectors(vEnd, vStart);
+    const refAxis = dx !== 0 || dy !== 0 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+    const cp = vLine
+      .clone()
+      .multiplyScalar(curvature)
+      .cross(refAxis)
+      .applyAxisAngle(vLine.clone().normalize(), 0)
+      .add(new THREE.Vector3().addVectors(vStart, vEnd).divideScalar(2));
+    return new THREE.QuadraticBezierCurve3(vStart, cp, vEnd);
+  }
+  const d = curvature * 70;
+  return new THREE.CubicBezierCurve3(
+    vStart,
+    new THREE.Vector3(vStart.x, vStart.y + d, vStart.z),
+    new THREE.Vector3(vStart.x + d, vStart.y, vStart.z),
+    vEnd,
+  );
+}
+
+function positionArrowOnCurve(
+  arrow: THREE.Mesh,
+  curve: THREE.Curve<THREE.Vector3>,
+  lineLen: number,
+  from: GraphNode,
+  to: GraphNode,
+): void {
+  const arrowLen = 10;
+  const startR = nodeRadius(from);
+  const endR = nodeRadius(to);
+  const safeLen = Math.max(lineLen, 1);
+  const span = Math.max(0, safeLen - startR - endR - arrowLen);
+  const posAlong = Math.min(safeLen - endR, Math.max(startR + arrowLen, startR + arrowLen + span * 0.56));
+  const headT = Math.min(0.95, Math.max(0.05, posAlong / safeLen));
+  const tailT = Math.min(headT - 0.001, Math.max(0.02, (posAlong - arrowLen) / safeLen));
+  const tail = curve.getPoint(tailT);
+  const head = curve.getPoint(headT);
+  arrow.position.copy(tail);
+  arrow.lookAt(head);
 }
 
 function escapeHtml(s: string): string {
@@ -172,7 +231,9 @@ export class Graph3D {
   private pathRailEl!: HTMLElement;
   private pathSelect!: HTMLSelectElement;
   private pathLegendLine!: HTMLElement;
-  private pathMaterials = new Map<GraphEdge, THREE.ShaderMaterial>();
+  private linkMaterials = new Map<GraphEdge, THREE.MeshLambertMaterial>();
+  private pathOverlayGroup = new THREE.Group();
+  private pathEdgeVisuals: PathEdgeVisual[] = [];
   private sharedPathTime = { value: 0 };
   private dotRafId: number | null = null;
   private lastDotTs: number | null = null;
@@ -266,6 +327,7 @@ export class Graph3D {
       this.renderPreviewCard(this.selectedNodeId);
     }
     this.rebuildNodeLabels();
+    this.rebuildActivePathMeshes();
     this.updateVisualStyles();
     this.syncDotAnim();
 
@@ -309,10 +371,12 @@ export class Graph3D {
     this.stopDotAnim();
     this.offTheme?.();
     this.offResize?.();
-    for (const mat of this.pathMaterials.values()) {
+    this.clearActivePathMeshes();
+    this.graph?.scene().remove(this.pathOverlayGroup);
+    for (const mat of this.linkMaterials.values()) {
       mat.dispose();
     }
-    this.pathMaterials.clear();
+    this.linkMaterials.clear();
     this.graph?._destructor();
     this.graph = null;
   }
@@ -621,22 +685,6 @@ export class Graph3D {
       label: l.label,
     }));
 
-    // Dedicated directed edges for every learning path so arrows & curvature match step order exactly
-    for (const path of this.model.paths) {
-      for (let i = 0; i < path.topics.length - 1; i++) {
-        this.links.push({
-          source: path.topics[i],
-          target: path.topics[i + 1],
-          type: 'unlocks',
-          isPathEdge: true,
-          pathId: path.id,
-          stepFrom: i + 1,
-          stepTo: i + 2,
-          label: `${path.shortTitle} · Step ${i + 1} → ${i + 2}`,
-        });
-      }
-    }
-
     try {
       const T = getThemeColors();
       const bgHex = rgba(T.bg, 1);
@@ -646,6 +694,8 @@ export class Graph3D {
         rendererConfig: { antialias: true, alpha: false },
       }) as unknown as ForceGraph3DInstance<GraphNode, GraphEdge>;
 
+      // Configure ALL three-forcegraph link props ONCE so hover/click/LOD never
+      // clear state.linkDataMapper or recreate hidden meshes after cooldown.
       this.graph
         .backgroundColor(isDarkTheme() ? '#12151c' : '#faf9f5')
         .showNavInfo(false)
@@ -656,43 +706,18 @@ export class Graph3D {
           return `${prefix}${node.topic.title} — ${node.topic.metaphor}`;
         })
         .nodeThreeObject((node) => this.buildNodeObject(node))
-        .linkVisibility((link) => !link.isPathEdge || link.pathId === this.activePathId)
-        .linkResolution(8)
-        .linkCurvature((link) => (link.isPathEdge ? 0.16 : 0))
-        .linkColor((link) => this.getLinkColor(link))
-        .linkWidth((link) => this.getLinkWidth(link))
-        .linkOpacity(0.88)
-        .linkMaterial((link) => this.getPathLinkMaterial(link) as unknown as THREE.Material)
-        .linkPositionUpdate((_obj, coords, link) => {
-          if (link.isPathEdge) {
-            const mat = this.pathMaterials.get(link);
-            if (mat) {
-              const curve = (link as GraphEdge & { __curve?: THREE.Curve<THREE.Vector3> }).__curve;
-              const len = curve
-                ? curve.getLength()
-                : Math.hypot(
-                    coords.end.x - coords.start.x,
-                    coords.end.y - coords.start.y,
-                    coords.end.z - coords.start.z,
-                  );
-              mat.uniforms.uLength.value = Math.max(10, len);
-            }
-          }
-          return false;
-        })
-        .linkLabel((link) => {
-          if (this.isActivePathEdge(link)) {
-            const path = this.getActivePath();
-            const fromTopic = this.model.topicMap.get(endpointId(link.source));
-            const toTopic = this.model.topicMap.get(endpointId(link.target));
-            return `${path?.shortTitle ?? 'Path'} · Step ${link.stepFrom} → ${link.stepTo}: ${fromTopic?.shortTitle ?? ''} → ${toTopic?.shortTitle ?? ''}`;
-          }
-          return link.label ?? '';
-        })
-        .linkDirectionalArrowLength((link) => (this.isActivePathEdge(link) ? 10 : 0))
-        .linkDirectionalArrowRelPos(0.56)
-        .linkDirectionalArrowColor(() => this.getActivePathColor())
+        .linkVisibility(true)
+        .linkResolution(6)
+        .linkCurvature(0)
+        .linkWidth(0.75)
+        .linkOpacity(1)
+        .linkMaterial((link) => this.getRegularLinkMaterial(link))
+        .linkLabel((link) => link.label ?? '')
+        .linkDirectionalArrowLength(0)
         .linkDirectionalParticles(0)
+        .onEngineTick(() => this.updateActivePathMeshes())
+        .onNodeDrag(() => this.updateActivePathMeshes())
+        .onNodeDragEnd(() => this.updateActivePathMeshes())
         .onNodeClick((node) => this.focusNode(node.id))
         .onNodeHover((node) => {
           this.hoveredNodeId = node?.id ?? null;
@@ -732,12 +757,14 @@ export class Graph3D {
         const t = this.nodeMap.get(endpointId(l.target));
         return s && t && s.category.id === t.category.id ? 48 : 115;
       });
-      linkForce?.strength?.((l: GraphEdge) => (l.isPathEdge ? 0 : 0.45));
+      linkForce?.strength?.(() => 0.45);
 
       this.graph.graphData({ nodes: this.nodes, links: this.links });
 
       const scene = this.graph.scene();
       scene.fog = new THREE.Fog(isDarkTheme() ? 0x12151c : 0xfaf9f5, 580, 1480);
+      this.pathOverlayGroup.name = 'learning-path-overlay';
+      scene.add(this.pathOverlayGroup);
 
       this.buildClusterLabels();
 
@@ -934,15 +961,46 @@ export class Graph3D {
       }
     }
     this.rebuildNodeLabels();
-    this.syncLinkAccessors();
+    this.syncPathOverlayTheme();
+    this.updateLinkMaterialsInPlace();
   }
 
-  private isActivePathEdge(link: GraphEdge): boolean {
-    return Boolean(link.isPathEdge && this.activePathId && link.pathId === this.activePathId);
+  private getLinkStyle(link: GraphEdge): { hex: number; opacity: number } {
+    const dark = isDarkTheme();
+    const active = this.isEdgeActive(link);
+    if (!active) {
+      return {
+        hex: dark ? 0x78849a : 0x827e74,
+        opacity: (dark ? 0.11 : 0.13) * 0.88,
+      };
+    }
+    switch (link.type) {
+      case 'breaks_when':
+        return {
+          hex: dark ? 0xe86657 : 0xc0392b,
+          opacity: (dark ? 0.78 : 0.65) * 0.88,
+        };
+      case 'bridge':
+      case 'dual':
+        return {
+          hex: dark ? 0xa188dc : 0x6a51a3,
+          opacity: (dark ? 0.72 : 0.55) * 0.88,
+        };
+      case 'generalizes':
+      case 'special_case':
+        return {
+          hex: dark ? 0x34c39a : 0x1b9e77,
+          opacity: (dark ? 0.72 : 0.55) * 0.88,
+        };
+      default:
+        return {
+          hex: dark ? 0xa6b0c0 : 0x585d68,
+          opacity: (dark ? 0.42 : 0.36) * 0.88,
+        };
+    }
   }
 
   private isEdgeActive(link: GraphEdge): boolean {
-    if (link.isPathEdge) return this.isActivePathEdge(link);
     const a = endpointId(link.source);
     const b = endpointId(link.target);
     const focus = this.hoveredNodeId ?? this.selectedNodeId;
@@ -956,55 +1014,93 @@ export class Graph3D {
     return true;
   }
 
-  private getLinkColor(link: GraphEdge): string {
-    const dark = isDarkTheme();
-    if (this.isActivePathEdge(link)) {
-      return this.getActivePathColor();
+  private getRegularLinkMaterial(link: GraphEdge): THREE.MeshLambertMaterial {
+    let mat = this.linkMaterials.get(link);
+    const { hex, opacity } = this.getLinkStyle(link);
+    if (!mat) {
+      mat = new THREE.MeshLambertMaterial({
+        color: new THREE.Color(hex),
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+      this.linkMaterials.set(link, mat);
+    } else {
+      mat.color.setHex(hex);
+      mat.opacity = opacity;
     }
-    const active = this.isEdgeActive(link);
-    if (!active) {
-      return dark ? 'rgba(120, 132, 154, 0.11)' : 'rgba(130, 126, 116, 0.13)';
-    }
-    switch (link.type) {
-      case 'breaks_when':
-        return dark ? 'rgba(232, 102, 87, 0.78)' : 'rgba(192, 57, 43, 0.65)';
-      case 'bridge':
-      case 'dual':
-        return dark ? 'rgba(161, 136, 220, 0.72)' : 'rgba(106, 81, 163, 0.55)';
-      case 'generalizes':
-      case 'special_case':
-        return dark ? 'rgba(52, 195, 154, 0.72)' : 'rgba(27, 158, 119, 0.55)';
-      default:
-        return dark ? 'rgba(166, 176, 192, 0.42)' : 'rgba(88, 93, 104, 0.36)';
-    }
+    return mat;
   }
 
-  private getLinkWidth(link: GraphEdge): number {
-    if (this.isActivePathEdge(link)) return 2.8;
-    if (link.isPathEdge) return 0;
+  private updateLinkMaterialsInPlace(): void {
     const focus = this.hoveredNodeId ?? this.selectedNodeId;
-    if (focus) {
-      const a = endpointId(link.source);
-      const b = endpointId(link.target);
-      if (a === focus || b === focus) return 1.8;
+    for (const link of this.links) {
+      const mat = this.linkMaterials.get(link);
+      if (mat) {
+        const { hex, opacity } = this.getLinkStyle(link);
+        mat.color.setHex(hex);
+        mat.opacity = opacity;
+      }
+      // Scale cylinder radius X/Y without rebuilding geometry or touching linkWidth
+      const lineObj = link.__lineObj;
+      if (lineObj && lineObj.type === 'Mesh') {
+        const isFocused = Boolean(focus && (endpointId(link.source) === focus || endpointId(link.target) === focus));
+        const scaleXY = isFocused ? 2.25 : 1;
+        lineObj.scale.x = scaleXY;
+        lineObj.scale.y = scaleXY;
+      }
     }
-    return 0.75;
   }
 
-  private getPathLinkMaterial(link: GraphEdge): THREE.Material | undefined {
-    if (!this.isActivePathEdge(link)) return undefined;
+  private clearActivePathMeshes(): void {
+    for (const v of this.pathEdgeVisuals) {
+      this.pathOverlayGroup.remove(v.tube);
+      this.pathOverlayGroup.remove(v.arrow);
+      v.tube.geometry.dispose();
+      v.arrow.geometry.dispose();
+      v.mat.dispose();
+      v.arrowMat.dispose();
+    }
+    this.pathEdgeVisuals = [];
+  }
+
+  private syncPathOverlayTheme(): void {
+    if (this.pathEdgeVisuals.length === 0) return;
+    const pCol = this.getActivePathColor();
+    const baseAlpha = isDarkTheme() ? 0.22 : 0.18;
+    for (const v of this.pathEdgeVisuals) {
+      v.mat.uniforms.uColor.value.set(pCol);
+      v.mat.uniforms.uBaseAlpha.value = baseAlpha;
+      v.arrowMat.color.set(pCol);
+    }
+  }
+
+  private rebuildActivePathMeshes(): void {
+    this.clearActivePathMeshes();
+    if (!this.graph) return;
+    const activePath = this.getActivePath();
+    if (!activePath) return;
+
     const colorHex = this.getActivePathColor();
     const baseAlpha = isDarkTheme() ? 0.22 : 0.18;
-    let mat = this.pathMaterials.get(link);
-    if (!mat) {
-      mat = new THREE.ShaderMaterial({
+    const arrowLen = 10;
+
+    for (let i = 0; i < activePath.topics.length - 1; i++) {
+      const from = this.nodeMap.get(activePath.topics[i]);
+      const to = this.nodeMap.get(activePath.topics[i + 1]);
+      if (!from || !to) continue;
+
+      const curve = buildPathCurve(from, to);
+      const len = Math.max(10, curve.getLength());
+      const tubeGeo = new THREE.TubeGeometry(curve, 30, 1.4, 8, false);
+      const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
         uniforms: {
           uColor: { value: new THREE.Color(colorHex) },
           uTime: this.sharedPathTime,
-          uLength: { value: 120 },
+          uLength: { value: len },
           uBaseAlpha: { value: baseAlpha },
         },
         vertexShader: `
@@ -1030,32 +1126,42 @@ export class Graph3D {
           }
         `,
       });
-      this.pathMaterials.set(link, mat);
-    } else {
-      mat.uniforms.uColor.value.set(colorHex);
-      mat.uniforms.uBaseAlpha.value = baseAlpha;
+      const tube = new THREE.Mesh(tubeGeo, mat);
+      tube.renderOrder = 12;
+
+      const arrowGeo = new THREE.ConeGeometry(arrowLen * 0.25, arrowLen, 8);
+      arrowGeo.translate(0, arrowLen / 2, 0);
+      arrowGeo.rotateX(Math.PI / 2);
+      const arrowMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(colorHex),
+        transparent: true,
+        opacity: 0.96,
+      });
+      const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+      arrow.renderOrder = 13;
+      positionArrowOnCurve(arrow, curve, len, from, to);
+
+      this.pathOverlayGroup.add(tube);
+      this.pathOverlayGroup.add(arrow);
+      const lastSig = `${(from.x ?? 0).toFixed(2)},${(from.y ?? 0).toFixed(2)},${(from.z ?? 0).toFixed(2)}|${(to.x ?? 0).toFixed(2)},${(to.y ?? 0).toFixed(2)},${(to.z ?? 0).toFixed(2)}`;
+      this.pathEdgeVisuals.push({ from, to, tube, arrow, mat, arrowMat, lastSig });
     }
-    return mat;
   }
 
-  private syncLinkAccessors(): void {
-    if (!this.graph) return;
-    const pCol = this.getActivePathColor();
-    const baseAlpha = isDarkTheme() ? 0.22 : 0.18;
-    for (const mat of this.pathMaterials.values()) {
-      mat.uniforms.uColor.value.set(pCol);
-      mat.uniforms.uBaseAlpha.value = baseAlpha;
+  private updateActivePathMeshes(): void {
+    if (this.pathEdgeVisuals.length === 0) return;
+    for (const v of this.pathEdgeVisuals) {
+      const sig = `${(v.from.x ?? 0).toFixed(2)},${(v.from.y ?? 0).toFixed(2)},${(v.from.z ?? 0).toFixed(2)}|${(v.to.x ?? 0).toFixed(2)},${(v.to.y ?? 0).toFixed(2)},${(v.to.z ?? 0).toFixed(2)}`;
+      if (sig === v.lastSig) continue;
+      v.lastSig = sig;
+      const curve = buildPathCurve(v.from, v.to);
+      const len = Math.max(10, curve.getLength());
+      const nextGeo = new THREE.TubeGeometry(curve, 30, 1.4, 8, false);
+      v.tube.geometry.dispose();
+      v.tube.geometry = nextGeo;
+      v.mat.uniforms.uLength.value = len;
+      positionArrowOnCurve(v.arrow, curve, len, v.from, v.to);
     }
-    this.graph
-      .linkVisibility((l) => !l.isPathEdge || l.pathId === this.activePathId)
-      .linkCurvature((l) => (l.isPathEdge ? 0.16 : 0))
-      .linkColor((l) => this.getLinkColor(l))
-      .linkWidth((l) => this.getLinkWidth(l))
-      .linkMaterial((l) => this.getPathLinkMaterial(l) as unknown as THREE.Material)
-      .linkDirectionalArrowLength((l) => (this.isActivePathEdge(l) ? 10 : 0))
-      .linkDirectionalArrowRelPos(0.56)
-      .linkDirectionalArrowColor(() => pCol)
-      .linkDirectionalParticles(0);
   }
 
   private updateVisualStyles(): void {
@@ -1116,7 +1222,8 @@ export class Graph3D {
       }
     }
 
-    this.syncLinkAccessors();
+    this.updateLinkMaterialsInPlace();
+    this.syncPathOverlayTheme();
   }
 
   private renderPreviewCard(slug: string): void {

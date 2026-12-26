@@ -17,9 +17,9 @@ const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
   <header class="site-nav">
     <div class="site-nav-inner">
-      <a class="brand" href="#/" id="brand-home">
+      <a class="brand" href="#/" id="brand-home" aria-label="Visual Probability and Statistics home">
         <span class="brand-mark" aria-hidden="true">P</span>
-        <span>Visual Probability <span class="brand-sub">&amp; Statistics</span></span>
+        <span class="brand-title">Visual Probability <span class="brand-sub">&amp; Statistics</span></span>
       </a>
 
       <div class="view-switcher" role="group" aria-label="Switch workspace view">

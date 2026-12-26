@@ -275,7 +275,7 @@ export class LessonReader {
             </div>
             <div>
               <strong>Tags</strong>
-              <span>${topic.tags.map((t) => `<code>${escapeHtml(t)}</code>`).join(' ')}</span>
+              <div class="stub-tags">${topic.tags.map((t) => `<code>${escapeHtml(t)}</code>`).join('')}</div>
             </div>
           </div>
         </div>
@@ -318,11 +318,11 @@ export class LessonReader {
           const sub = r.label ? r.label : EDGE_LABELS[r.type];
           return `
             <a class="rel-link" href="#/topic/${escapeHtml(r.topic.id)}" data-nav-topic="${escapeHtml(r.topic.id)}">
-              <span style="display:inline-flex;align-items:center;gap:0.42rem;min-width:0;">
+              <span class="rel-link-title">
                 <span class="status-dot ${r.topic.status === 'live' ? 'is-live' : 'is-planned'}" style="--cat-color:${col};"></span>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(r.topic.shortTitle ?? r.topic.title)}</span>
+                <span>${escapeHtml(r.topic.shortTitle ?? r.topic.title)}</span>
               </span>
-              <span style="font-size:0.7rem;color:var(--subtle);white-space:nowrap;">${escapeHtml(sub)}</span>
+              <span class="rel-link-sub">${escapeHtml(sub)}</span>
             </a>
           `;
         })
