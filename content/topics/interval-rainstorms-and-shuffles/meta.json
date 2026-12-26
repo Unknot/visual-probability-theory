@@ -3,7 +3,7 @@
   "title": "Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles",
   "shortTitle": "Intervals & Shuffles",
   "category": "statistical-inference",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Falling nets & shuffled decks",
   "summary": "Drop 100 confidence-interval nets onto a fixed true parameter line (~95 catch it, ~5 miss), shuffle labels live for exact permutation nulls, compare small-sample t-tails, and expose where frequentist vs. Bayesian views split via Jaynes’ truncated-exponential paradox and stopping-rule sensitivity.",

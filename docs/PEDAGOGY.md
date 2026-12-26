@@ -41,7 +41,7 @@
 | 5 | `lln-and-clt` | The Law of Large Numbers & the CLT Microscope | Limit Laws & Processes | Funnel & `√n×` microscope | **Live** |
 | 6 | `periodic-table-limit-laws` | The Periodic Table of Limit Laws | Limit Laws & Processes | Funnel to universal attractors | **Live** |
 | 7 | `likelihood-and-surprise` | Turning Probability Backwards: Likelihood, Surprise & Information | Information & Likelihood | Fixed data vs. sliding curve; bankruptcy penalty | **Live** |
-| 8 | `interval-rainstorms-and-shuffles` | Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles | Statistical Inference | Falling nets & shuffled decks | Planned |
+| 8 | `interval-rainstorms-and-shuffles` | Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles | Statistical Inference | Falling nets & shuffled decks | **Live** |
 | 9 | `regression-odds-and-roc` | Probability Meets Decisions: Regression, Odds & Classification | Regression, GLMs & Decisions | Sliding bell past a cliff & sweeping gate | Planned |
 
 ---
