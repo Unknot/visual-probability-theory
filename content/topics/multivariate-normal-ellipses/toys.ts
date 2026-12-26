@@ -341,7 +341,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.fillText('x₂', lBox.x - 16, lBox.y + 12);
 
-    // Right panel — 1D vertical-matched bells (x2 horizontal or vertical? Horizontal is super intuitive!)
+    // Right panel — vertically aligned 1D bells on desktop (!stacked), horizontal on mobile
     ctx.fillStyle = rgba(T.surface, 0.55);
     ctx.fillRect(rBox.x, rBox.y, rBox.w, rBox.h);
     ctx.strokeStyle = rgba(T.border, 0.9);
@@ -354,82 +354,180 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText('1D Comparison: p(x₂) vs. p(x₂ | x₁*)', rBox.x, rBox.y - 10);
 
     const maxPdf = Math.max(normalPdf(0, 0, s2), normalPdf(0, 0, condSd)) * 1.12;
-    const baseR = rBox.y + rBox.h - 24;
-    const plotH = rBox.h - 40;
-    const toRX = (x2: number) => rBox.x + ((x2 + spanY) / (2 * spanY)) * rBox.w;
-    const toRY = (d: number) => baseR - (d / maxPdf) * plotH;
+    if (!stacked) {
+      const baseRX = rBox.x + 14;
+      const plotW = rBox.w - 28;
+      const toRXd = (d: number) => baseRX + (d / maxPdf) * plotW;
 
-    // Baseline
-    ctx.strokeStyle = rgba(T.border, 1);
-    ctx.beginPath();
-    ctx.moveTo(rBox.x, baseR);
-    ctx.lineTo(rBox.x + rBox.w, baseR);
-    ctx.stroke();
+      // Baseline vertical axis
+      ctx.strokeStyle = rgba(T.border, 1);
+      ctx.beginPath();
+      ctx.moveTo(baseRX, rBox.y);
+      ctx.lineTo(baseRX, rBox.y + rBox.h);
+      ctx.stroke();
 
-    // Marginal curve p(x2)
-    ctx.beginPath();
-    ctx.moveTo(toRX(-spanY), baseR);
-    for (let i = 0; i <= 120; i++) {
-      const xv = -spanY + (i / 120) * (2 * spanY);
-      ctx.lineTo(toRX(xv), toRY(normalPdf(xv, 0, s2)));
+      // Clip vertically inside rBox
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rBox.x, rBox.y, rBox.w, rBox.h);
+      ctx.clip();
+
+      // Marginal bell p(x2)
+      ctx.beginPath();
+      ctx.moveTo(baseRX, toLY(-spanY));
+      for (let i = 0; i <= 120; i++) {
+        const xv = -spanY + (i / 120) * (2 * spanY);
+        ctx.lineTo(toRXd(normalPdf(xv, 0, s2)), toLY(xv));
+      }
+      ctx.lineTo(baseRX, toLY(spanY));
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.blue, 0.16);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.blue, 0.9);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Conditional slice bell p(x2 | x1*)
+      ctx.beginPath();
+      ctx.moveTo(baseRX, toLY(-spanY));
+      for (let i = 0; i <= 140; i++) {
+        const xv = -spanY + (i / 140) * (2 * spanY);
+        ctx.lineTo(toRXd(normalPdf(xv, condMean, condSd)), toLY(xv));
+      }
+      ctx.lineTo(baseRX, toLY(spanY));
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.teal, 0.25);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.teal, 0.98);
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Mean guide lines inside right panel
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.blue, 0.7);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(baseRX, toLY(0));
+      ctx.lineTo(toRXd(normalPdf(0, 0, s2)), toLY(0));
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(baseRX, toLY(condMean));
+      ctx.lineTo(toRXd(normalPdf(condMean, condMean, condSd)), toLY(condMean));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Horizontal projection guide ray from left conditional mean dot across gap to right bell peak
+      const projY = toLY(condMean);
+      if (projY > lBox.y + 4 && projY < lBox.y + lBox.h - 4) {
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = rgba(T.teal, 0.65);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(kx + 6, projY);
+        ctx.lineTo(baseRX, projY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Labels in crisp top-right backdrop pill
+      const mTag = `Marginal SD=${s2.toFixed(2)}`;
+      const sTag = `Slice SD=${condSd.toFixed(2)}`;
+      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      const pW = Math.max(ctx.measureText(mTag).width, ctx.measureText(sTag).width) + 12;
+      ctx.fillStyle = rgba(T.bg, 0.86);
+      ctx.fillRect(rBox.x + rBox.w - pW - 6, rBox.y + 6, pW, 34);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rgba(T.blue, 0.95);
+      ctx.fillText(mTag, rBox.x + rBox.w - 12, rBox.y + 19);
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillText(sTag, rBox.x + rBox.w - 12, rBox.y + 34);
+
+      // Axis ticks right (aligned x2)
+      ctx.fillStyle = rgba(T.subtle, 1);
+      ctx.font = '11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      for (let ty = -2; ty <= 2; ty++) {
+        const py = toLY(ty);
+        if (py > rBox.y + 8 && py < rBox.y + rBox.h - 6) ctx.fillText(`${ty}`, rBox.x - 6, py + 4);
+      }
+      ctx.textAlign = 'center';
+      ctx.fillText('density', baseRX + plotW * 0.55, rBox.y + rBox.h + 14);
+    } else {
+      const baseR = rBox.y + rBox.h - 24;
+      const plotH = rBox.h - 40;
+      const toRX = (x2: number) => rBox.x + ((x2 + spanY) / (2 * spanY)) * rBox.w;
+      const toRY = (d: number) => baseR - (d / maxPdf) * plotH;
+
+      ctx.strokeStyle = rgba(T.border, 1);
+      ctx.beginPath();
+      ctx.moveTo(rBox.x, baseR);
+      ctx.lineTo(rBox.x + rBox.w, baseR);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(toRX(-spanY), baseR);
+      for (let i = 0; i <= 120; i++) {
+        const xv = -spanY + (i / 120) * (2 * spanY);
+        ctx.lineTo(toRX(xv), toRY(normalPdf(xv, 0, s2)));
+      }
+      ctx.lineTo(toRX(spanY), baseR);
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.blue, 0.16);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.blue, 0.9);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(toRX(-spanY), baseR);
+      for (let i = 0; i <= 140; i++) {
+        const xv = -spanY + (i / 140) * (2 * spanY);
+        ctx.lineTo(toRX(xv), toRY(normalPdf(xv, condMean, condSd)));
+      }
+      ctx.lineTo(toRX(spanY), baseR);
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.teal, 0.25);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.teal, 0.98);
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.blue, 0.7);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(toRX(0), baseR);
+      ctx.lineTo(toRX(0), toRY(normalPdf(0, 0, s2)));
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(toRX(condMean), baseR);
+      ctx.lineTo(toRX(condMean), toRY(normalPdf(condMean, condMean, condSd)));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = rgba(T.blue, 0.95);
+      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Marginal SD=${s2.toFixed(2)}`, rBox.x + 10, rBox.y + 18);
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillText(`Slice SD=${condSd.toFixed(2)}`, rBox.x + 10, rBox.y + 34);
+
+      ctx.fillStyle = rgba(T.subtle, 1);
+      ctx.font = '11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      for (let tx = -2; tx <= 2; tx++) {
+        const px = toRX(tx);
+        if (px > rBox.x + 10 && px < rBox.x + rBox.w - 10) ctx.fillText(`${tx}`, px, baseR + 14);
+      }
+      ctx.fillText('x₂', rBox.x + rBox.w - 10, baseR + 14);
     }
-    ctx.lineTo(toRX(spanY), baseR);
-    ctx.closePath();
-    ctx.fillStyle = rgba(T.blue, 0.16);
-    ctx.fill();
-    ctx.strokeStyle = rgba(T.blue, 0.9);
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Conditional slice p(x2 | x1*)
-    ctx.beginPath();
-    ctx.moveTo(toRX(-spanY), baseR);
-    for (let i = 0; i <= 140; i++) {
-      const xv = -spanY + (i / 140) * (2 * spanY);
-      ctx.lineTo(toRX(xv), toRY(normalPdf(xv, condMean, condSd)));
-    }
-    ctx.lineTo(toRX(spanY), baseR);
-    ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.25);
-    ctx.fill();
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-
-    // Mean markers
-    ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.7);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(toRX(0), baseR);
-    ctx.lineTo(toRX(0), toRY(normalPdf(0, 0, s2)));
-    ctx.stroke();
-
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(toRX(condMean), baseR);
-    ctx.lineTo(toRX(condMean), toRY(normalPdf(condMean, condMean, condSd)));
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Labels on right panel
-    ctx.fillStyle = rgba(T.blue, 0.95);
-    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Marginal SD=${s2.toFixed(2)}`, rBox.x + 10, rBox.y + 18);
-    ctx.fillStyle = rgba(T.teal, 1);
-    ctx.fillText(`Slice SD=${condSd.toFixed(2)}`, rBox.x + 10, rBox.y + 34);
-
-    // Axis ticks right
-    ctx.fillStyle = rgba(T.subtle, 1);
-    ctx.font = '11px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    for (let tx = -2; tx <= 2; tx++) {
-      const px = toRX(tx);
-      if (px > rBox.x + 10 && px < rBox.x + rBox.w - 10) ctx.fillText(`${tx}`, px, baseR + 14);
-    }
-    ctx.fillText('x₂', rBox.x + rBox.w - 10, baseR + 14);
 
     // DOM readouts & KaTeX bridge
     valRho.textContent = `${rho >= 0 ? '+' : ''}${rho.toFixed(2)}`;
@@ -518,7 +616,9 @@ export function mountToys(root: HTMLElement): () => void {
   const prReadout = q<HTMLElement>('#pr-readout');
   const prEq = q<HTMLElement>('#pr-eq');
 
-  const prState = { k12: 1.5, k13: 0.0, a: 0.5, pinned: false };
+  const prState = { k12: 1.5, k13: 0.0, a: 0.5, pinned: false, tugX1: 0 };
+  let prN1 = { x: 0, y: 0, baseY: 0 };
+  let draggingX1 = false;
 
   function drawSpring(
     ctx: CanvasRenderingContext2D,
@@ -610,7 +710,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillStyle = rgba(T.bg, 1);
     ctx.fillRect(0, 0, w, h);
 
-    const { k12, k13, a, pinned } = prState;
+    const { k12, k13, a, pinned, tugX1 } = prState;
     const L: number[][] = [
       [a + k12 + k13, -k12, -k13],
       [-k12, a + k12 + k12, -k12],
@@ -653,9 +753,15 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText('Spring Web (Energy = ½ xᵀ Λ x)', lBox.x, lBox.y - 10);
 
     const nY = lBox.y + 88;
-    const n1 = { x: lBox.x + Math.max(44, lBox.w * 0.19), y: nY };
-    const n2 = { x: lBox.x + lBox.w * 0.5, y: lBox.y + 42 };
-    const n3 = { x: lBox.x + Math.min(lBox.w - 44, lBox.w * 0.81), y: nY };
+    const disp1 = -tugX1 * 18;
+    const disp2 = pinned ? 0 : -(S[0][1] / Math.max(S[0][0], 1e-6)) * tugX1 * 18;
+    const disp3 = pinned
+      ? -(-L[0][2] / Math.max(L[2][2], 1e-6)) * tugX1 * 18
+      : -(S[0][2] / Math.max(S[0][0], 1e-6)) * tugX1 * 18;
+    const n1 = { x: lBox.x + Math.max(44, lBox.w * 0.19), y: nY + disp1 };
+    const n2 = { x: lBox.x + lBox.w * 0.5, y: lBox.y + 42 + disp2 };
+    const n3 = { x: lBox.x + Math.min(lBox.w - 44, lBox.w * 0.81), y: nY + disp3 };
+    prN1 = { x: n1.x, y: n1.y, baseY: nY };
 
     // Draw springs
     if (k12 > 0.01) {
@@ -701,6 +807,20 @@ export function mountToys(root: HTMLElement): () => void {
     drawNode(n1, 'X₁', false);
     drawNode(n2, 'X₂', pinned);
     drawNode(n3, 'X₃', false);
+
+    // Drag X1 affordance pill
+    const tugHint = Math.abs(tugX1) > 0.05
+      ? pinned && Math.abs(k13) < 1e-4
+        ? 'X₁ tugged · X₃ FROZEN!'
+        : `X₁ tugged (${tugX1 > 0 ? '+' : ''}${tugX1.toFixed(1)})`
+      : 'drag X₁ ↕';
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    const thW = ctx.measureText(tugHint).width + 10;
+    ctx.fillStyle = rgba(T.bg, 0.86);
+    ctx.fillRect(lBox.x + 6, lBox.y + 6, thW, 18);
+    ctx.fillStyle = Math.abs(tugX1) > 0.05 ? rgba(T.teal, 1) : rgba(T.muted, 0.95);
+    ctx.textAlign = 'left';
+    ctx.fillText(tugHint, lBox.x + 11, lBox.y + 18);
 
     // Side-by-side 3x3 matrices below the spring graph
     const matGap = 14;
@@ -791,15 +911,41 @@ export function mountToys(root: HTMLElement): () => void {
     btn.addEventListener('click', () => {
       prPresetBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
       const p = btn.dataset.preset;
-      if (p === 'chain') Object.assign(prState, { k12: 1.5, k13: 0.0, a: 0.5, pinned: false });
-      else if (p === 'direct') Object.assign(prState, { k12: 1.5, k13: 1.0, a: 0.5, pinned: true });
-      else if (p === 'tight') Object.assign(prState, { k12: 3.0, k13: 0.0, a: 0.5, pinned: true });
+      if (p === 'chain') Object.assign(prState, { k12: 1.5, k13: 0.0, a: 0.5, pinned: false, tugX1: 0 });
+      else if (p === 'direct') Object.assign(prState, { k12: 1.5, k13: 1.0, a: 0.5, pinned: true, tugX1: 0 });
+      else if (p === 'tight') Object.assign(prState, { k12: 3.0, k13: 0.0, a: 0.5, pinned: true, tugX1: 0 });
       slK12.value = prState.k12.toFixed(2);
       slK13.value = prState.k13.toFixed(2);
       slA.value = prState.a.toFixed(2);
       drawPrecision();
     });
   });
+  const onPrDown = (ev: PointerEvent) => {
+    const rect = prCanvas.getBoundingClientRect();
+    const px = ev.clientX - rect.left;
+    const py = ev.clientY - rect.top;
+    if (Math.hypot(px - prN1.x, py - prN1.y) <= 26) {
+      draggingX1 = true;
+      prCanvas.setPointerCapture(ev.pointerId);
+      prState.tugX1 = clamp((prN1.baseY - py) / 18, -1.35, 1.35);
+      drawPrecision();
+    }
+  };
+  const onPrMove = (ev: PointerEvent) => {
+    if (!draggingX1) return;
+    const rect = prCanvas.getBoundingClientRect();
+    const py = ev.clientY - rect.top;
+    prState.tugX1 = clamp((prN1.baseY - py) / 18, -1.35, 1.35);
+    drawPrecision();
+  };
+  const onPrUp = () => {
+    draggingX1 = false;
+  };
+  prCanvas.addEventListener('pointerdown', onPrDown);
+  prCanvas.addEventListener('pointermove', onPrMove);
+  prCanvas.addEventListener('pointerup', onPrUp);
+  prCanvas.addEventListener('pointercancel', onPrUp);
+
   btnPrPin.addEventListener('click', () => {
     prState.pinned = !prState.pinned;
     drawPrecision();
@@ -952,6 +1098,14 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText(`√D = ${rRms.toFixed(2)}`, cx, lBox.y + lBox.h - 10);
     ctx.fillStyle = rgba(T.blue, 0.95);
     ctx.fillText('peak r=0', cx, cy - 8);
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    const pHint = 'radius = ‖x‖, angle random';
+    const phW = ctx.measureText(pHint).width + 10;
+    ctx.fillStyle = rgba(T.bg, 0.85);
+    ctx.fillRect(lBox.x + 6, lBox.y + 6, phW, 18);
+    ctx.fillStyle = rgba(T.muted, 0.95);
+    ctx.textAlign = 'left';
+    ctx.fillText(pHint, lBox.x + 11, lBox.y + 18);
 
     // Right panel: normalized p(x), r^(D-1), and p_R(r)
     ctx.fillStyle = rgba(T.surface, 0.55);
@@ -1041,6 +1195,24 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillStyle = rgba(T.crimson, 0.95);
     ctx.fillText(tag2, rBox.x + 12, rBox.y + 34);
 
+    // Peak callout at rMode
+    const pkX = toRX(rMode);
+    const pkY = toRY(1);
+    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.beginPath();
+    ctx.arc(pkX, pkY, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    const pkLabel = 'density × volume peak';
+    const alignRight = pkX > rBox.x + rBox.w * 0.56;
+    const pkW = ctx.measureText(pkLabel).width + 8;
+    const lblX = alignRight ? pkX - pkW - 5 : pkX + 5;
+    ctx.fillStyle = rgba(T.bg, 0.84);
+    ctx.fillRect(lblX, pkY + 2, pkW, 15);
+    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.textAlign = 'left';
+    ctx.fillText(pkLabel, lblX + 4, pkY + 13);
+
     valSbD.textContent = `D = ${d}`;
     const relSd = ((rSd / rRms) * 100).toFixed(1);
     const halfFmt = pHalf < 0.001 ? pHalf.toExponential(1) : `${(pHalf * 100).toFixed(1)}%`;
@@ -1112,6 +1284,10 @@ export function mountToys(root: HTMLElement): () => void {
     sliceCanvas.removeEventListener('pointermove', onSliceMove);
     sliceCanvas.removeEventListener('pointerup', onSliceUp);
     sliceCanvas.removeEventListener('pointercancel', onSliceUp);
+    prCanvas.removeEventListener('pointerdown', onPrDown);
+    prCanvas.removeEventListener('pointermove', onPrMove);
+    prCanvas.removeEventListener('pointerup', onPrUp);
+    prCanvas.removeEventListener('pointercancel', onPrUp);
     offTheme();
     offResize();
   };

@@ -385,17 +385,73 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.setLineDash([]);
 
-      // OLS center (draggable)
+      // OLS center (draggable) with affordance ring
+      ctx.setLineDash([2, 2]);
+      ctx.strokeStyle = rgba(T.crimson, 0.55);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(toX(bOls[0]), toY(bOls[1]), 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
       ctx.fillStyle = rgba(T.crimson, 0.95);
       ctx.beginPath();
-      ctx.arc(toX(bOls[0]), toY(bOls[1]), 6, 0, Math.PI * 2);
+      ctx.arc(toX(bOls[0]), toY(bOls[1]), 5.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // Solution point
+      ctx.fillStyle = rgba(T.crimson, 0.95);
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      const olsPx = toX(bOls[0]);
+      const olsPy = toY(bOls[1]);
+      ctx.textAlign = bOls[0] > 1.2 ? 'right' : 'left';
+      ctx.fillText('OLS (drag)', olsPx + (bOls[0] > 1.2 ? -12 : 12), olsPy + (bOls[1] > 1.8 ? 14 : -9));
+
+      // Solution point + outward normal / Lasso normal-cone wedge
       const sol = isLasso ? bLasso : bRidge;
+      const onBound = qSol > 1e-4;
+      if (onBound) {
+        const sx = toX(sol[0]);
+        const sy = toY(sol[1]);
+        const gx = -(sol[0] - bOls[0] + r * (sol[1] - bOls[1]));
+        const gy = -(r * (sol[0] - bOls[0]) + (sol[1] - bOls[1]));
+        const gLen = Math.hypot(gx, gy) || 1;
+        const gux = gx / gLen;
+        const guy = gy / gLen;
+        if (isLasso && isSparse) {
+          // 90-degree outward normal cone wedge at diamond corner
+          const ang = Math.atan2(-sol[1], sol[0]);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.arc(sx, sy, 34, ang - Math.PI / 4, ang + Math.PI / 4);
+          ctx.closePath();
+          ctx.fillStyle = rgba(T.teal, 0.22);
+          ctx.fill();
+          ctx.strokeStyle = rgba(T.teal, 0.65);
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        } else {
+          // Smooth outward normal ray (unique tangent direction)
+          const nx = isLasso ? (sol[0] >= 0 ? 1 : -1) * Math.SQRT1_2 : sol[0] / Math.max(t, 1e-6);
+          const ny = isLasso ? (sol[1] >= 0 ? 1 : -1) * Math.SQRT1_2 : sol[1] / Math.max(t, 1e-6);
+          ctx.strokeStyle = isLasso ? rgba(T.teal, 0.85) : rgba(T.blue, 0.85);
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + nx * 28, sy - ny * 28);
+          ctx.stroke();
+        }
+        // Negative loss gradient direction (-∇Q)
+        ctx.strokeStyle = rgba(T.crimson, 0.9);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + gux * 26, sy - guy * 26);
+        ctx.stroke();
+      }
+
       ctx.fillStyle = isLasso ? rgba(T.teal, 1) : rgba(T.blue, 1);
       ctx.beginPath();
       ctx.arc(toX(sol[0]), toY(sol[1]), 6, 0, Math.PI * 2);
@@ -599,26 +655,72 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillStyle = rgba(T.muted, 1);
     ctx.font = '600 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('1D Shrinkage Rule (β̂ vs. β̂_OLS)', lBox.x, lBox.y - 10);
+    ctx.fillText('1D Shrinkage Rule & Prior Shapes', lBox.x, lBox.y - 10);
 
+    // Compact top prior-shape inset (Gaussian bell vs Laplace cusp)
+    const insetH = 52;
+    const insetBase = lBox.y + insetH - 8;
+    const insetPlotH = insetH - 18;
     const spanX = 2.4;
     const toLX = (vx: number) => lBox.x + ((vx + spanX) / (2 * spanX)) * lBox.w;
-    const toLY = (vy: number) => lBox.y + lBox.h / 2 - (vy / spanX) * (lBox.h * 0.44);
+    const shrinkTop = lBox.y + insetH + 4;
+    const shrinkH = lBox.h - insetH - 8;
+    const toLY = (vy: number) => shrinkTop + shrinkH / 2 - (vy / spanX) * (shrinkH * 0.44);
+
+    // Inset separator & prior curves
+    ctx.strokeStyle = rgba(T.border, 0.75);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(lBox.x, insetBase);
+    ctx.lineTo(lBox.x + lBox.w, insetBase);
+    ctx.stroke();
+
+    // Gaussian prior p(b) ~ exp(-b^2 / 2)
+    ctx.strokeStyle = rgba(T.blue, 0.92);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const z = -spanX + (i / 80) * (2 * spanX);
+      const yv = insetBase - Math.exp(-0.5 * z * z) * insetPlotH * 0.78;
+      if (i === 0) ctx.moveTo(toLX(z), yv);
+      else ctx.lineTo(toLX(z), yv);
+    }
+    ctx.stroke();
+
+    // Laplace prior p(b) ~ exp(-|b|) (sharp cusp at 0)
+    ctx.strokeStyle = rgba(T.teal, 0.98);
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const z = -spanX + (i / 80) * (2 * spanX);
+      const yv = insetBase - Math.exp(-Math.abs(z) * 1.15) * insetPlotH * 0.96;
+      if (i === 0) ctx.moveTo(toLX(z), yv);
+      else ctx.lineTo(toLX(z), yv);
+    }
+    ctx.stroke();
+
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.fillText('Gaussian bell', lBox.x + 8, lBox.y + 13);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillText('Laplace cusp', lBox.x + lBox.w - 8, lBox.y + 13);
 
     // Dead-zone [-lam, +lam]
     ctx.fillStyle = rgba(T.teal, 0.14);
     ctx.fillRect(
       toLX(-Math.min(lam, spanX)),
-      lBox.y + 4,
+      shrinkTop,
       toLX(Math.min(lam, spanX)) - toLX(-Math.min(lam, spanX)),
-      lBox.h - 8,
+      shrinkH,
     );
 
     ctx.strokeStyle = rgba(T.border, 1);
     ctx.beginPath();
     ctx.moveTo(lBox.x, toLY(0));
     ctx.lineTo(lBox.x + lBox.w, toLY(0));
-    ctx.moveTo(toLX(0), lBox.y);
+    ctx.moveTo(toLX(0), shrinkTop);
     ctx.lineTo(toLX(0), lBox.y + lBox.h);
     ctx.stroke();
 
@@ -665,7 +767,7 @@ export function mountToys(root: HTMLElement): () => void {
         { text: 'Ridge: scale 1/(1+λ)', color: rgba(T.blue, 0.95) },
       ],
       lBox.x + 8,
-      lBox.y + 8,
+      shrinkTop + 4,
       rgba(T.bg, 0.88),
     );
 
@@ -739,6 +841,14 @@ export function mountToys(root: HTMLElement): () => void {
       drawFeaturePaths(ridgeGrid, true, 0.65);
       drawFeaturePaths(lassoGrid, false, 0.95);
     }
+
+    // Label true signal lines x1, x2 at lambda = 0
+    ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillText('x₁', toRX(0) + 4, toRY(lassoGrid[0][0]) - 5);
+    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.fillText('x₂', toRX(0) + 4, toRY(lassoGrid[0][1]) + 13);
 
     // Active lambda cursor
     const cxL = toRX(lam);
@@ -1054,6 +1164,23 @@ export function mountToys(root: HTMLElement): () => void {
       rgba(T.bg, 0.88),
     );
 
+    // Dual-axis scale pills so learners never confuse independent y-axes
+    drawTextPill(
+      ctx,
+      [{ text: '↑ Log Evidence', color: rgba(T.teal, 1) }],
+      lBox.x + 6,
+      lBox.y + 6,
+      rgba(T.bg, 0.86),
+    );
+    drawTextPill(
+      ctx,
+      [{ text: '↓ Test MSE', color: rgba(T.amber, 0.98) }],
+      lBox.x + lBox.w - 6,
+      lBox.y + 6,
+      rgba(T.bg, 0.86),
+      'right',
+    );
+
     ctx.fillStyle = rgba(T.subtle, 1);
     ctx.font = '11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
@@ -1106,11 +1233,33 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.textAlign = 'center';
       ctx.fillText(`x${j + 1}`, cx, rBox.y + rBox.h - 10);
 
+      // Dashed ground-truth target tick on true signals
+      if (isTrue) {
+        const ty = toBY(wTrue[j]);
+        ctx.setLineDash([3, 2]);
+        ctx.strokeStyle = rgba(T.fg, 0.82);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - barW - 3, ty);
+        ctx.lineTo(cx + barW + 3, ty);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
       const pruned = Math.abs(mu[j]) < 0.005;
       ctx.fillStyle = pruned ? rgba(T.muted, 0.9) : rgba(T.teal, 1);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       ctx.fillText(pruned ? '0' : `γ=${gam[j].toFixed(1)}`, cx, rBox.y + 18);
     }
+
+    drawTextPill(
+      ctx,
+      [{ text: '--- = w_true', color: rgba(T.fg, 0.85) }],
+      rBox.x + rBox.w - 6,
+      rBox.y + rBox.h - 46,
+      rgba(T.bg, 0.86),
+      'right',
+    );
 
     const activeArd = mu.filter((v) => Math.abs(v) >= 0.005).length;
     valArdIter.textContent = `iter = ${ardState.iter}`;

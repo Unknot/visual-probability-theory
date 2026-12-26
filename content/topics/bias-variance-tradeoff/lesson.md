@@ -33,6 +33,7 @@
         <span class="legend-item"><span class="swatch" id="sw-bva-bias"></span>$\mathrm{Bias}^2 = \|\mathbf{b}\|^2$ (off-center aim)</span>
         <span class="legend-item"><span class="swatch" id="sw-bva-var"></span>$\mathrm{Var} = 2s^2$ (2D hand scatter)</span>
         <span class="legend-item"><span class="swatch" id="sw-bva-noise"></span>Noise $\sigma^2$ (target gusts)</span>
+        <span class="legend-item"><span class="swatch" id="sw-bva-mean" style="transform:rotate(45deg);width:8px;height:8px;"></span>Sample mean $\bar{\boldsymbol{\theta}}$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -84,7 +85,7 @@
   </div>
 
   <details class="code-drawer">
-    <summary>Code Twin &mdash; Verify the 2D archery bias&sup2; + variance + noise identity (6 lines)</summary>
+    <summary>Code Twin &mdash; Verify the 2D archery bias&sup2; + variance + noise identity (8 lines)</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">
       <button type="button" role="tab" class="code-tab" id="bv-1-r-tab" aria-selected="true" tabindex="0">R</button>
       <button type="button" role="tab" class="code-tab" id="bv-1-py-tab" aria-selected="false" tabindex="-1">Python</button>

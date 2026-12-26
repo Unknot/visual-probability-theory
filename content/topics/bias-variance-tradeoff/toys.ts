@@ -321,7 +321,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Right-triangle bias components (subtle)
+    // Right-triangle bias components (subtle) with Pythagorean right-angle square
     ctx.strokeStyle = rgba(T.teal, 0.45);
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -329,6 +329,17 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(toX(bx), cy);
     ctx.lineTo(toX(bx), toY(by));
     ctx.stroke();
+    if (Math.abs(bx) > 0.25 && Math.abs(by) > 0.25) {
+      const sq = 7;
+      const sxDir = bx >= 0 ? -sq : sq;
+      const syDir = by >= 0 ? -sq : sq;
+      const rx = toX(bx);
+      ctx.beginPath();
+      ctx.moveTo(rx + sxDir, cy);
+      ctx.lineTo(rx + sxDir, cy + syDir);
+      ctx.lineTo(rx, cy + syDir);
+      ctx.stroke();
+    }
 
     // Bias vector (0 -> b)
     ctx.strokeStyle = rgba(T.teal, 0.95);
@@ -908,6 +919,27 @@ export function mountToys(root: HTMLElement): () => void {
       'right',
     );
 
+    // Direct in-band labels inside the stacked U-curve
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    if (baseR - toRY(sig2) >= 16) {
+      ctx.fillStyle = rgba(T.purple, 0.95);
+      ctx.fillText('Noise σ²', toRX(7.2), (baseR + toRY(sig2)) / 2 + 3.5);
+    }
+    const bMid = (toRY(sig2) + toRY(sig2 + stats[1].bias2)) / 2;
+    if (toRY(sig2) - toRY(sig2 + stats[1].bias2) >= 16) {
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillText('Bias²', toRX(1.0), bMid + 3.5);
+    }
+    const vMid = (toRY(sig2 + stats[8].bias2) + toRY(stats[8].testMse)) / 2;
+    if (toRY(sig2 + stats[8].bias2) - toRY(stats[8].testMse) >= 16) {
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillText('Var', toRX(8.2), vMid + 3.5);
+    }
+    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.textAlign = 'right';
+    ctx.fillText('Train MSE', toRX(8.8), Math.min(baseR - 5, toRY(stats[8].trainMse) - 6));
+
     // Axis ticks right
     ctx.fillStyle = rgba(T.subtle, 1);
     ctx.font = '11px system-ui, -apple-system, sans-serif';
@@ -1023,6 +1055,26 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.textAlign = 'left';
     ctx.fillText('MacKay’s Occam Razor (Area = 1 each)', lBox.x, lBox.y - 10);
 
+    // Crossover points where p(D | H1) == p(D | H2)
+    const xCross = Math.sqrt((2 * Math.log(sComplex / sSimple)) / (1 / (sSimple * sSimple) - 1 / (sComplex * sComplex)));
+    // Subtle shading for C1 (center: H1 wins) vs C2 (tails: H2 wins)
+    ctx.fillStyle = rgba(T.teal, 0.06);
+    ctx.fillRect(toLX(-xCross), lBox.y + 4, toLX(xCross) - toLX(-xCross), baseL - (lBox.y + 4));
+    ctx.fillStyle = rgba(T.amber, 0.05);
+    ctx.fillRect(lBox.x + 1, lBox.y + 4, toLX(-xCross) - (lBox.x + 1), baseL - (lBox.y + 4));
+    ctx.fillRect(toLX(xCross), lBox.y + 4, lBox.x + lBox.w - 1 - toLX(xCross), baseL - (lBox.y + 4));
+
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = rgba(T.muted, 0.55);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(toLX(-xCross), lBox.y + 26);
+    ctx.lineTo(toLX(-xCross), baseL);
+    ctx.moveTo(toLX(xCross), lBox.y + 26);
+    ctx.lineTo(toLX(xCross), baseL);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
     // Complex curve H2 (wide, shallow)
     ctx.beginPath();
     ctx.moveTo(toLX(-span), baseL);
@@ -1086,6 +1138,15 @@ export function mountToys(root: HTMLElement): () => void {
       lBox.y + 8,
       rgba(T.bg, 0.88),
     );
+
+    // Zone labels C1 / C2
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = rgba(T.teal, 0.95);
+    ctx.fillText('C₁ (H₁)', toLX(0), baseL - 6);
+    ctx.fillStyle = rgba(T.amber, 0.95);
+    ctx.fillText('C₂ (H₂)', toLX(-(xCross + span) / 2), baseL - 6);
+    ctx.fillText('C₂ (H₂)', toLX((xCross + span) / 2), baseL - 6);
 
     // Axis label left
     ctx.fillStyle = rgba(T.subtle, 1);
@@ -1303,6 +1364,7 @@ export function mountToys(root: HTMLElement): () => void {
     q('#sw-bva-bias').style.background = rgba(T.teal, 0.88);
     q('#sw-bva-var').style.background = rgba(T.amber, 0.88);
     q('#sw-bva-noise').style.background = rgba(T.purple, 0.8);
+    q('#sw-bva-mean').style.background = rgba(T.fg, 0.9);
     q('#sw-bvu-world').style.background = rgba(T.amber, 0.72);
     q('#sw-bvu-mean').style.background = rgba(T.teal, 0.85);
     q('#sw-bvu-noise').style.background = rgba(T.purple, 0.72);

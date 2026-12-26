@@ -216,6 +216,7 @@ export function mountToys(root: HTMLElement): () => void {
     bend: number,
     width: number,
     color: string,
+    label?: string,
   ) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -253,6 +254,19 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(ex - ax * ah - ay * (ah * 0.48), ey - ay * ah + ax * (ah * 0.48));
     ctx.closePath();
     ctx.fill();
+
+    // Compact probability label at quadratic Bezier midpoint (t=0.5)
+    if (label) {
+      const mx = 0.25 * sx + 0.5 * cx + 0.25 * ex;
+      const my = 0.25 * sy + 0.5 * cy + 0.25 * ey;
+      ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+      const lw = ctx.measureText(label).width + 6;
+      ctx.fillStyle = rgba(T.bg, 0.88);
+      ctx.fillRect(mx - lw / 2, my - 6.5, lw, 13);
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, mx, my + 3.2);
+    }
   }
 
   function drawSand() {
@@ -304,15 +318,44 @@ export function mountToys(root: HTMLElement): () => void {
       { x: gCx + spreadX, y: gCy + spreadY * 0.92, r: rad },
     ];
 
-    // Directed flow arcs
+    // Directed flow arcs with probability labels
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 3; j++) {
         if (i === j || ch.P[i][j] <= 0.005) continue;
         const flux = vNow[i] * ch.P[i][j];
         const width = clamp(1.1 + ch.P[i][j] * 2.4 + flux * 4.5, 1.1, 4.6);
-        const alpha = clamp(0.28 + ch.P[i][j] * 0.45 + flux * 0.7, 0.28, 0.92);
-        drawCurvedArc(ctx, s1Nodes[i], s1Nodes[j], 22, width, rgba(cols[i], alpha));
+        const alpha = clamp(0.32 + ch.P[i][j] * 0.45 + flux * 0.65, 0.32, 0.94);
+        const lbl = ch.P[i][j] >= 0.03 ? ch.P[i][j].toFixed(2).replace(/^0/, '') : undefined;
+        drawCurvedArc(ctx, s1Nodes[i], s1Nodes[j], 22, width, rgba(cols[i], alpha), lbl);
       }
+    }
+
+    // Self-loop arcs pointing outward from centroid (crucial for Absorbing Trap P_ii = 1.00)
+    const centX = (s1Nodes[0].x + s1Nodes[1].x + s1Nodes[2].x) / 3;
+    const centY = (s1Nodes[0].y + s1Nodes[1].y + s1Nodes[2].y) / 3;
+    for (let i = 0; i < 3; i++) {
+      const pSelf = ch.P[i][i];
+      if (pSelf <= 0.01) continue;
+      const nd = s1Nodes[i];
+      const ang = Math.atan2(nd.y - centY, nd.x - centX);
+      const lcx = nd.x + Math.cos(ang) * (nd.r + 12);
+      const lcy = nd.y + Math.sin(ang) * (nd.r + 12);
+      const col = rgba(cols[i], clamp(0.42 + pSelf * 0.55, 0.42, 0.98));
+      ctx.strokeStyle = col;
+      ctx.lineWidth = clamp(1.4 + pSelf * 1.8, 1.4, 3.2);
+      ctx.beginPath();
+      ctx.arc(lcx, lcy, 13, 0, Math.PI * 2);
+      ctx.stroke();
+      const bx = nd.x + Math.cos(ang) * (nd.r + 25);
+      const by = nd.y + Math.sin(ang) * (nd.r + 25);
+      const txt = pSelf.toFixed(2);
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
+      const tw = ctx.measureText(txt).width + 6;
+      ctx.fillStyle = rgba(T.bg, 0.9);
+      ctx.fillRect(bx - tw / 2, by - 6.5, tw, 13);
+      ctx.fillStyle = col;
+      ctx.textAlign = 'center';
+      ctx.fillText(txt, bx, by + 3.2);
     }
 
     // Glass-jar sand rooms
@@ -627,6 +670,15 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Island & bridge labels
+    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.fillText('Left Island (1, 2)', lx1, brY1 - 21);
+    ctx.fillText('Right Island (3, 4)', rx1, brY1 - 21);
+    ctx.fillStyle = rgba(T.amber, 0.98);
+    ctx.fillText(`Bridge ε=${eps.toFixed(2)}`, (lx1 + rx1) / 2, (brY1 + brY2) / 2 + 3.5);
+
     for (const rm of rooms) {
       const m = vInspect[rm.idx];
       ctx.beginPath();
@@ -808,6 +860,7 @@ export function mountToys(root: HTMLElement): () => void {
     const Lsteps = 12;
     const hmcPts: Array<[number, number]> = [[-1.8, -1.8]];
     const hmcU: number[] = [];
+    let lastLeapArc: Array<[number, number]> = [];
     let hx = -1.8;
     let hy = -1.8;
     let accH = 0;
@@ -816,6 +869,7 @@ export function mountToys(root: HTMLElement): () => void {
       let py = standardNormalSample(rng);
       let qx = hx;
       let qy = hy;
+      const arc: Array<[number, number]> = [[qx, qy]];
       const H0 = U(qx, qy) + 0.5 * (px * px + py * py);
       let [gx, gy] = gU(qx, qy);
       px -= 0.5 * epsH * gx;
@@ -823,6 +877,7 @@ export function mountToys(root: HTMLElement): () => void {
       for (let s = 0; s < Lsteps; s++) {
         qx += epsH * px;
         qy += epsH * py;
+        arc.push([qx, qy]);
         [gx, gy] = gU(qx, qy);
         const mult = s < Lsteps - 1 ? 1.0 : 0.5;
         px -= mult * epsH * gx;
@@ -833,6 +888,7 @@ export function mountToys(root: HTMLElement): () => void {
         hx = qx;
         hy = qy;
         accH++;
+        if (t < 80) lastLeapArc = arc;
       }
       hmcPts.push([hx, hy]);
       hmcU.push((hx + hy) * Math.SQRT1_2);
@@ -843,6 +899,7 @@ export function mountToys(root: HTMLElement): () => void {
     return {
       rwmPts,
       hmcPts,
+      lastLeapArc,
       rwmU,
       hmcU,
       accR: accR / N,
@@ -931,6 +988,29 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.arc(toLX(res.hmcPts[i][0]), toLY(res.hmcPts[i][1]), 2.6, 0, Math.PI * 2);
         ctx.fill();
       }
+      // Highlight the actual 12-step curved leapfrog trajectory arc for the last accepted move
+      if (res.lastLeapArc.length > 2) {
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = rgba(T.bg, 0.9);
+        ctx.lineWidth = 4.4;
+        ctx.beginPath();
+        res.lastLeapArc.forEach(([ax, ay], idx) => {
+          if (idx === 0) ctx.moveTo(toLX(ax), toLY(ay));
+          else ctx.lineTo(toLX(ax), toLY(ay));
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(T.crimson, 0.95);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        res.lastLeapArc.forEach(([ax, ay], idx) => {
+          if (idx === 0) ctx.moveTo(toLX(ax), toLY(ay));
+          else ctx.lineTo(toLX(ax), toLY(ay));
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // RWM trajectory
@@ -964,7 +1044,10 @@ export function mountToys(root: HTMLElement): () => void {
 
     drawTextPill(
       ctx,
-      [{ text: `Aspect ratio ${aspect.toFixed(1)} : 1`, color: rgba(T.blue, 0.95) }],
+      [
+        { text: `Aspect ratio ${aspect.toFixed(1)} : 1`, color: rgba(T.blue, 0.95) },
+        ...(mode !== 'rwm' ? [{ text: 'dashed = 12-step leapfrog arc', color: rgba(T.crimson, 0.95) }] : []),
+      ],
       lBox.x + 8,
       lBox.y + 8,
       rgba(T.bg, 0.88),

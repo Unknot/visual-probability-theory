@@ -264,6 +264,44 @@ export function mountToys(root: HTMLElement): () => void {
     const toLX = (xv: number) => lBox.x + ((xv - xMin) / (xMax - xMin)) * lBox.w;
     const toLY = (dv: number) => baseY - (dv / peak) * plotH;
 
+    // Soft overlap zone (0.15 < r < 0.85) in Soft EM vs crisp hard cut line in Hard K-Means
+    if (em1State.mode === 'soft') {
+      let xLo = Infinity;
+      let xHi = -Infinity;
+      for (let i = 0; i <= 120; i++) {
+        const xv = xMin + (i / 120) * (xMax - xMin);
+        const w1 = em1State.pi[0] * normalPdf(xv, em1State.mu[0], em1State.sd[0]);
+        const w2 = em1State.pi[1] * normalPdf(xv, em1State.mu[1], em1State.sd[1]);
+        const r1 = w1 / Math.max(w1 + w2, 1e-15);
+        if (r1 > 0.15 && r1 < 0.85) {
+          if (xv < xLo) xLo = xv;
+          if (xv > xHi) xHi = xv;
+        }
+      }
+      if (xLo < xHi) {
+        ctx.fillStyle = rgba(T.muted, 0.12);
+        ctx.fillRect(toLX(xLo), lBox.y + 4, toLX(xHi) - toLX(xLo), baseY - (lBox.y + 4));
+        ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = rgba(T.muted, 0.9);
+        ctx.textAlign = 'center';
+        ctx.fillText('soft overlap', toLX(0.5 * (xLo + xHi)), lBox.y + 18);
+      }
+    } else {
+      const cutX = 0.5 * (em1State.mu[0] + em1State.mu[1]);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.crimson, 0.85);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(toLX(cutX), lBox.y + 18);
+      ctx.lineTo(toLX(cutX), baseY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.crimson, 0.95);
+      ctx.textAlign = 'center';
+      ctx.fillText('hard cut', toLX(cutX), lBox.y + 14);
+    }
+
     // Component 1 curve
     ctx.beginPath();
     ctx.moveTo(toLX(xMin), baseY);
@@ -336,6 +374,36 @@ export function mountToys(root: HTMLElement): () => void {
     };
     drawFulcrum(em1State.mu[0], rgba(T.teal, 1), `μ₁`);
     drawFulcrum(em1State.mu[1], rgba(T.amber, 1), `μ₂`);
+
+    // Subtle ghost target arrows showing where fulcrums will slide on next M-step
+    const nextN1 = em1State.r1.reduce((a, b) => a + b, 0);
+    const nextN2 = xs.length - nextN1;
+    const nextMu1 = nextN1 > 1e-4 ? em1State.r1.reduce((s, r, i) => s + r * xs[i], 0) / nextN1 : em1State.mu[0];
+    const nextMu2 = nextN2 > 1e-4 ? em1State.r1.reduce((s, r, i) => s + (1 - r) * xs[i], 0) / nextN2 : em1State.mu[1];
+    const drawGhostSlide = (fromMu: number, toMu: number, color: string) => {
+      if (Math.abs(toMu - fromMu) < 0.06) return;
+      const fx = toLX(fromMu);
+      const tx = toLX(toMu);
+      const gy = baseY + 12;
+      ctx.setLineDash([2, 2]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(fx, gy);
+      ctx.lineTo(tx, gy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const dir = tx > fx ? 1 : -1;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(tx, gy);
+      ctx.lineTo(tx - dir * 5, gy - 3);
+      ctx.lineTo(tx - dir * 5, gy + 3);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawGhostSlide(em1State.mu[0], nextMu1, rgba(T.teal, 0.8));
+    drawGhostSlide(em1State.mu[1], nextMu2, rgba(T.amber, 0.8));
 
     // 16 color-blended dots along the baseline
     for (let i = 0; i < xs.length; i++) {
@@ -726,16 +794,22 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
 
-    // Draggable centers
+    // Draggable centers with digits 1, 2, 3
     for (let k = 0; k < 3; k++) {
       const c = em2Clusters[k];
+      const cxk = toLX(c.mx);
+      const cyk = toLY(c.my);
       ctx.beginPath();
-      ctx.arc(toLX(c.mx), toLY(c.my), 6.2, 0, Math.PI * 2);
+      ctx.arc(cxk, cyk, 7.8, 0, Math.PI * 2);
       ctx.fillStyle = rgba(cols[k], 1);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${k + 1}`, cxk, cyk + 3.5);
     }
 
     ctx.restore();
@@ -747,6 +821,14 @@ export function mountToys(root: HTMLElement): () => void {
         lBox.x + 8,
         lBox.y + 8,
         rgba(T.bg, 0.88),
+      );
+    } else {
+      drawTextPill(
+        ctx,
+        [{ text: 'drag centers 1–3', color: rgba(T.muted, 0.95) }],
+        lBox.x + 8,
+        lBox.y + 8,
+        rgba(T.bg, 0.84),
       );
     }
 
@@ -1066,17 +1148,51 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(tx, toLY(llNow));
     ctx.stroke();
 
-    // Tangent kiss marker
+    // Tangent kiss marker with label
     if (elbState.kissTh !== null) {
       const kx = toLX(elbState.kissTh);
       const ky = toLY(elbLogLik(elbState.kissTh));
       ctx.fillStyle = rgba(T.teal, 1);
       ctx.beginPath();
-      ctx.arc(kx, ky, 4.5, 0, Math.PI * 2);
+      ctx.arc(kx, ky, 4.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.4;
       ctx.stroke();
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      const kLbl = 'E-step kiss (KL=0)';
+      const kRight = kx < lBox.x + lBox.w * 0.55;
+      const kW = ctx.measureText(kLbl).width + 8;
+      const klx = kRight ? kx + 7 : kx - kW - 7;
+      ctx.fillStyle = rgba(T.bg, 0.84);
+      ctx.fillRect(klx, ky + 6, kW, 15);
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.textAlign = 'left';
+      ctx.fillText(kLbl, klx + 4, ky + 17);
+    }
+
+    // M-step peak label along current ELBO curve
+    const qSumPeak = elbState.q2.reduce((a, b) => a + b, 0);
+    if (qSumPeak > 1e-4) {
+      const thPeak = elbState.q2.reduce((s, qv, i) => s + qv * ELB_X[i], 0) / qSumPeak;
+      const pkX = toLX(thPeak);
+      const pkY = toLY(elbVal(elbState.q2, thPeak));
+      if (pkX > lBox.x + 10 && pkX < lBox.x + lBox.w - 10) {
+        ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.textAlign = thPeak > 2.2 ? 'right' : 'center';
+        ctx.fillText('M-step peak', pkX, pkY + 15);
+      }
+    }
+
+    // Direct KL gap label beside crimson vertical bar
+    if (klNow > 0.3) {
+      const gMidY = 0.5 * (toLY(elNow) + toLY(llNow));
+      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      const gRight = tx < lBox.x + lBox.w - 60;
+      ctx.textAlign = gRight ? 'left' : 'right';
+      ctx.fillStyle = rgba(T.crimson, 0.98);
+      ctx.fillText('KL gap', tx + (gRight ? 7 : -7), gMidY + 3.5);
     }
 
     // Active theta points
