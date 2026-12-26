@@ -3,7 +3,7 @@
   "title": "Markov Chains, Stationary Worlds & Mixing",
   "shortTitle": "Markov Chains",
   "category": "limit-laws-and-processes",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Pouring glowing probability sand",
   "summary": "Pour probability mass between connected rooms until flows balance into equilibrium, spot absorbing traps and periodic loops, and compare MacKay’s random-walk Metropolis slowdown (√T diffusion along narrow ridges) against Hamiltonian Monte Carlo (HMC) momentum gliding smoothly along contours.",
   "signatureVisual": "Interactive state-flow graph with sand particle pouring, eigenvalue mixing meter, and random-walk Metropolis vs. HMC ridge trajectory comparison",
