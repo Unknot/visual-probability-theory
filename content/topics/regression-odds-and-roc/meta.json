@@ -3,7 +3,7 @@
   "title": "Probability Meets Decisions: Regression, Odds & Classification",
   "shortTitle": "Regression, Odds & ROC",
   "category": "regression-glm-decisions",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Sliding bell past a cliff & sweeping gate",
   "summary": "Slide a latent stress bell past zero to birth the logistic S-curve (and the Divide-by-4 rule), then drag a cutoff across two overlapping class bells to trace confusion matrices and ROC/AUC live.",
