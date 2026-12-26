@@ -34,7 +34,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 ## Distributions & Information Theory Bridges
 
-- [ ] **Multivariate Normal & Precision Ellipses** (`multivariate-normal-ellipses`) — Slice a 3D Gaussian hill in any direction; watch covariance vs. inverse-covariance (precision) control marginal vs. conditional ellipses.
+- [x] **Multivariate Normal & Precision Ellipses** (`multivariate-normal-ellipses`) — Slice a 3D Gaussian hill in any direction; watch covariance vs. inverse-covariance (precision) control marginal vs. conditional ellipses, plus MacKay's high-D Gaussian soap bubble at radius `√D`.
 - [ ] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as exponential tilting of a base measure, paired with Jaynes' MaxEnt ↔ Exponential Family duality.
 - [x] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
 - [ ] **Noisy Channels, Mutual Information & Error-Correcting Codes** (`noisy-channels-mutual-info`) — MacKay's 3-circle Hamming `(7,4)` Venn parity bit-flipper, Binary Symmetric Channel capacity `C = 1 − H_2(f)`, and Mutual Information `I(X; Y)`.
