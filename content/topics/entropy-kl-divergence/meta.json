@@ -3,7 +3,7 @@
   "title": "Entropy, Cross-Entropy & KL Divergence",
   "shortTitle": "Entropy & KL",
   "category": "information-and-likelihood",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Compression tax & wrong codebook",
   "summary": "Visualize entropy as average yes/no questions and KL divergence as wasted bits from using belief Q instead of truth P — alongside MacKay’s typical-set and arithmetic-coding interval zoom (Dasher) and Jaynes’ Maximum Entropy (“honest ignorance”) loaded-die toy.",

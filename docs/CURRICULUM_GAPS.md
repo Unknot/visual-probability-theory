@@ -36,7 +36,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 - [ ] **Multivariate Normal & Precision Ellipses** (`multivariate-normal-ellipses`) — Slice a 3D Gaussian hill in any direction; watch covariance vs. inverse-covariance (precision) control marginal vs. conditional ellipses.
 - [ ] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as one tilting mechanism (exponential tilting of a base measure).
-- [ ] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
+- [x] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
 - [ ] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance.
 
 ---
