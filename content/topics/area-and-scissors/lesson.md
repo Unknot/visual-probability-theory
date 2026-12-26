@@ -29,13 +29,19 @@
         <button type="button" class="pill sq-preset" data-sq="urn_no_replace" aria-pressed="false">Urn (No Replacement)</button>
       </div>
       <p id="sq-scenario" style="font-size:0.84rem;color:var(--muted);margin:0 0 0.55rem;line-height:1.45;"></p>
-      <canvas id="canvas-square" class="viz-canvas" style="height: 280px;"
-        aria-label="Unit square showing Event A, Event B, their intersection, union, and independence step"></canvas>
+      <canvas id="canvas-square" class="viz-canvas" style="height: 305px;"
+        aria-label="Unit square showing Event A, Event B, the Product Rule overlap rectangle width times height, a synced 2-step probability tree, union, independence step, and Flip Order symmetry"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-a"></span>$A$ only</span>
         <span class="legend-item"><span class="swatch" id="sw-b"></span>$B$ only</span>
         <span class="legend-item"><span class="swatch" id="sw-ab"></span>$A \cap B$ (overlap)</span>
         <span class="legend-item"><span class="swatch" id="sw-neither"></span>Neither</span>
+      </div>
+    </div>
+    <div class="viz-actions">
+      <div class="action-group">
+        <button type="button" class="btn-secondary" id="sq-trace-btn" aria-pressed="false">Trace Product Rule</button>
+        <button type="button" class="btn-secondary" id="sq-flip-btn" aria-pressed="false">Flip Order: Slice B First</button>
       </div>
     </div>
     <div class="viz-controls">
@@ -55,13 +61,34 @@
     <div class="eq-bridge" id="sq-eq"></div>
   </div>
 
+  <p>
+    Look straight at the purple overlap rectangle $A \cap B$ inside the unit square.
+    Event $A$ claims a vertical slab of <strong>width $\mathbb{P}(A)$</strong>, and
+    conditioning on $A$ means $\mathbb{P}(B \mid A)$ is the <strong>fraction of
+    $A$&rsquo;s height</strong> painted by $B$. Multiplying width by height gives the
+    <strong>Product Rule</strong>—always true, whether $A$ and $B$ are independent or
+    not:
+  </p>
+
+  $$\mathbb{P}(A \cap B) = \mathbb{P}(A)\,\mathbb{P}(B \mid A) = \mathbb{P}(B)\,\mathbb{P}(A \mid B)$$
+
+  <p>
+    Click <strong>Trace Product Rule</strong> above to spotlight those width &times; height
+    dimension brackets right beside the matching <strong>2-step probability tree</strong>
+    branch. Then click <strong>Flip Order: Slice B First</strong> to reshape the slab to
+    width $\mathbb{P}(B)$ and height $\mathbb{P}(A \mid B)$: the rectangle changes
+    proportions, yet the purple overlap keeps the <em>exact same area</em>—the symmetry
+    that gives us Bayes&rsquo; scissors in Section 1.2.
+  </p>
+
   <div class="aha-box">
     <span class="aha-label">The Visual Definition of Independence</span>
     Events $A$ and $B$ are <strong>independent</strong> precisely when
     there is <strong>no step</strong> in the roof of $B$ as you cross the wall of
     $A$: $\mathbb{P}(B \mid A) = \mathbb{P}(B \mid \text{not } A)$. Learning that you landed inside
-    $A$ does not raise or lower the ceiling of $B$—and the overlap rectangle
-    immediately has area $\text{width} \times \text{height} = \mathbb{P}(A) \cdot \mathbb{P}(B)$.
+    $A$ does not raise or lower the ceiling of $B$—so the Product Rule
+    $\mathbb{P}(A)\cdot\mathbb{P}(B \mid A)$ immediately simplifies to
+    $\mathbb{P}(A) \cdot \mathbb{P}(B)$.
   </div>
 
   <div class="principles">
@@ -115,9 +142,9 @@
 A &lt;- runif(n) &lt; 0.40                         # left slab: width P(A)
 B &lt;- ifelse(A, runif(n) &lt; 0.70,              # height inside A: P(B | A)
                runif(n) &lt; 0.25)              # height outside A: P(B | not A)
-c(P_A = mean(A), P_B = mean(B),
-  P_A_and_B = mean(A &amp; B),
-  P_A_or_B  = mean(A | B),                   # = P(A) + P(B) - P(A &amp; B)
+c(P_A_and_B = mean(A &amp; B),
+  Prod_Rule = mean(A) * mean(B[A]),          # width * height = P(A) * P(B | A)
+  P_A_or_B  = mean(A | B),
   Check_Sum = mean(A) + mean(B) - mean(A &amp; B))</code></pre>
       </div>
     </div>
@@ -128,7 +155,7 @@ rng = np.random.default_rng(1); n = 200_000
 A = rng.random(n) &lt; 0.40                       # left slab: width P(A)
 B = np.where(A, rng.random(n) &lt; 0.70,          # height inside A: P(B | A)
                 rng.random(n) &lt; 0.25)          # height outside A: P(B | not A)
-print(f"P(A)={A.mean():.4f} P(B)={B.mean():.4f} P(A&amp;B)={(A&amp;B).mean():.4f}")
+print(f"P(A&amp;B)={(A&amp;B).mean():.4f} Prod={A.mean()*B[A].mean():.4f}")
 print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.4f}")</code></pre>
       </div>
     </div>

@@ -83,6 +83,8 @@ export function mountToys(root: HTMLElement): () => void {
   const sqEq = q<HTMLElement>('#sq-eq');
   const sqScenarioEl = q<HTMLElement>('#sq-scenario');
   const sqPresetBtns = qa<HTMLButtonElement>('.sq-preset');
+  const sqTraceBtn = q<HTMLButtonElement>('#sq-trace-btn');
+  const sqFlipBtn = q<HTMLButtonElement>('#sq-flip-btn');
 
   const slPD = q<HTMLInputElement>('#sl-pd');
   const slSens = q<HTMLInputElement>('#sl-sens');
@@ -105,6 +107,11 @@ export function mountToys(root: HTMLElement): () => void {
   let cutProgress = 0;
   let cutAnimFrame: number | null = null;
   let numPosTests = 1;
+
+  let traceProduct = false;
+  let flipOrder = false;
+  let flipProgress = 0;
+  let flipAnimFrame: number | null = null;
 
   let darts: Dart[] = [];
   let totalDarts = 0;
@@ -130,149 +137,382 @@ export function mountToys(root: HTMLElement): () => void {
     const pBA = Number(slPBA.value);
     const pBnA = Number(slPBnA.value);
     const pAB = pA * pBA;
+    const pAonly = pA - pAB;
     const pNotAB = (1 - pA) * pBnA;
     const pB = pAB + pNotAB;
+    const pAgivenB = pB > 1e-9 ? pAB / pB : 0;
+    const pAgivenNotB = 1 - pB > 1e-9 ? pAonly / (1 - pB) : 0;
     const pUnion = pA + pB - pAB;
     const isIndep = Math.abs(pBA - pBnA) < 0.005;
-    return { pA, pBA, pBnA, pAB, pNotAB, pB, pUnion, isIndep };
+    return { pA, pBA, pBnA, pAB, pAonly, pNotAB, pB, pAgivenB, pAgivenNotB, pUnion, isIndep };
   }
 
   function drawSquare() {
-    const { ctx, w, h } = fitCanvas(sqCanvas, 280);
+    const { ctx, w, h } = fitCanvas(sqCanvas, 305);
     const m = getSquareMetrics();
 
     valPA.textContent = m.pA.toFixed(2);
     valPBA.textContent = m.pBA.toFixed(2);
     valPBnA.textContent = m.pBnA.toFixed(2);
 
+    const t = flipProgress;
+    const showingB = t >= 0.5;
+    const wLeftFrac = lerp(m.pA, m.pB, t);
+    const hLeftFrac = lerp(m.pBA, m.pAgivenB, t);
+    const hRightFrac = lerp(m.pBnA, m.pAgivenNotB, t);
+    const pLeft = showingB ? m.pB : m.pA;
+    const pCondLeft = showingB ? m.pAgivenB : m.pBA;
+    const pCondRight = showingB ? m.pAgivenNotB : m.pBnA;
+    const leftName = showingB ? 'B' : 'A';
+    const rightName = showingB ? 'A' : 'B';
+    const leftCol = showingB ? T.amber : T.blue;
+    const rightCol = showingB ? T.blue : T.amber;
+
     const narrow = w < 520;
-    const sqSize = narrow ? Math.min(w - 76, 200) : 206;
-    const x0 = narrow ? Math.round((w - sqSize) / 2) : 52;
-    const y0 = 36;
-    const splitX = x0 + m.pA * sqSize;
-    const yB_A = y0 + (1 - m.pBA) * sqSize;
-    const yB_nA = y0 + (1 - m.pBnA) * sqSize;
+    const sqSize = narrow ? Math.min(w - 96, 186) : 204;
+    const x0 = narrow ? Math.round((w - sqSize) / 2) + 14 : 82;
+    const y0 = 34;
+    const yBot = y0 + sqSize;
+    const splitX = x0 + wLeftFrac * sqSize;
+    const yTopL = y0 + (1 - hLeftFrac) * sqSize;
+    const yTopR = y0 + (1 - hRightFrac) * sqSize;
 
     ctx.clearRect(0, 0, w, h);
 
+    // Base background (Neither)
     ctx.fillStyle = rgba(T.surface, 1);
     ctx.fillRect(x0, y0, sqSize, sqSize);
 
-    ctx.fillStyle = rgba(T.blue, T.dark ? 0.34 : 0.28);
-    ctx.fillRect(x0, y0, m.pA * sqSize, (1 - m.pBA) * sqSize);
+    // Top-left (leftName only)
+    const dimAlpha = traceProduct ? 0.12 : T.dark ? 0.34 : 0.28;
+    ctx.fillStyle = rgba(leftCol, dimAlpha);
+    ctx.fillRect(x0, y0, wLeftFrac * sqSize, (1 - hLeftFrac) * sqSize);
 
-    ctx.fillStyle = rgba(T.purple, T.dark ? 0.72 : 0.62);
-    ctx.fillRect(x0, yB_A, m.pA * sqSize, m.pBA * sqSize);
+    // Bottom-right (rightName only)
+    const rightAlpha = traceProduct ? 0.14 : T.dark ? 0.45 : 0.36;
+    ctx.fillStyle = rgba(rightCol, rightAlpha);
+    ctx.fillRect(splitX, yTopR, (1 - wLeftFrac) * sqSize, hRightFrac * sqSize);
 
-    ctx.fillStyle = rgba(T.amber, T.dark ? 0.45 : 0.36);
-    ctx.fillRect(splitX, yB_nA, (1 - m.pA) * sqSize, m.pBnA * sqSize);
+    // Bottom-left overlap A ∩ B (always purple!)
+    ctx.fillStyle = rgba(T.purple, traceProduct ? (T.dark ? 0.88 : 0.78) : T.dark ? 0.72 : 0.62);
+    ctx.fillRect(x0, yTopL, wLeftFrac * sqSize, hLeftFrac * sqSize);
 
-    ctx.strokeStyle = m.isIndep ? rgba(T.teal, 1) : rgba(T.amber, 1);
-    ctx.lineWidth = 3;
+    // Highlight border on overlap rectangle when tracing Product Rule
+    if (traceProduct) {
+      ctx.strokeStyle = rgba(T.purple, 1);
+      ctx.lineWidth = 2.6;
+      ctx.strokeRect(x0 + 1, yTopL + 1, Math.max(0, wLeftFrac * sqSize - 2), Math.max(0, hLeftFrac * sqSize - 2));
+    }
+
+    // Stepped / flat roof of rightName conditioned on leftName
+    ctx.strokeStyle = m.isIndep ? rgba(T.teal, 1) : rgba(showingB ? T.blue : T.amber, traceProduct ? 0.55 : 1);
+    ctx.lineWidth = traceProduct ? 2 : 3;
     ctx.beginPath();
-    ctx.moveTo(x0, yB_A);
-    ctx.lineTo(splitX, yB_A);
-    ctx.lineTo(splitX, yB_nA);
-    ctx.lineTo(x0 + sqSize, yB_nA);
+    ctx.moveTo(x0, yTopL);
+    ctx.lineTo(splitX, yTopL);
+    ctx.lineTo(splitX, yTopR);
+    ctx.lineTo(x0 + sqSize, yTopR);
     ctx.stroke();
 
-    ctx.strokeStyle = rgba(T.blue, 0.95);
+    // Conditioning divider wall
+    ctx.strokeStyle = rgba(leftCol, traceProduct ? 0.7 : 0.95);
     ctx.lineWidth = 2;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(splitX, y0);
-    ctx.lineTo(splitX, y0 + sqSize);
+    ctx.lineTo(splitX, yBot);
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Outer unit-square frame
     ctx.strokeStyle = rgba(T.fg, 0.6);
     ctx.lineWidth = 1.4;
     ctx.strokeRect(x0, y0, sqSize, sqSize);
 
+    // Region labels inside square
     ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const wA = m.pA * sqSize;
-    const wnA = (1 - m.pA) * sqSize;
-    if (wA > 48 && m.pBA * sqSize > 26) {
+    const wA = wLeftFrac * sqSize;
+    const wnA = (1 - wLeftFrac) * sqSize;
+    const hOvl = hLeftFrac * sqSize;
+    if (wA > 48 && hOvl > 28) {
       ctx.fillStyle = '#ffffff';
-      ctx.fillText('A∩B', x0 + wA / 2, yB_A + (m.pBA * sqSize) / 2 - 7);
-      ctx.fillText(m.pAB.toFixed(2), x0 + wA / 2, yB_A + (m.pBA * sqSize) / 2 + 8);
+      ctx.fillText('A∩B', x0 + wA / 2, yTopL + hOvl / 2 - 7);
+      if (traceProduct && wA < 78) {
+        ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      }
+      ctx.fillText(
+        traceProduct ? `${pLeft.toFixed(2)}×${pCondLeft.toFixed(2)}` : m.pAB.toFixed(3),
+        x0 + wA / 2,
+        yTopL + hOvl / 2 + 8,
+      );
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
     }
-    if (wA > 44 && (1 - m.pBA) * sqSize > 28) {
-      ctx.fillStyle = rgba(T.fg, 0.9);
-      ctx.fillText('A only', x0 + wA / 2, y0 + ((1 - m.pBA) * sqSize) / 2);
+    if (wA > 44 && (1 - hLeftFrac) * sqSize > 28) {
+      ctx.fillStyle = rgba(T.fg, traceProduct ? 0.45 : 0.9);
+      ctx.fillText(`${leftName} only`, x0 + wA / 2, y0 + ((1 - hLeftFrac) * sqSize) / 2);
     }
-    if (wnA > 48 && m.pBnA * sqSize > 26) {
-      ctx.fillStyle = rgba(T.fg, 0.92);
-      ctx.fillText('B only', splitX + wnA / 2, yB_nA + (m.pBnA * sqSize) / 2);
+    if (wnA > 48 && hRightFrac * sqSize > 26) {
+      ctx.fillStyle = rgba(T.fg, traceProduct ? 0.45 : 0.92);
+      ctx.fillText(`${rightName} only`, splitX + wnA / 2, yTopR + (hRightFrac * sqSize) / 2);
     }
 
+    // Top slab width headers
     ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = rgba(T.blue, 1);
+    ctx.fillStyle = rgba(leftCol, 1);
     ctx.textBaseline = 'bottom';
-    if (wA > 38) ctx.fillText(`A (${m.pA.toFixed(2)})`, x0 + wA / 2, y0 - 8);
-    ctx.fillStyle = rgba(T.muted, 1);
-    if (wnA > 50) ctx.fillText(`not A (${(1 - m.pA).toFixed(2)})`, splitX + wnA / 2, y0 - 8);
+    if (wA > 38) ctx.fillText(`${leftName} (${pLeft.toFixed(2)})`, x0 + wA / 2, y0 - 8);
+    ctx.fillStyle = rgba(T.muted, traceProduct ? 0.65 : 1);
+    if (wnA > 54) ctx.fillText(`not ${leftName} (${(1 - pLeft).toFixed(2)})`, splitX + wnA / 2, y0 - 8);
 
-    ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(T.fg, 0.85);
-    ctx.fillText(m.pBA.toFixed(2), x0 - 7, yB_A);
-    ctx.textAlign = 'left';
-    ctx.fillText(m.pBnA.toFixed(2), x0 + sqSize + 7, yB_nA);
+    // Side height labels or Product Rule dimension brackets
+    if (traceProduct) {
+      // Left vertical bracket for height = P(rightName | leftName)
+      const bx = x0 - 11;
+      ctx.strokeStyle = rgba(T.purple, 0.95);
+      ctx.lineWidth = 1.6;
+      if (hOvl > 6) {
+        ctx.beginPath();
+        ctx.moveTo(bx + 5, yTopL);
+        ctx.lineTo(bx, yTopL);
+        ctx.lineTo(bx, yBot);
+        ctx.lineTo(bx + 5, yBot);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.purple, 1);
+      const hy = Math.min(yBot - 16, Math.max(y0 + 14, yTopL + hOvl / 2));
+      ctx.fillText(narrow ? `h=${pCondLeft.toFixed(2)}` : `P(${rightName}|${leftName})`, bx - 5, narrow ? hy : hy - 7);
+      if (!narrow) {
+        ctx.fillText(`h = ${pCondLeft.toFixed(2)}`, bx - 5, hy + 8);
+      }
 
+      // Bottom horizontal bracket for width = P(leftName)
+      const by = yBot + 10;
+      ctx.strokeStyle = rgba(leftCol, 0.95);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x0, by - 5);
+      ctx.lineTo(x0, by);
+      ctx.lineTo(splitX, by);
+      ctx.lineTo(splitX, by - 5);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(leftCol, 1);
+      ctx.fillText(
+        narrow ? `w=${pLeft.toFixed(2)}` : `w = P(${leftName}) = ${pLeft.toFixed(2)}`,
+        Math.max(x0 + 36, (x0 + splitX) / 2),
+        by + 4,
+      );
+    } else {
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rgba(T.fg, 0.85);
+      ctx.fillText(pCondLeft.toFixed(2), x0 - 7, yTopL);
+      ctx.textAlign = 'left';
+      ctx.fillText(pCondRight.toFixed(2), x0 + sqSize + 7, yTopR);
+    }
+
+    // Bottom verdict caption
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = m.isIndep ? rgba(T.teal, 1) : rgba(T.amber, 1);
-    const verdict = m.isIndep
-      ? 'No step at wall A — A and B are INDEPENDENT'
-      : `Step of ${Math.abs(m.pBA - m.pBnA).toFixed(2)} at wall A — A and B are DEPENDENT`;
-    ctx.fillText(verdict, x0 + sqSize / 2, y0 + sqSize + 12);
+    ctx.fillStyle = traceProduct ? rgba(T.purple, 1) : m.isIndep ? rgba(T.teal, 1) : rgba(T.amber, 1);
+    const verdict = traceProduct
+      ? `Overlap area = ${pLeft.toFixed(2)} × ${pCondLeft.toFixed(2)} = ${m.pAB.toFixed(3)}`
+      : m.isIndep
+        ? 'No step at the wall — A and B are INDEPENDENT'
+        : `Step of ${Math.abs(m.pBA - m.pBnA).toFixed(2)} at wall A — A and B are DEPENDENT`;
+    ctx.fillText(verdict, x0 + sqSize / 2, traceProduct ? yBot + 34 : yBot + 16);
 
+    // Right panel: 2-Step Probability Tree (when Trace Product Rule is ON) or Exact Areas
     if (!narrow) {
-      const px = x0 + sqSize + 58;
-      const pw = w - px - 16;
-      if (pw > 150) {
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.font = '700 13px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = rgba(T.fg, 0.92);
-        ctx.fillText('Exact Areas', px, y0 + 2);
-
-        const rows: Array<[string, number, typeof T.blue]> = [
-          ['P(A)', m.pA, T.blue],
-          ['P(B)', m.pB, T.amber],
-          ['P(A ∩ B)', m.pAB, T.purple],
-          ['P(A) · P(B)', m.pA * m.pB, T.muted],
-          ['P(A ∪ B)', m.pUnion, T.teal],
-        ];
-        rows.forEach(([lbl, val, col], idx) => {
-          const ry = y0 + 30 + idx * 34;
-          ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-          ctx.fillStyle = rgba(T.muted, 1);
-          ctx.fillText(lbl, px, ry);
-          ctx.fillStyle = rgba(T.fg, 1);
-          ctx.textAlign = 'right';
-          ctx.fillText(val.toFixed(3), px + pw, ry);
+      const px = x0 + sqSize + 52;
+      const pw = w - px - 14;
+      if (pw > 165) {
+        if (traceProduct) {
           ctx.textAlign = 'left';
-          const barY = ry + 18;
-          ctx.fillStyle = rgba(T.border, 0.65);
-          ctx.fillRect(px, barY, pw, 5);
-          ctx.fillStyle = rgba(col, 0.85);
-          ctx.fillRect(px, barY, Math.max(2, val * pw), 5);
-        });
+          ctx.textBaseline = 'top';
+          ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.fg, 0.92);
+          ctx.fillText('2-Step Probability Tree', px, y0 - 2);
+          ctx.font = '11px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.muted, 0.9);
+          ctx.fillText('Bold branch = width × height', px, y0 + 16);
+
+          const rootX = px + 10;
+          const rootY = y0 + 36 + (sqSize - 30) * 0.5;
+          const midX = px + pw * 0.36;
+          const midTopY = y0 + 36 + (sqSize - 30) * 0.26;
+          const midBotY = y0 + 36 + (sqSize - 30) * 0.76;
+          const leafX = px + pw * 0.69;
+          const leafYs = [
+            y0 + 36 + (sqSize - 30) * 0.11,
+            y0 + 36 + (sqSize - 30) * 0.39,
+            y0 + 36 + (sqSize - 30) * 0.64,
+            y0 + 36 + (sqSize - 30) * 0.91,
+          ];
+
+          const drawBranch = (x1: number, y1: number, x2: number, y2: number, col: typeof T.blue, active: boolean) => {
+            ctx.strokeStyle = rgba(col, active ? 0.98 : 0.42);
+            ctx.lineWidth = active ? 2.8 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          };
+
+          // First-stage branches
+          drawBranch(rootX, rootY, midX, midTopY, leftCol, true);
+          drawBranch(rootX, rootY, midX, midBotY, T.muted, false);
+
+          // Second-stage branches
+          drawBranch(midX, midTopY, leafX, leafYs[0], T.purple, true);
+          drawBranch(midX, midTopY, leafX, leafYs[1], T.muted, false);
+          drawBranch(midX, midBotY, leafX, leafYs[2], T.muted, false);
+          drawBranch(midX, midBotY, leafX, leafYs[3], T.muted, false);
+
+          // Branch weight labels
+          ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = rgba(leftCol, 1);
+          ctx.fillText(pLeft.toFixed(2), (rootX + midX) / 2 - 4, (rootY + midTopY) / 2 - 3);
+          ctx.fillStyle = rgba(T.muted, 0.85);
+          ctx.textBaseline = 'top';
+          ctx.fillText((1 - pLeft).toFixed(2), (rootX + midX) / 2 - 4, (rootY + midBotY) / 2 + 4);
+
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = rgba(T.purple, 1);
+          ctx.fillText(pCondLeft.toFixed(2), (midX + leafX) / 2, (midTopY + leafYs[0]) / 2 - 2);
+          ctx.fillStyle = rgba(T.muted, 0.8);
+          ctx.textBaseline = 'top';
+          ctx.fillText((1 - pCondLeft).toFixed(2), (midX + leafX) / 2, (midTopY + leafYs[1]) / 2 + 2);
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(pCondRight.toFixed(2), (midX + leafX) / 2, (midBotY + leafYs[2]) / 2 - 2);
+          ctx.textBaseline = 'top';
+          ctx.fillText((1 - pCondRight).toFixed(2), (midX + leafX) / 2, (midBotY + leafYs[3]) / 2 + 2);
+
+          // Node dots
+          const dot = (dx: number, dy: number, col: typeof T.blue, r: number) => {
+            ctx.fillStyle = rgba(col, 1);
+            ctx.beginPath();
+            ctx.arc(dx, dy, r, 0, Math.PI * 2);
+            ctx.fill();
+          };
+          dot(rootX, rootY, T.fg, 3.5);
+          dot(midX, midTopY, leftCol, 4.5);
+          dot(midX, midBotY, T.muted, 3.2);
+          dot(leafX, leafYs[0], T.purple, 5);
+          dot(leafX, leafYs[1], leftCol, 3);
+          dot(leafX, leafYs[2], rightCol, 3);
+          dot(leafX, leafYs[3], T.muted, 3);
+
+          // Mid-node labels
+          ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillStyle = rgba(leftCol, 1);
+          ctx.fillText(leftName, midX, midTopY - 7);
+          ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.muted, 0.9);
+          ctx.textBaseline = 'top';
+          ctx.fillText(`¬${leftName}`, midX, midBotY + 7);
+
+          // Leaf labels + joint probabilities
+          const pLeftOnly = showingB ? m.pNotAB : m.pAonly;
+          const pRightOnly = showingB ? m.pAonly : m.pNotAB;
+          const pNeither = Math.max(0, 1 - m.pUnion);
+          const leaves: Array<[string, number, typeof T.purple, boolean]> = [
+            ['A∩B', m.pAB, T.purple, true],
+            [`${leftName} only`, pLeftOnly, T.muted, false],
+            [`${rightName} only`, pRightOnly, T.muted, false],
+            ['Neither', pNeither, T.muted, false],
+          ];
+          leaves.forEach(([lbl, val, col, active], idx) => {
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.font = `${active ? '700' : '500'} 10.5px ui-monospace, SFMono-Regular, Menlo, monospace`;
+            ctx.fillStyle = rgba(col, active ? 1 : 0.9);
+            ctx.fillText(`${lbl} ${val.toFixed(3)}`, leafX + 9, leafYs[idx]);
+          });
+        } else {
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+          ctx.fillStyle = rgba(T.fg, 0.92);
+          ctx.fillText('Exact Areas', px, y0 + 2);
+
+          const rows: Array<[string, number, typeof T.blue]> = [
+            ['P(A)', m.pA, T.blue],
+            ['P(B)', m.pB, T.amber],
+            ['P(A ∩ B)', m.pAB, T.purple],
+            ['P(A) · P(B)', m.pA * m.pB, T.muted],
+            ['P(A ∪ B)', m.pUnion, T.teal],
+          ];
+          rows.forEach(([lbl, val, col], idx) => {
+            const ry = y0 + 30 + idx * 34;
+            ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = rgba(T.muted, 1);
+            ctx.fillText(lbl, px, ry);
+            ctx.fillStyle = rgba(T.fg, 1);
+            ctx.textAlign = 'right';
+            ctx.fillText(val.toFixed(3), px + pw, ry);
+            ctx.textAlign = 'left';
+            const barY = ry + 18;
+            ctx.fillStyle = rgba(T.border, 0.65);
+            ctx.fillRect(px, barY, pw, 5);
+            ctx.fillStyle = rgba(col, 0.85);
+            ctx.fillRect(px, barY, Math.max(2, val * pw), 5);
+          });
+        }
       }
     }
 
+    const prodTex = !flipOrder
+      ? `\\mathbb{P}(A \\cap B) = \\mathbb{P}(A)\\cdot \\mathbb{P}(B \\mid A) = ${m.pA.toFixed(2)} \\times ${m.pBA.toFixed(2)} = \\mathbf{${m.pAB.toFixed(3)}}`
+      : `\\mathbb{P}(A \\cap B) = \\mathbb{P}(B)\\cdot \\mathbb{P}(A \\mid B) = ${m.pB.toFixed(3)} \\times ${m.pAgivenB.toFixed(3)} = \\mathbf{${m.pAB.toFixed(3)}} = \\mathbb{P}(A)\\cdot \\mathbb{P}(B \\mid A)`;
+
     sqEq.innerHTML =
-      `<div class="eq-bridge-row">${renderInlineMath(`\\mathbb{P}(A \\cup B) = \\mathbb{P}(A) + \\mathbb{P}(B) - \\mathbb{P}(A \\cap B) = ${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} - ${m.pAB.toFixed(3)} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Product Rule</span>${renderInlineMath(prodTex, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Union</span>${renderInlineMath(`\\mathbb{P}(A \\cup B) = \\mathbb{P}(A) + \\mathbb{P}(B) - \\mathbb{P}(A \\cap B) = ${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} - ${m.pAB.toFixed(3)} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
       `<div class="eq-bridge-row"><span class="eq-bridge-tag">Independence</span>${renderInlineMath(`\\mathbb{P}(A \\cap B) = \\mathbf{${m.pAB.toFixed(3)}} \\quad\\text{vs.}\\quad \\mathbb{P}(A)\\cdot \\mathbb{P}(B) = \\mathbf{${(m.pA * m.pB).toFixed(3)}}`, false)}` +
       (m.isIndep ? ' <span style="color:var(--c-teal);font-weight:700">(match!)</span>' : '') +
       `</div>`;
+  }
+
+  function animateFlip(target: 0 | 1) {
+    flipOrder = target === 1;
+    sqFlipBtn.setAttribute('aria-pressed', flipOrder ? 'true' : 'false');
+    sqFlipBtn.textContent = flipOrder ? 'Showing: Slice B First' : 'Flip Order: Slice B First';
+    if (flipAnimFrame !== null) cancelAnimationFrame(flipAnimFrame);
+    if (reducedMotion) {
+      flipProgress = target;
+      flipAnimFrame = null;
+      drawSquare();
+      return;
+    }
+    const startVal = flipProgress;
+    const startTs = performance.now();
+    const dur = 320;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - startTs) / dur);
+      flipProgress = lerp(startVal, target, easeInOutCubic(k));
+      drawSquare();
+      if (k < 1) {
+        flipAnimFrame = requestAnimationFrame(tick);
+      } else {
+        flipAnimFrame = null;
+      }
+    };
+    flipAnimFrame = requestAnimationFrame(tick);
   }
 
   function applySqPreset(key: string) {
@@ -305,6 +545,14 @@ export function mountToys(root: HTMLElement): () => void {
     sqScenarioEl.innerHTML =
       '<strong>Snapped to Independent:</strong> Both conditional heights are now identical, so the wall of A has no effect on B.';
     drawSquare();
+  });
+  sqTraceBtn.addEventListener('click', () => {
+    traceProduct = !traceProduct;
+    sqTraceBtn.setAttribute('aria-pressed', traceProduct ? 'true' : 'false');
+    drawSquare();
+  });
+  sqFlipBtn.addEventListener('click', () => {
+    animateFlip(flipOrder ? 0 : 1);
   });
   sqScenarioEl.innerHTML = SQ_PRESETS.rain_umbrella.desc;
 
@@ -759,6 +1007,7 @@ export function mountToys(root: HTMLElement): () => void {
     offTheme();
     offResize();
     if (cutAnimFrame !== null) cancelAnimationFrame(cutAnimFrame);
+    if (flipAnimFrame !== null) cancelAnimationFrame(flipAnimFrame);
     if (autoTimer !== null) window.clearInterval(autoTimer);
   };
 }
