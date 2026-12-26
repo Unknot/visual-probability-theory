@@ -6,7 +6,7 @@
   "status": "planned",
   "hub": true,
   "metaphor": "Coin flips, waiting clocks & twin bells",
-  "summary": "Connect Binomial, Poisson, Exponential, and Gamma on one continuous timeline of random events, and meet the Logistic bell as the Normal curve’s closed-form twin.",
+  "summary": "Connect Binomial, Poisson, Exponential, and Gamma on one continuous timeline of random events, meet the Logistic bell as the Normal curve’s closed-form twin, and see how Jaynes’ Maximum Entropy constraints recover the same classic shapes.",
   "signatureVisual": "Unified Binomial → Poisson → Exponential → Gamma timeline; Normal vs. Logistic overlay",
   "keyFormula": "X\\sim\\mathrm{Bin}(n,\\tfrac{\\lambda}{n}) \\xrightarrow{n\\to\\infty} \\mathrm{Pois}(\\lambda)",
   "tags": [
@@ -16,7 +16,8 @@
     "gamma",
     "normal",
     "logistic",
-    "distributions"
+    "distributions",
+    "maxent"
   ],
   "edges": [
     {

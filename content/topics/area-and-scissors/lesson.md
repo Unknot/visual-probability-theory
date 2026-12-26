@@ -26,6 +26,7 @@
         <button type="button" class="pill sq-preset" data-sq="hearts_face" aria-pressed="false">Hearts &amp; Face Card</button>
         <button type="button" class="pill sq-preset" data-sq="student_bal" aria-pressed="false">Student &amp; Balance</button>
         <button type="button" class="pill sq-preset" data-sq="disjoint" aria-pressed="false">Disjoint (Roll 1&ndash;2 vs 5&ndash;6)</button>
+        <button type="button" class="pill sq-preset" data-sq="urn_no_replace" aria-pressed="false">Urn (No Replacement)</button>
       </div>
       <p id="sq-scenario" style="font-size:0.84rem;color:var(--muted);margin:0 0 0.55rem;line-height:1.45;"></p>
       <canvas id="canvas-square" class="viz-canvas" style="height: 280px;"
@@ -78,12 +79,26 @@
       <strong style="color: var(--c-crimson);">Disjoint &ne; Independent!</strong>
       <span><strong>Roll 1&ndash;2 vs 5&ndash;6:</strong> Zero overlap creates a <em>cliff</em> from 0% to 50%. Knowing you rolled 1&ndash;2 tells you with 100% certainty that 5&ndash;6 is impossible!</span>
     </div>
+    <div class="principle-card">
+      <strong style="color: var(--c-purple);">Dependent, Yet Symmetric</strong>
+      <span><strong>Urn (No Replacement):</strong> Drawing Red first lowers Draw 2 from 44% to 33% (dependent!), yet <em>before</em> peeking at Draw 1, total <code>P(Draw 2 Red)</code> is still 40% &mdash; what E.&nbsp;T. Jaynes calls <em>exchangeability</em>.</span>
+    </div>
   </div>
 
   <p>
     Notice the union rule too: if you simply added <code>P(A) + P(B)</code>, you would paint
     the dark overlap rectangle <strong>twice</strong>. Subtracting <code>P(A &cap; B)</code>
     once is literally scraping off the second coat of paint.
+  </p>
+
+  <p>
+    And why aren&rsquo;t these sum and product rules arbitrary textbook axioms? In 1946,
+    R.&nbsp;T. Cox proved &mdash; and E.&nbsp;T. Jaynes made the centerpiece of
+    <em>Probability Theory: The Logic of Science</em> &mdash; that <strong>any</strong>
+    consistent &ldquo;plausible-reasoning robot&rdquo; (one that assigns the same belief
+    to identical information and reaches the same conclusion regardless of the order in
+    which independent facts arrive) is mathematically forced onto these exact unit-square
+    rules of area.
   </p>
 
   <details class="code-drawer">
@@ -152,6 +167,8 @@ c(P_A = mean(A), P_B = mean(B),
         <button type="button" class="btn-primary" id="scissors-btn" aria-pressed="false">
           &#9986; Apply Scissors: Condition on (+)
         </button>
+        <button type="button" class="btn-secondary" id="bayes-add-test">+1 Positive Test</button>
+        <button type="button" class="btn-secondary" id="bayes-reset-tests" hidden>Reset (1 test)</button>
       </div>
       <div class="viz-readout" id="bayes-readout"></div>
     </div>
@@ -189,8 +206,23 @@ c(P_A = mean(A), P_B = mean(B),
     defaults or frauds are rare.
   </p>
 
+  <div class="aha-box">
+    <span class="aha-label">Probability Lives in Background Information <em>I</em> &amp; Adds in Decibels</span>
+    Picture two doctors examining the <em>exact same patient</em>: one runs general screening
+    ($I_1$: 1% base rate, <code>&minus;20.0 dB</code>), while the other sees symptomatic
+    referrals ($I_2$: 25% base rate, <code>&minus;4.8 dB</code>). Their unit squares differ
+    because probability lives in <strong>our state of information $I$</strong>, not painted
+    physically onto the patient (what Jaynes called the <em>Mind Projection Fallacy</em>).
+    Writing odds in <strong>decibels</strong> ($10\log_{10}\text{odds}$, the
+    Turing&ndash;Good&ndash;Jaynes scale) turns repeated Bayes updating into plain addition:
+    on <strong>Medical (1%)</strong>, every independent positive test adds the exact same
+    <code>+12.8 dB</code> step. Click <strong>+1 Positive Test</strong> above to climb
+    straight out of the <code>&minus;20.0 dB</code> hole (<code>&minus;7.2 dB</code> &rarr;
+    <code>+5.6 dB</code> &rarr; <code>+18.4 dB</code>).
+  </div>
+
   <details class="code-drawer">
-    <summary>Code Twin &mdash; Bayes' scissors in 5 lines</summary>
+    <summary>Code Twin &mdash; Bayes' scissors &amp; decibels in 7 lines</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">
       <button type="button" role="tab" class="code-tab" id="as-2-r-tab" aria-selected="true" tabindex="0">R</button>
       <button type="button" role="tab" class="code-tab" id="as-2-py-tab" aria-selected="false" tabindex="-1">Python</button>
@@ -200,8 +232,10 @@ c(P_A = mean(A), P_B = mean(B),
 <pre><code>p_D  &lt;- 0.01;  sens &lt;- 0.95;  fpr &lt;- 0.05
 TP   &lt;- p_D * sens                    # surviving true-positive area
 FP   &lt;- (1 - p_D) * fpr               # surviving false-positive area
-P_pos &lt;- TP + FP                      # total area left after scissors
-P_D_given_pos &lt;- TP / P_pos           # 0.1610 (16.1%)</code></pre>
+P_D_given_pos &lt;- TP / (TP + FP)       # 0.1610 (16.1%)
+prior_dB &lt;- 10 * log10(p_D / (1 - p_D))  # -20.0 dB base-rate hole
+step_dB  &lt;- 10 * log10(sens / fpr)       # +12.8 dB per positive test
+prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (78.5%)</code></pre>
       </div>
     </div>
     <div role="tabpanel" aria-labelledby="as-2-py-tab" hidden="until-found">

@@ -1,7 +1,7 @@
 # Visual Probability Theory & Statistics — Pedagogy & Editorial Guide
 
 **Subtitle:** *Interactive Intuition for Probability, Statistics, Machine Learning & Data Science*
-**Inspired by:** Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, and Grant Sanderson's *3Blue1Brown*.
+**Inspired by:** Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, Grant Sanderson's *3Blue1Brown*, and E. T. Jaynes' *Probability Theory: The Logic of Science*.
 **Format:** Static `Vite + TypeScript` single-page application hosting high-DPI Canvas 2D essays, KaTeX notation, and a dual **Chapters | 3D Knowledge Graph** navigation layer built from one source of truth.
 
 ---

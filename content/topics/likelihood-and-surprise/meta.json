@@ -6,7 +6,7 @@
   "status": "planned",
   "hub": true,
   "metaphor": "Fixed data vs. sliding curve; bankruptcy penalty",
-  "summary": "Slice one 2D surface in perpendicular directions (Probability vs. Likelihood), feel −log p as bankruptcy surprise, and zoom into smooth log-likelihood peaks to see Normal bells appear.",
+  "summary": "Slice one 2D surface in perpendicular directions (Probability vs. Likelihood), feel −log p as bankruptcy surprise, see why identical data yields the exact same likelihood regardless of stopping rule (Likelihood Principle), and zoom into smooth log-likelihood peaks to watch Normal bells appear.",
   "signatureVisual": "Dual Probability-vs-Likelihood slice; −log p vs. (1−p)² meter; quadratic hilltop zoom",
   "keyFormula": "\\ell(\\theta) = \\sum_{i=1}^n \\log p(x_i \\mid \\theta)",
   "tags": [
@@ -15,7 +15,8 @@
     "log-loss",
     "surprise",
     "information",
-    "wilks"
+    "wilks",
+    "likelihood-principle"
   ],
   "edges": [
     {

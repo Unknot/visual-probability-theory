@@ -6,15 +6,18 @@
   "status": "planned",
   "hub": true,
   "metaphor": "Falling nets & shuffled decks",
-  "summary": "Drop 100 confidence-interval nets onto a fixed true parameter line (~95 catch it, ~5 miss), shuffle labels live for exact permutation nulls, and see why small-sample t-curves grow heavier tails.",
-  "signatureVisual": "100-CI rainstorm coverage simulator, live permutation card shuffler, visual t vs. z overlay",
+  "summary": "Drop 100 confidence-interval nets onto a fixed true parameter line (~95 catch it, ~5 miss), shuffle labels live for exact permutation nulls, compare small-sample t-tails, and expose where frequentist vs. Bayesian views split via Jaynes’ truncated-exponential paradox and stopping-rule sensitivity.",
+  "signatureVisual": "100-CI rainstorm coverage simulator, live permutation card shuffler, visual t vs. z overlay, Jaynes’ truncated-exponential CI vs. credible-interval split, and Binomial vs. Negative Binomial stopping-rule comparison",
   "keyFormula": "\\bar{x} \\pm t^*_{\\alpha/2,\\,n-1}\\,\\frac{s}{\\sqrt{n}}",
   "tags": [
     "confidence-interval",
     "hypothesis-test",
     "permutation",
     "p-value",
-    "t-distribution"
+    "t-distribution",
+    "credible-interval",
+    "stopping-rule",
+    "jaynes"
   ],
   "edges": [
     {
@@ -36,6 +39,16 @@
     {
       "to": "regression-odds-and-roc",
       "type": "unlocks"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "bridge",
+      "label": "confidence vs. credible intervals"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "breaks_when",
+      "label": "p-values depend on stopping rule"
     }
   ]
 }

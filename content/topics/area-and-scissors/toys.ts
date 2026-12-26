@@ -34,6 +34,12 @@ const SQ_PRESETS: Record<string, { pA: number; pBA: number; pBnA: number; desc: 
     pBnA: 0.5,
     desc: '<strong>Disjoint Events (Maximally Dependent!):</strong> A = Roll 1 or 2 (33%), B = Roll 5 or 6 (0% inside A vs 50% outside A). Zero overlap means a dramatic cliff!',
   },
+  urn_no_replace: {
+    pA: 0.4,
+    pBA: 0.33,
+    pBnA: 0.44,
+    desc: '<strong>Urn Without Replacement (Dependent, Yet Symmetric):</strong> 4 Red, 6 Blue. Knowing Draw 1 was Red drops Draw 2 from 44% (4/9) to 33% (3/9), yet total P(Draw 2 Red) stays ~40% (4/10) by symmetry (<em>exchangeability</em>).',
+  },
 };
 
 const BAYES_PRESETS: Record<string, { pd: number; sens: number; fpr: number }> = {
@@ -84,6 +90,8 @@ export function mountToys(root: HTMLElement): () => void {
   const valSens = q<HTMLElement>('#val-sens');
   const valFPR = q<HTMLElement>('#val-fpr');
   const scissorsBtn = q<HTMLButtonElement>('#scissors-btn');
+  const bayesAddTestBtn = q<HTMLButtonElement>('#bayes-add-test');
+  const bayesResetTestsBtn = q<HTMLButtonElement>('#bayes-reset-tests');
   const bayesReadout = q<HTMLElement>('#bayes-readout');
   const bayesEq = q<HTMLElement>('#bayes-eq');
   const presetBtns = qa<HTMLButtonElement>('.preset-btn');
@@ -95,6 +103,7 @@ export function mountToys(root: HTMLElement): () => void {
   let cutActive = false;
   let cutProgress = 0;
   let cutAnimFrame: number | null = null;
+  let numPosTests = 1;
 
   let darts: Dart[] = [];
   let totalDarts = 0;
@@ -297,6 +306,16 @@ export function mountToys(root: HTMLElement): () => void {
   });
   sqScenarioEl.innerHTML = SQ_PRESETS.rain_umbrella.desc;
 
+  function fmtDb(v: number): string {
+    const abs = Math.abs(v).toFixed(1);
+    return v >= 0 ? `+${abs} dB` : `\u2212${abs} dB`;
+  }
+
+  function syncBayesTestButtons() {
+    bayesAddTestBtn.disabled = numPosTests >= 5;
+    bayesResetTestsBtn.hidden = numPosTests <= 1;
+  }
+
   function getBayes() {
     const pD = Number(slPD.value) / 100;
     const sens = Number(slSens.value) / 100;
@@ -306,8 +325,14 @@ export function mountToys(root: HTMLElement): () => void {
     const FP = (1 - pD) * fpr;
     const TN = (1 - pD) * (1 - fpr);
     const pPos = TP + FP;
-    const post = pPos > 0 ? TP / pPos : 0;
-    return { pD, sens, fpr, TP, FN, FP, TN, pPos, post };
+    const singlePost = pPos > 0 ? TP / pPos : 0;
+    const effTP = pD * Math.pow(sens, numPosTests);
+    const effFP = (1 - pD) * Math.pow(fpr, numPosTests);
+    const post = effTP + effFP > 0 ? effTP / (effTP + effFP) : 0;
+    const priorDb = 10 * Math.log10(pD / (1 - pD));
+    const stepDb = 10 * Math.log10(sens / fpr);
+    const postDb = priorDb + numPosTests * stepDb;
+    return { pD, sens, fpr, TP, FN, FP, TN, pPos, singlePost, effTP, effFP, post, priorDb, stepDb, postDb };
   }
 
   function drawBayes() {
@@ -318,7 +343,10 @@ export function mountToys(root: HTMLElement): () => void {
     valPD.textContent = `${(b.pD * 100).toFixed(1)}%`;
     valSens.textContent = `${(b.sens * 100).toFixed(1)}%`;
     valFPR.textContent = `${(b.fpr * 100).toFixed(1)}%`;
-    bayesReadout.textContent = `P(D | +) = ${(b.post * 100).toFixed(1)}%`;
+    bayesReadout.textContent =
+      numPosTests === 1
+        ? `P(D | +) = ${(b.post * 100).toFixed(1)}% (${fmtDb(b.postDb)})`
+        : `P(D | ${numPosTests}\u00d7+) = ${(b.post * 100).toFixed(1)}% (${fmtDb(b.postDb)})`;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -401,7 +429,9 @@ export function mountToys(root: HTMLElement): () => void {
     const headline =
       t < 0.5
         ? `Before Scissors: Full population (area = 100%, positive share = ${(b.pPos * 100).toFixed(2)}%)`
-        : 'After Scissors: Only Positive (+) results survive (zoomed to 100%)';
+        : numPosTests > 1
+          ? `After ${numPosTests} Independent Positive (+) Tests: Zoomed to 100%`
+          : 'After Scissors: Only Positive (+) results survive (zoomed to 100%)';
     ctx.fillText(headline, w / 2, 12);
 
     ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -423,10 +453,12 @@ export function mountToys(root: HTMLElement): () => void {
     const capY = sqTop + sqH + 14;
     ctx.textAlign = 'left';
     ctx.fillStyle = rgba(T.crimson, 1);
-    ctx.fillText(`TP area = ${(b.TP * 100).toFixed(2)}%`, padX, capY);
+    const tpPct = numPosTests === 1 ? `${(b.TP * 100).toFixed(2)}%` : `${(b.effTP * 100).toFixed(b.effTP < 0.001 ? 3 : 2)}%`;
+    const fpPct = numPosTests === 1 ? `${(b.FP * 100).toFixed(2)}%` : `${(b.effFP * 100).toFixed(b.effFP < 0.001 ? 3 : 2)}%`;
+    ctx.fillText(numPosTests === 1 ? `TP area = ${tpPct}` : `Joint TP = ${tpPct}`, padX, capY);
     ctx.textAlign = 'right';
     ctx.fillStyle = rgba(T.amber, 1);
-    ctx.fillText(`FP area = ${(b.FP * 100).toFixed(2)}%`, padX + boxW, capY);
+    ctx.fillText(numPosTests === 1 ? `FP area = ${fpPct}` : `Joint FP = ${fpPct}`, padX + boxW, capY);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = rgba(T.muted, 0.95);
@@ -434,14 +466,18 @@ export function mountToys(root: HTMLElement): () => void {
     const bottomHint =
       t < 0.5
         ? 'Note: thin D column is widened slightly on screen for visibility; percentages are exact.'
-        : `Out of every 100 positive results, ~${Math.round(b.post * 100)} are truly D.`;
+        : numPosTests > 1
+          ? `Of 100 with ${numPosTests}\u00d7+ tests, ~${Math.round(b.post * 100)} are truly D.`
+          : `Out of every 100 positive results, ~${Math.round(b.post * 100)} are truly D.`;
     ctx.fillText(bottomHint, w / 2, capY + 22);
 
+    const areaLine =
+      numPosTests === 1
+        ? `P(D | +) = TP / (TP + FP) = (${(b.pD * 100).toFixed(1)}% &times; ${(b.sens * 100).toFixed(1)}%) / (${(b.TP * 100).toFixed(2)}% + ${(b.FP * 100).toFixed(2)}%) = <strong>${(b.post * 100).toFixed(1)}%</strong>`
+        : `P(D | ${numPosTests}&times;+) = (p<sub>D</sub>&middot;sens<sup>${numPosTests}</sup>) / (p<sub>D</sub>&middot;sens<sup>${numPosTests}</sup> + (1&minus;p<sub>D</sub>)&middot;fpr<sup>${numPosTests}</sup>) = <strong>${(b.post * 100).toFixed(1)}%</strong>`;
     bayesEq.innerHTML =
-      `P(D | +) = TP / (TP + FP) = ` +
-      `(${(b.pD * 100).toFixed(1)}% &times; ${(b.sens * 100).toFixed(1)}%) / ` +
-      `(${(b.TP * 100).toFixed(2)}% + ${(b.FP * 100).toFixed(2)}%) = ` +
-      `<strong>${(b.post * 100).toFixed(1)}%</strong>`;
+      `${areaLine}` +
+      `<br>Jaynes evidence (dB): prior ${fmtDb(b.priorDb)} + ${numPosTests} &times; (${fmtDb(b.stepDb)}) = <strong>${fmtDb(b.postDb)}</strong> &nbsp;(0 dB = 50/50 odds)`;
   }
 
   function animateScissors(target: 0 | 1) {
@@ -472,7 +508,23 @@ export function mountToys(root: HTMLElement): () => void {
 
   scissorsBtn.addEventListener('click', () => animateScissors(cutActive ? 0 : 1));
 
+  bayesAddTestBtn.addEventListener('click', () => {
+    if (numPosTests >= 5) return;
+    numPosTests++;
+    syncBayesTestButtons();
+    if (!cutActive) animateScissors(1);
+    else drawBayes();
+  });
+
+  bayesResetTestsBtn.addEventListener('click', () => {
+    numPosTests = 1;
+    syncBayesTestButtons();
+    drawBayes();
+  });
+
   const onBayesParamChange = () => {
+    numPosTests = 1;
+    syncBayesTestButtons();
     presetBtns.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
     drawBayes();
     resetMC();
@@ -483,6 +535,8 @@ export function mountToys(root: HTMLElement): () => void {
     btn.addEventListener('click', () => {
       const p = BAYES_PRESETS[btn.dataset.preset ?? 'med'];
       if (!p) return;
+      numPosTests = 1;
+      syncBayesTestButtons();
       slPD.value = String(p.pd);
       slSens.value = String(p.sens);
       slFPR.value = String(p.fpr);
@@ -608,7 +662,7 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.fillText(`${Math.round(frac * 100)}%`, tx - 6, gy);
       }
 
-      const exactY = ty + th - b.post * th;
+      const exactY = ty + th - b.singlePost * th;
       ctx.save();
       ctx.strokeStyle = rgba(T.crimson, 0.95);
       ctx.lineWidth = 1.8;
@@ -649,9 +703,9 @@ export function mountToys(root: HTMLElement): () => void {
     mcReadout.textContent = `${totalDarts.toLocaleString()} darts (${totalPos} +)`;
     if (totalPos > 0) {
       const est = (totalTP / totalPos) * 100;
-      mcEstimate.textContent = `Simulated: ${est.toFixed(1)}%  |  Exact: ${(b.post * 100).toFixed(1)}%`;
+      mcEstimate.textContent = `Simulated: ${est.toFixed(1)}%  |  Exact: ${(b.singlePost * 100).toFixed(1)}%`;
     } else {
-      mcEstimate.textContent = `Exact target: ${(b.post * 100).toFixed(1)}%`;
+      mcEstimate.textContent = `Exact target: ${(b.singlePost * 100).toFixed(1)}%`;
     }
   }
 
@@ -686,6 +740,7 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   syncSwatches();
+  syncBayesTestButtons();
   drawAll();
   throwDarts(120);
 

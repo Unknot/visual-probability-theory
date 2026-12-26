@@ -16,7 +16,10 @@
     "bayes",
     "conditioning",
     "monte-carlo",
-    "base-rate"
+    "base-rate",
+    "jaynes",
+    "log-odds",
+    "exchangeability"
   ],
   "edges": [
     {

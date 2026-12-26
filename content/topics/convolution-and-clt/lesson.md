@@ -231,6 +231,14 @@ plot(s, fg, type = "l", xlim = c(-3, 3), ylab = "(f * g)(s)")</code></pre>
     <a href="#/topic/periodic-table-limit-laws">Periodic Table of Limit Laws</a>.
   </p>
 
+  <p>
+    E.&nbsp;T. Jaynes (<em>Probability Theory</em>, Ch.&nbsp;7) highlights a remarkable second
+    road to the exact same bell: if all you know about a quantity is its mean and variance,
+    the Gaussian is also the distribution of <strong>maximum entropy</strong> &mdash; the
+    shape that assumes the least beyond those two facts. See that dual construction inside
+    <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
+  </p>
+
   <details class="code-drawer">
     <summary>Code Twin &mdash; Verify standardized sums converge to N(0, 1) (6 lines)</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">
