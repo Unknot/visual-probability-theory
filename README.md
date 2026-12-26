@@ -22,10 +22,14 @@ Inspired by Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing 
 
 ```bash
 npm install
-npm run dev            # start local Vite dev server
-npm run validate:graph # verify schema, edge IDs, no prereq cycles, no orphans
-npm run build          # validate-graph + tsc --noEmit + static build to dist/
-npm run preview        # preview the production dist/ build locally
+npm run dev              # start local Vite dev server
+npm run validate:graph   # verify schema, edge IDs, no prereq cycles, no orphans
+npm run validate:content # verify KaTeX, #/topic/ links, DOM/quiz/drawer IDs, notation
+npm run validate         # run both validate:graph and validate:content
+npm run verify:code      # execute all R and Python code twins from live lessons
+npm run build            # validate + tsc --noEmit + static build to dist/
+npm run preview          # preview the production dist/ build locally
+npm run test:smoke       # headless Chromium smoke test against dist/ (--screenshots optional)
 ```
 
 ## Project Structure
@@ -34,6 +38,8 @@ npm run preview        # preview the production dist/ build locally
 visual-probability-stats/
 ├── docs/
 │   ├── PEDAGOGY.md              # Four Needham Rules & canonical 9-chapter track
+│   ├── NOTATION.md              # Canonical KaTeX notation & reference citations
+│   ├── AUTHORING.md             # Per-chapter PR workflow & editorial checklist
 │   ├── CURRICULUM_GAPS.md       # Living checklist of gaps & cross-domain bridges
 │   └── DECISIONS.md             # Architecture & design decision record (ADRs)
 ├── content/
@@ -50,8 +56,12 @@ visual-probability-stats/
 │   ├── components/              # SequentialRoadmap, Graph3D, LessonReader, VizStage, CommandPalette
 │   └── main.ts                  # Hash router & cached SPA shell
 ├── scripts/
-│   └── validate-graph.ts        # Graph schema & DAG integrity validator
+│   ├── validate-graph.ts        # Graph schema & DAG integrity validator
+│   ├── validate-content.ts      # KaTeX, internal links, DOM/quiz/drawer & notation validator
+│   ├── verify-code-twins.ts     # Executes R & Python code twins in isolated temp dirs
+│   └── smoke-test.ts            # Functional headless Chromium smoke test against dist/
 └── .github/workflows/
+    ├── ci.yml                   # PR build + headless Chromium smoke checks
     └── deploy-pages.yml         # Automated GitHub Pages build & deploy workflow
 ```
 

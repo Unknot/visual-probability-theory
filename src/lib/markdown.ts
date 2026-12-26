@@ -33,13 +33,58 @@ function unescapeTexEntities(s: string): string {
     .replaceAll('&amp;', '&');
 }
 
+const CODE_BLOCK_RE = /```[\s\S]*?```|<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>/gi;
+const DISPLAY_MATH_RE = /\$\$([\s\S]+?)\$\$/g;
+const INLINE_MATH_RE = /(^|[^\\$])\$([^\s$][^$\n]*?[^\s$]|[^\s$0-9])\$/g;
+
+export interface ExtractedMath {
+  tex: string;
+  displayMode: boolean;
+}
+
+/**
+ * Extracts inline $...$ TeX expressions from plain text using the exact same
+ * matching and currency-skip rules as `renderTextWithMath`.
+ */
+export function extractInlineMathExpressions(text: string): string[] {
+  const escaped = escapeHtmlText(text);
+  const out: string[] = [];
+  escaped.replace(INLINE_MATH_RE, (m, _lead: string, expr: string) => {
+    const trimmed = expr.trim();
+    if (/^\d[\d,.\s]*$/.test(trimmed)) return m;
+    out.push(unescapeTexEntities(trimmed));
+    return m;
+  });
+  return out;
+}
+
+/**
+ * Extracts display $$...$$ and inline $...$ TeX expressions from lesson
+ * Markdown while skipping fenced code, <pre>, and <code> blocks.
+ */
+export function extractLessonMathExpressions(md: string): ExtractedMath[] {
+  const out: ExtractedMath[] = [];
+  let prepared = md.replace(CODE_BLOCK_RE, ' ');
+  prepared = prepared.replace(DISPLAY_MATH_RE, (_m, expr: string) => {
+    out.push({ tex: expr.trim(), displayMode: true });
+    return ' ';
+  });
+  prepared.replace(INLINE_MATH_RE, (m, _lead: string, expr: string) => {
+    const trimmed = expr.trim();
+    if (/^\d[\d,.\s]*$/.test(trimmed)) return m;
+    out.push({ tex: trimmed, displayMode: false });
+    return m;
+  });
+  return out;
+}
+
 /**
  * HTML-escapes plain text and renders inline $...$ math expressions with KaTeX
  * (skipping plain currency amounts like $1,000).
  */
 export function renderTextWithMath(text: string): string {
   const escaped = escapeHtmlText(text);
-  return escaped.replace(/(^|[^\\$])\$([^\s$][^$\n]*?[^\s$]|[^\s$0-9])\$/g, (m, lead: string, expr: string) => {
+  return escaped.replace(INLINE_MATH_RE, (m, lead: string, expr: string) => {
     if (/^\d[\d,.\s]*$/.test(expr.trim())) return m;
     return `${lead}${renderInlineMath(unescapeTexEntities(expr.trim()), false)}`;
   });
@@ -55,21 +100,21 @@ export function renderLessonMarkdown(md: string): string {
   const token = (i: number) => `@@VP_BLOCK_${i}@@`;
 
   // Protect fenced code blocks and inline code from math substitution
-  let prepared = md.replace(/```[\s\S]*?```|<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>/gi, (m) => {
+  let prepared = md.replace(CODE_BLOCK_RE, (m) => {
     const id = protectedBlocks.length;
     protectedBlocks.push(m);
     return token(id);
   });
 
   // Render display math $$...$$
-  prepared = prepared.replace(/\$\$([\s\S]+?)\$\$/g, (_m, expr: string) => {
+  prepared = prepared.replace(DISPLAY_MATH_RE, (_m, expr: string) => {
     const id = protectedBlocks.length;
     protectedBlocks.push(`<div class="math-display">${renderInlineMath(expr.trim(), true)}</div>`);
     return token(id);
   });
 
   // Render inline math $...$ (avoid matching currency like $1,000 or $5)
-  prepared = prepared.replace(/(^|[^\\$])\$([^\s$][^$\n]*?[^\s$]|[^\s$0-9])\$/g, (_m, lead: string, expr: string) => {
+  prepared = prepared.replace(INLINE_MATH_RE, (_m, lead: string, expr: string) => {
     // Skip plain dollar numbers such as "$1,000"
     if (/^\d[\d,.\s]*$/.test(expr.trim())) return _m;
     const id = protectedBlocks.length;

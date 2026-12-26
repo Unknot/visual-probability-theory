@@ -46,3 +46,13 @@ This living log captures the principles and technical decisions shaping **Visual
 - **Cloudflare Pages** is the best upgrade target if traffic grows or PR previews become helpful: free tier offers **unlimited bandwidth**, faster global edge delivery, automatic branch/PR preview URLs, and painless custom domain DNS/HTTPS.
 - **Vercel** is also a clean zero-config alternative (great DX and PR previews) with a 100 GB/month Hobby bandwidth cap.
 - **Recommendation:** Start on **GitHub Pages** for zero-extra-account simplicity (already wired in CI), and move or mirror to **Cloudflare Pages** whenever you add a custom domain or want PR previews and unlimited bandwidth.
+
+## ADR-008 — Per-Chapter Workflow, Canonical Notation & Balanced Continuity Harness
+- **Decision:** Standardize ongoing authoring around:
+  1. **Per-chapter PRs** for new interactive essays, plus separate sweep PRs for cross-cutting changes ([AUTHORING.md](./AUTHORING.md)).
+  2. **Canonical notation contract** in [NOTATION.md](./NOTATION.md) using blackboard-bold `\mathbb{P}` / `\mathbb{E}` / `\mathbb{R}`, upright Roman operators (`\mathrm{Var}`, `\mathrm{Cov}`, `\mathrm{SD}`, `\mathrm{SE}`), `\mid`, natural `\log` with explicit `\log_2`/`\log_{10}` for bits/dB, and explicit convolution vs. CNN cross-correlation honesty.
+  3. **Balanced 3-layer continuity harness** (automate objective invariants; keep pedagogy/framing as a short PR checklist):
+     - **Build-time (`scripts/validate-content.ts`, wired into `npm run build`):** strict KaTeX parsing (`throwOnError: true`, `strict: 'warn'`) sharing extraction logic from `src/lib/markdown.ts`, `#/topic/...` link & `?path=` checks, `lesson.md` ↔ `toys.ts` DOM/quiz/drawer ID contracts, zero `.code-panel-placeholder` blocks on live chapters, unambiguous notation lints, and a non-blocking multi-path prerequisite report.
+     - **Executable code twins (`scripts/verify-code-twins.ts` / `npm run verify:code`):** runs every R and Python snippet from live `lesson.md` drawers in isolated temp dirs (`pdf(NULL)` for R, `MPLBACKEND=Agg` for Python).
+     - **Functional browser smoke test (`scripts/smoke-test.ts` / `npm run test:smoke`):** headless Chromium (`playwright-core`) against `./dist` verifying `#/`, `#/graph`, and all live essays in desktop Light/Dark (`1280×800`) and mobile (`360×740`) for zero `pageerror`, zero `console.error`, zero `.katex-error`, non-zero canvases, and no horizontal overflow — intentionally omitting flaky pixel-diff baselines.
+- **Why:** Catches silent KaTeX errors, broken links/IDs, stale placeholders, broken code snippets, and runtime/layout regressions immediately while avoiding brittle regex checks on prose or flaky canvas screenshot diffs.

@@ -50,8 +50,8 @@ const BAYES_PRESETS: Record<string, { pd: number; sens: number; fpr: number }> =
 };
 
 const QUIZ_EXPLANATIONS: Record<string, string> = {
-  b: 'Independence means crossing the wall of $A$ does not change the conditional height of $B$: $P(B \\mid A) = P(B \\mid \\text{not } A)$. Disjoint events (zero overlap) are actually maximally dependent—if $A$ happens, $B$ becomes impossible!',
-  c: 'On a 1% rare disease, doubling the false-alarm rate from 5% to 10% nearly doubles the huge False Positive pool ($4.95\\% \\to 9.90\\%$) while True Positives stay at $0.95\\%$. That drops $P(D \\mid +)$ from $16.1\\%$ down to $8.8\\%$—even though sensitivity never budged!',
+  b: 'Independence means crossing the wall of $A$ does not change the conditional height of $B$: $\\mathbb{P}(B \\mid A) = \\mathbb{P}(B \\mid \\text{not } A)$. Disjoint events (zero overlap) are actually maximally dependent—if $A$ happens, $B$ becomes impossible!',
+  c: 'On a 1% rare disease, doubling the false-alarm rate from 5% to 10% nearly doubles the huge False Positive pool ($4.95\\% \\to 9.90\\%$) while True Positives stay at $0.95\\%$. That drops $\\mathbb{P}(D \\mid +)$ from $16.1\\%$ down to $8.8\\%$—even though sensitivity never budged!',
 };
 
 interface Dart {
@@ -269,8 +269,8 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     sqEq.innerHTML =
-      `<div class="eq-bridge-row">${renderInlineMath(`P(A \\cup B) = P(A) + P(B) - P(A \\cap B) = ${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} - ${m.pAB.toFixed(3)} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Independence</span>${renderInlineMath(`P(A \\cap B) = \\mathbf{${m.pAB.toFixed(3)}} \\quad\\text{vs.}\\quad P(A)\\cdot P(B) = \\mathbf{${(m.pA * m.pB).toFixed(3)}}`, false)}` +
+      `<div class="eq-bridge-row">${renderInlineMath(`\\mathbb{P}(A \\cup B) = \\mathbb{P}(A) + \\mathbb{P}(B) - \\mathbb{P}(A \\cap B) = ${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} - ${m.pAB.toFixed(3)} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Independence</span>${renderInlineMath(`\\mathbb{P}(A \\cap B) = \\mathbf{${m.pAB.toFixed(3)}} \\quad\\text{vs.}\\quad \\mathbb{P}(A)\\cdot \\mathbb{P}(B) = \\mathbf{${(m.pA * m.pB).toFixed(3)}}`, false)}` +
       (m.isIndep ? ' <span style="color:var(--c-teal);font-weight:700">(match!)</span>' : '') +
       `</div>`;
   }
@@ -475,8 +475,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const areaTex =
       numPosTests === 1
-        ? `\\displaystyle P(D \\mid +) = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}} = \\frac{${(b.pD * 100).toFixed(1)}\\% \\times ${(b.sens * 100).toFixed(1)}\\%}{${(b.TP * 100).toFixed(2)}\\% + ${(b.FP * 100).toFixed(2)}\\%} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`
-        : `\\displaystyle P(D \\mid ${numPosTests}\\times{+}) = \\frac{p_D\\cdot\\mathrm{sens}^{${numPosTests}}}{p_D\\cdot\\mathrm{sens}^{${numPosTests}} + (1-p_D)\\cdot\\mathrm{fpr}^{${numPosTests}}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`;
+        ? `\\displaystyle \\mathbb{P}(D \\mid +) = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}} = \\frac{${(b.pD * 100).toFixed(1)}\\% \\times ${(b.sens * 100).toFixed(1)}\\%}{${(b.TP * 100).toFixed(2)}\\% + ${(b.FP * 100).toFixed(2)}\\%} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`
+        : `\\displaystyle \\mathbb{P}(D \\mid ${numPosTests}\\times{+}) = \\frac{p_D\\cdot\\mathrm{sens}^{${numPosTests}}}{p_D\\cdot\\mathrm{sens}^{${numPosTests}} + (1-p_D)\\cdot\\mathrm{fpr}^{${numPosTests}}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`;
     const fmtDbTex = (v: number) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1)}\\text{ dB}`;
     const dbTex = `e = ${fmtDbTex(b.priorDb)} + ${numPosTests}\\times(${fmtDbTex(b.stepDb)}) = \\mathbf{${fmtDbTex(b.postDb)}}`;
     bayesEq.innerHTML =

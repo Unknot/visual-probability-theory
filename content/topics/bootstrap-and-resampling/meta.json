@@ -7,7 +7,7 @@
   "metaphor": "Cloning your sample into an urn",
   "summary": "When formulas break on medians, ratios, or skewed small samples, turn the observed dataset into a stand-in universe and draw thousands of resamples with replacement.",
   "signatureVisual": "Observed sample urn pouring animated resamples into a live bootstrap histogram",
-  "keyFormula": "\\hat{\\theta}^*_{(b)} = T(X^*_{(b)}), \\quad \\widehat{\\mathrm{SE}}_{\\mathrm{boot}} = \\mathrm{sd}(\\hat{\\theta}^*)",
+  "keyFormula": "\\hat{\\theta}^*_{(b)} = T(X^*_{(b)}), \\quad \\widehat{\\mathrm{SE}}_{\\mathrm{boot}} = \\mathrm{SD}(\\hat{\\theta}^*)",
   "tags": [
     "bootstrap",
     "resampling",

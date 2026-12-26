@@ -412,7 +412,7 @@ export function mountToys(root: HTMLElement): () => void {
     const pairTerms = pairs.map((p) => `(${p.x}, ${p.y})`).join(' + ');
     diceEq.innerHTML =
       `<div class="eq-bridge-row"><span class="eq-bridge-tag">Diagonal</span>${renderInlineMath(`x + y = ${diceS}`, false)}<span>(${pairs.length} cell${pairs.length === 1 ? '' : 's'}: ${pairTerms})</span></div>` +
-      `<div class="eq-bridge-row">${renderInlineMath(`\\displaystyle P(X+Y=${diceS}) = \\sum_{x+y=${diceS}} P(X=x)\\,P(Y=${diceS}-x) = \\mathbf{${activeProb.toFixed(4)}}`, false)}<span style="color:var(--muted)">(${(activeProb * 100).toFixed(2)}%)</span></div>`;
+      `<div class="eq-bridge-row">${renderInlineMath(`\\displaystyle \\mathbb{P}(X+Y=${diceS}) = \\sum_{x+y=${diceS}} \\mathbb{P}(X=x)\\,\\mathbb{P}(Y=${diceS}-x) = \\mathbf{${activeProb.toFixed(4)}}`, false)}<span style="color:var(--muted)">(${(activeProb * 100).toFixed(2)}%)</span></div>`;
   }
 
   slDiceS.addEventListener('input', () => {

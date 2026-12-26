@@ -8,7 +8,7 @@
   "metaphor": "Traffic valves: forks, chains & colliders",
   "summary": "Distinguish the three fundamental causal triads interactively: conditioning blocks forks (confounders) and chains (mediators), yet blasts open colliders to invent fake correlations.",
   "signatureVisual": "Interactive 3-node fork/chain/collider flow simulator showing conditioning toggles",
-  "keyFormula": "P(Y\\mid \\mathrm{do}(X)) = \\sum_z P(Y\\mid X,Z=z)\\,P(Z=z)",
+  "keyFormula": "\\mathbb{P}(Y\\mid \\mathrm{do}(X)) = \\sum_z \\mathbb{P}(Y\\mid X,Z=z)\\,\\mathbb{P}(Z=z)",
   "tags": [
     "causality",
     "dag",

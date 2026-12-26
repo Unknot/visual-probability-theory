@@ -2,18 +2,17 @@
 
 A living checklist tracking what is **live**, what is **planned** from the core 9-chapter track, and where **essential probability, statistics, ML, and causal-inference bridges** still need interactive essays.
 
+> **Single Source of Truth:** Canonical `live` / `planned` status lives in `content/topics/*/meta.json` (verified by `npm run validate`). Use this document for editorial notes and the backlog of missing essays and cross-cutting upgrades.
+
 ---
 
 ## Core Probability & Inference Track (9 Chapters)
 
 - [x] **Probability as Area & Conditioning as Scissors** (`area-and-scissors`) — Unit square, independence wall, Bayes scissors, Monte Carlo dartboard.
-  - *Future polish:* Add Python twin tab alongside base R.
 - [ ] **Random Variables as Mass & Expectation as a Balance Beam** (`expectation-balance-beam`) — Draggable weights, fulcrum `E[X]`, moment of inertia `Var(X)`, Pythagorean SD addition.
 - [ ] **The Zoo Isn't Random: Stories Behind the Classic Distributions** (`distribution-stories`) — Unified Binomial → Poisson → Exponential → Gamma timeline; Normal vs. Logistic twin bells.
 - [x] **What Really Is a Convolution? (Dice to CLT)** (`convolution-and-clt`) — Anti-diagonal dice grid, Flip & Slide vs. Stamp & Stack lab, live Monte Carlo CLT + Cauchy failure.
-  - *Future polish:* Add Python (`numpy.convolve`) twin tab.
 - [x] **The Law of Large Numbers & the CLT Microscope** (`lln-and-clt`) — 12 running averages (+ Cauchy), exact wide-angle LLN vs. `√n×` CLT microscope, `4×` square-root tax.
-  - *Future polish:* Add Python (`scipy.stats` / `numpy`) twin tab.
 - [ ] **The Periodic Table of Limit Laws** (`periodic-table-limit-laws`) — Add (α-stable), Max (Gumbel / Fréchet / Weibull, difference of Gumbels = Logistic), Multiply (Log-Normal), ergodic mixing preview.
 - [ ] **Turning Probability Backwards: Likelihood, Surprise & Information** (`likelihood-and-surprise`) — Perpendicular 2D surface slices, bankruptcy surprise `−log p` vs. `(1−p)²`, quadratic peak zoom.
 - [ ] **Uncertainty in Estimates: Interval Rainstorms & Permutation Shuffles** (`interval-rainstorms-and-shuffles`) — 100 falling CI nets, live label-shuffling permutation null, visual heavy-tailed `t`.
@@ -72,6 +71,6 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 ## Cross-Cutting Platform Backlog
 
-- [ ] Add tabbed `R | Python` code twin content to all 3 live chapters (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`).
+- [x] Add tabbed `R | Python` code twin content to all 3 live chapters (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`).
 - [ ] Add interactive KaTeX hover-highlight cross-links between formula symbols and canvas regions.
 - [ ] Author full interactive essays for Ch. 2 (`expectation-balance-beam`) and Ch. 3 (`distribution-stories`) in Phase 2.

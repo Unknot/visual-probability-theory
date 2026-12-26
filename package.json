@@ -6,10 +6,14 @@
   "description": "Visual Probability Theory & Statistics — an intuition-first interactive platform for Probability, Statistics, Machine Learning, and Data Science.",
   "scripts": {
     "dev": "vite",
-    "build": "npm run validate:graph && tsc --noEmit && vite build",
+    "build": "npm run validate && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "validate:graph": "tsx scripts/validate-graph.ts"
+    "validate:graph": "tsx scripts/validate-graph.ts",
+    "validate:content": "tsx scripts/validate-content.ts",
+    "validate": "npm run validate:graph && npm run validate:content",
+    "verify:code": "tsx scripts/verify-code-twins.ts",
+    "test:smoke": "tsx scripts/smoke-test.ts"
   },
   "dependencies": {
     "3d-force-graph": "^1.79.0",
@@ -20,6 +24,7 @@
     "@types/katex": "^0.16.7",
     "@types/node": "^22.15.0",
     "@types/three": "^0.181.0",
+    "playwright-core": "^1.66.1",
     "three": "^0.188.0",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",

@@ -8,7 +8,7 @@
   "metaphor": "Unit square & scissors",
   "summary": "See independence as a flat horizontal roof inside a 1×1 square, cut away impossible outcomes with animated Bayes scissors, and test exact areas with a Monte Carlo dartboard.",
   "signatureVisual": "Unit-square independence wall (5 real-world examples), Bayes scissor cut, Monte Carlo dartboard",
-  "keyFormula": "P(D \\mid +) = \\frac{P(D)\\,P(+\\mid D)}{P(D)\\,P(+\\mid D) + P(D^c)\\,P(+\\mid D^c)}",
+  "keyFormula": "\\mathbb{P}(D \\mid +) = \\frac{\\mathbb{P}(D)\\,\\mathbb{P}(+\\mid D)}{\\mathbb{P}(D)\\,\\mathbb{P}(+\\mid D) + \\mathbb{P}(D^c)\\,\\mathbb{P}(+\\mid D^c)}",
   "tags": [
     "probability",
     "unit-square",

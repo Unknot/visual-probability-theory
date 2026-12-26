@@ -82,7 +82,13 @@ abline(h = 0.5, lty = 2, col = "#D95F02", lwd = 2)</code></pre>
     </div>
     <div role="tabpanel" aria-labelledby="ll-1-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python (<code>numpy</code>) twin coming soon &mdash; R tab holds the exact running-mean script.</div>
+<pre><code>import numpy as np, matplotlib.pyplot as plt
+rng = np.random.default_rng(7); n = 600
+x = rng.integers(0, 2, size=n)                 # Fair Coin (mu = 0.5)
+running_mean = np.cumsum(x) / np.arange(1, n + 1)
+plt.plot(np.arange(1, n + 1), running_mean, color="#1F78B4")
+plt.axhline(0.5, linestyle="--", color="#D95F02", linewidth=2)
+plt.ylim(0, 1); plt.xlabel("Sample size (n)"); plt.ylabel("Running mean")</code></pre>
       </div>
     </div>
   </details>
@@ -163,7 +169,15 @@ curve(dnorm(x), add = TRUE, col = "#D95F02", lwd = 2, lty = 2)</code></pre>
     </div>
     <div role="tabpanel" aria-labelledby="ll-2-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python twin coming soon &mdash; R tab holds the side-by-side microscope simulation.</div>
+<pre><code>import numpy as np, matplotlib.pyplot as plt
+rng = np.random.default_rng(1); n = 40
+xbar = rng.exponential(1.0, (30_000, n)).mean(axis=1)  # mu = 1, sigma = 1
+z    = (xbar - 1) / (1 / np.sqrt(n))                   # sqrt(n) microscope!
+fig, ax = plt.subplots(1, 2, figsize=(8, 3))
+ax[0].hist(xbar, bins=50, density=True); ax[0].set_xlim(0, 3); ax[0].set_title("LLN")
+ax[1].hist(z, bins=50, density=True); ax[1].set_xlim(-4, 4); ax[1].set_title("CLT")
+xs = np.linspace(-4, 4, 200)
+ax[1].plot(xs, np.exp(-0.5 * xs**2) / np.sqrt(2 * np.pi), "--", color="#D95F02")</code></pre>
       </div>
     </div>
   </details>
@@ -227,7 +241,11 @@ data.frame(n = ns, exact_SE = 1 / sqrt(ns), sim_SE = round(sim_se, 3),
     </div>
     <div role="tabpanel" aria-labelledby="ll-3-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python twin coming soon &mdash; R tab verifies the <code>1 / sqrt(n)</code> tax directly.</div>
+<pre><code>import numpy as np
+rng = np.random.default_rng(42)
+for n in [25, 100, 400, 1600]:
+    sim_se = rng.normal(size=(5000, n)).mean(axis=1).std()
+    print(f"n={n:4d}  exact_SE={1/np.sqrt(n):.3f}  sim_SE={sim_se:.3f}  2SE={2/np.sqrt(n):.3f}")</code></pre>
       </div>
     </div>
   </details>

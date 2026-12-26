@@ -190,8 +190,11 @@ export class LessonReader {
         bodyEl.querySelectorAll<HTMLAnchorElement>('a[href^="#/topic/"]').forEach((a) => {
           a.addEventListener('click', (ev) => {
             ev.preventDefault();
-            const target = a.getAttribute('href')?.replace('#/topic/', '');
-            if (target) this.cb.onOpenTopic(target);
+            const raw = a.getAttribute('href')?.slice('#/topic/'.length) ?? '';
+            const [slugPart, queryPart = ''] = raw.split('?');
+            const target = decodeURIComponent(slugPart);
+            const linkPath = new URLSearchParams(queryPart).get('path') ?? undefined;
+            if (target) this.cb.onOpenTopic(target, linkPath);
           });
         });
         if (toyMod?.mountToys) {

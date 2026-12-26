@@ -8,7 +8,7 @@
   "metaphor": "Collapsing two tilted bars into one average",
   "summary": "Watch a winning trend inside every subgroup flip completely backwards when pooled across unequally sized unit-square slabs—and see why geometry alone cannot pick the right number without causality.",
   "signatureVisual": "Animated pooled-vs-stratified unit square and regression cloud reversal",
-  "keyFormula": "P(Y\\mid X) = \\sum_z P(Y\\mid X,Z=z)\\,P(Z=z\\mid X)",
+  "keyFormula": "\\mathbb{P}(Y\\mid X) = \\sum_z \\mathbb{P}(Y\\mid X,Z=z)\\,\\mathbb{P}(Z=z\\mid X)",
   "tags": [
     "simpsons-paradox",
     "confounding",

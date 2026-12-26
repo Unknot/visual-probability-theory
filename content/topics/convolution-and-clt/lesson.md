@@ -48,7 +48,7 @@
   <div class="aha-box">
     <span class="aha-label">The Minus Sign Mystery, Solved</span>
     The discrete convolution formula
-    $P(X + Y = s) = \sum_x P(X = x) \cdot P(Y = s - x)$
+    $\mathbb{P}(X + Y = s) = \sum_x \mathbb{P}(X = x) \cdot \mathbb{P}(Y = s - x)$
     isn't doing anything exotic. It is just <strong>walking down the diagonal stripe</strong>
     where $x + y = s$ and adding up the probabilities of the cells it crosses.
     The minus sign in $s - x$ simply enforces <em>&ldquo;if $x$ goes up, $y$ must go
@@ -78,7 +78,12 @@ round(sum_probs, 4)                            # peaks at s = 7: 0.1667 (6/36)</
     </div>
     <div role="tabpanel" aria-labelledby="cv-1-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python (<code>numpy.convolve</code>) twin coming soon &mdash; R tab holds the exact discrete convolution snippet.</div>
+<pre><code>import numpy as np
+p1 = np.full(6, 1 / 6)                         # Fair Die 1 (faces 1..6)
+p2 = np.full(6, 1 / 6)                         # Fair Die 2 (faces 1..6)
+sum_probs = np.convolve(p1, p2)                # auto-flips p2 (unlike R!)
+print(dict(zip(range(2, 13), np.round(sum_probs, 4).tolist())))
+# peaks at s = 7: 0.1667 (6/36)</code></pre>
       </div>
     </div>
   </details>
@@ -163,7 +168,13 @@ plot(s, fg, type = "l", xlim = c(-3, 3), ylab = "(f * g)(s)")</code></pre>
     </div>
     <div role="tabpanel" aria-labelledby="cv-2-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python twin coming soon &mdash; R tab holds the exact numerical continuous convolution.</div>
+<pre><code>import numpy as np, matplotlib.pyplot as plt
+dx = 0.02; x = np.arange(-4, 4 + dx / 2, dx)
+f  = np.where(np.abs(x) &lt;= 1, 0.5, 0.0)        # Box on [-1, 1], area = 1
+g  = np.where(np.abs(x) &lt;= 1, 0.5, 0.0)        # Second Box on [-1, 1], area = 1
+fg = np.convolve(f, g) * dx                    # exact triangle on [-2, 2]!
+s  = np.linspace(-8, 8, len(fg))
+plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
       </div>
     </div>
   </details>
@@ -257,7 +268,14 @@ c(mean = mean(z), sd = sd(z))                 # approx mean = 0, sd = 1</code></
     </div>
     <div role="tabpanel" aria-labelledby="cv-3-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python (<code>numpy</code> / <code>scipy</code>) twin coming soon &mdash; R tab holds the verified CLT simulation.</div>
+<pre><code>import numpy as np, matplotlib.pyplot as plt
+rng = np.random.default_rng(123); n = 16
+# Try rng.uniform(-np.sqrt(3), np.sqrt(3), (50_000, n)) [Box]
+z = (rng.exponential(1.0, (50_000, n)) - 1).sum(axis=1) / np.sqrt(n)
+plt.hist(z, bins=60, density=True, alpha=0.7)
+xs = np.linspace(-4, 4, 200)
+plt.plot(xs, np.exp(-0.5 * xs**2) / np.sqrt(2 * np.pi), "--", color="#D95F02")
+print(f"mean={z.mean():.3f}, sd={z.std():.3f}")  # approx mean = 0, sd = 1</code></pre>
       </div>
     </div>
   </details>
@@ -287,7 +305,7 @@ c(mean = mean(z), sd = sd(z))                 # approx mean = 0, sd = 1</code></
 
   <div class="quiz-card" data-answer="a">
     <p class="quiz-q">
-      2. In the discrete sum formula $P(X + Y = s) = \sum_x P(X = x)\,P(Y = s - x)$,
+      2. In the discrete sum formula $\mathbb{P}(X + Y = s) = \sum_x \mathbb{P}(X = x)\,\mathbb{P}(Y = s - x)$,
       why does the minus sign appear inside $s - x$?
     </p>
     <div class="quiz-options">

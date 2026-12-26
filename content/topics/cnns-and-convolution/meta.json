@@ -5,7 +5,7 @@
   "category": "ml-and-optimization",
   "status": "planned",
   "metaphor": "Sliding stencil across a pixel mosaic",
-  "summary": "Carry the exact Stamp & Stack mental model from Chapter 4 into 2D images: swap blur kernels for edge detectors and watch activation maps light up where local patterns match.",
+  "summary": "Carry the exact Stamp & Stack mental model from Convolution & the CLT into 2D images (noting CNN layers compute unflipped cross-correlation): swap blur kernels for edge detectors and watch activation maps light up where local patterns match.",
   "signatureVisual": "Interactive 2D pixel grid with draggable 3×3 blur, sharpen, and Sobel edge kernels",
   "keyFormula": "(I * K)[i,j] = \\sum_{u,v} I[i+u,j+v]\\,K[u,v]",
   "tags": [

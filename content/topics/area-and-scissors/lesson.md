@@ -6,9 +6,9 @@
     it, and its <strong>probability</strong> is its area.
   </p>
   <p>
-    Paint Event $A$ as a vertical slab of width $P(A)$ on the left. Now
-    paint Event $B$ across the square—with height $P(B \mid A)$ inside
-    $A$ and height $P(B \mid \text{not } A)$ outside $A$. Drag the sliders
+    Paint Event $A$ as a vertical slab of width $\mathbb{P}(A)$ on the left. Now
+    paint Event $B$ across the square—with height $\mathbb{P}(B \mid A)$ inside
+    $A$ and height $\mathbb{P}(B \mid \text{not } A)$ outside $A$. Drag the sliders
     below and watch the wall between $A$ and $\text{not } A$:
   </p>
 
@@ -40,15 +40,15 @@
     </div>
     <div class="viz-controls">
       <div class="control-item">
-        <div class="control-label"><span>Width $P(A)$</span><span class="control-val" id="val-pa">0.30</span></div>
+        <div class="control-label"><span>Width $\mathbb{P}(A)$</span><span class="control-val" id="val-pa">0.30</span></div>
         <input id="sl-pa" type="range" min="0.10" max="0.90" step="0.01" value="0.30" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>Height $P(B \mid A)$</span><span class="control-val" id="val-pba">0.85</span></div>
+        <div class="control-label"><span>Height $\mathbb{P}(B \mid A)$</span><span class="control-val" id="val-pba">0.85</span></div>
         <input id="sl-pba" type="range" min="0.00" max="0.95" step="0.01" value="0.85" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>Height $P(B \mid \text{not } A)$</span><span class="control-val" id="val-pbna">0.10</span></div>
+        <div class="control-label"><span>Height $\mathbb{P}(B \mid \text{not } A)$</span><span class="control-val" id="val-pbna">0.10</span></div>
         <input id="sl-pbna" type="range" min="0.00" max="0.95" step="0.01" value="0.10" />
       </div>
     </div>
@@ -59,9 +59,9 @@
     <span class="aha-label">The Visual Definition of Independence</span>
     Events $A$ and $B$ are <strong>independent</strong> precisely when
     there is <strong>no step</strong> in the roof of $B$ as you cross the wall of
-    $A$: $P(B \mid A) = P(B \mid \text{not } A)$. Learning that you landed inside
+    $A$: $\mathbb{P}(B \mid A) = \mathbb{P}(B \mid \text{not } A)$. Learning that you landed inside
     $A$ does not raise or lower the ceiling of $B$—and the overlap rectangle
-    immediately has area $\text{width} \times \text{height} = P(A) \cdot P(B)$.
+    immediately has area $\text{width} \times \text{height} = \mathbb{P}(A) \cdot \mathbb{P}(B)$.
   </div>
 
   <div class="principles">
@@ -81,17 +81,17 @@
     </div>
     <div class="principle-card">
       <strong style="color: var(--c-purple);">Dependent, Yet Symmetric</strong>
-      <span><strong>Urn (No Replacement):</strong> Drawing Red first lowers Draw 2 from 44% to 33% (dependent!), yet <em>before</em> peeking at Draw 1, total $P(\text{Draw 2 Red})$ is still 40% &mdash; what E.&nbsp;T. Jaynes calls <em>exchangeability</em>.</span>
+      <span><strong>Urn (No Replacement):</strong> Drawing Red first lowers Draw 2 from 44% to 33% (dependent!), yet <em>before</em> peeking at Draw 1, total $\mathbb{P}(\text{Draw 2 Red})$ is still 40% &mdash; what E.&nbsp;T. Jaynes calls <em>exchangeability</em>.</span>
     </div>
   </div>
 
   <p>
-    Notice the union rule too: if you simply added $P(A) + P(B)$, you would paint
-    the dark overlap rectangle <strong>twice</strong>. Subtracting $P(A \cap B)$
+    Notice the union rule too: if you simply added $\mathbb{P}(A) + \mathbb{P}(B)$, you would paint
+    the dark overlap rectangle <strong>twice</strong>. Subtracting $\mathbb{P}(A \cap B)$
     once is literally scraping off the second coat of paint:
   </p>
 
-  $$P(A \cup B) = P(A) + P(B) - P(A \cap B)$$
+  $$\mathbb{P}(A \cup B) = \mathbb{P}(A) + \mathbb{P}(B) - \mathbb{P}(A \cap B)$$
 
   <p>
     And why aren&rsquo;t these sum and product rules arbitrary textbook axioms? In 1946,
@@ -123,7 +123,13 @@ c(P_A = mean(A), P_B = mean(B),
     </div>
     <div role="tabpanel" aria-labelledby="as-1-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python (<code>numpy</code>) twin coming soon &mdash; this drawer is ready for tabbed <code>R | Python</code> examples as the ML &amp; Data Science tracks expand.</div>
+<pre><code>import numpy as np
+rng = np.random.default_rng(1); n = 200_000
+A = rng.random(n) &lt; 0.40                       # left slab: width P(A)
+B = np.where(A, rng.random(n) &lt; 0.70,          # height inside A: P(B | A)
+                rng.random(n) &lt; 0.25)          # height outside A: P(B | not A)
+print(f"P(A)={A.mean():.4f} P(B)={B.mean():.4f} P(A&amp;B)={(A&amp;B).mean():.4f}")
+print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.4f}")</code></pre>
       </div>
     </div>
   </details>
@@ -146,7 +152,7 @@ c(P_A = mean(A), P_B = mean(B),
     <li><strong>Ask what share of the surviving positive area</strong> is actually $D$.</li>
   </ol>
 
-  $$P(D \mid +) = \frac{P(D)\,P(+ \mid D)}{P(D)\,P(+ \mid D) + P(\text{not } D)\,P(+ \mid \text{not } D)}$$
+  $$\mathbb{P}(D \mid +) = \frac{\mathbb{P}(D)\,\mathbb{P}(+ \mid D)}{\mathbb{P}(D)\,\mathbb{P}(+ \mid D) + \mathbb{P}(\text{not } D)\,\mathbb{P}(+ \mid \text{not } D)}$$
 
   <div class="viz-stage">
     <div class="viz-header">
@@ -178,15 +184,15 @@ c(P_A = mean(A), P_B = mean(B),
     </div>
     <div class="viz-controls">
       <div class="control-item">
-        <div class="control-label"><span>Base Rate $P(D)$</span><span class="control-val" id="val-pd">1.0%</span></div>
+        <div class="control-label"><span>Base Rate $\mathbb{P}(D)$</span><span class="control-val" id="val-pd">1.0%</span></div>
         <input id="sl-pd" type="range" min="0.5" max="50" step="0.1" value="1.0" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>Sensitivity $P(+ \mid D)$</span><span class="control-val" id="val-sens">95.0%</span></div>
+        <div class="control-label"><span>Sensitivity $\mathbb{P}(+ \mid D)$</span><span class="control-val" id="val-sens">95.0%</span></div>
         <input id="sl-sens" type="range" min="50" max="99.9" step="0.1" value="95.0" />
       </div>
       <div class="control-item">
-        <div class="control-label"><span>False Alarm $P(+ \mid \text{not } D)$</span><span class="control-val" id="val-fpr">5.0%</span></div>
+        <div class="control-label"><span>False Alarm $\mathbb{P}(+ \mid \text{not } D)$</span><span class="control-val" id="val-fpr">5.0%</span></div>
         <input id="sl-fpr" type="range" min="0.5" max="30" step="0.1" value="5.0" />
       </div>
     </div>
@@ -218,7 +224,7 @@ c(P_A = mean(A), P_B = mean(B),
     because probability lives in <strong>our state of information $I$</strong>, not painted
     physically onto the patient (what Jaynes called the <em>Mind Projection Fallacy</em>).
     Writing odds in <strong>decibels</strong> turns repeated Bayes updating into plain addition:
-    $$e(D \mid +) = e(D) + 10\log_{10}\frac{P(+ \mid D)}{P(+ \mid \text{not } D)}$$
+    $$e(D \mid +) = e(D) + 10\log_{10}\frac{\mathbb{P}(+ \mid D)}{\mathbb{P}(+ \mid \text{not } D)}$$
     On <strong>Medical (1%)</strong>, every independent positive test adds the exact same
     $+12.8\text{ dB}$ step. Click <strong>+1 Positive Test</strong> above to climb
     straight out of the $-20.0\text{ dB}$ hole ($-7.2\text{ dB} \to +5.6\text{ dB} \to +18.4\text{ dB}$).
@@ -247,7 +253,14 @@ prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (
     </div>
     <div role="tabpanel" aria-labelledby="as-2-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python twin coming soon &mdash; switch back to the R tab to run the exact area-ratio calculation.</div>
+<pre><code>import math
+p_D, sens, fpr = 0.01, 0.95, 0.05
+TP = p_D * sens                                # surviving true-positive area
+FP = (1 - p_D) * fpr                           # surviving false-positive area
+P_D_given_pos = TP / (TP + FP)                 # 0.1610 (16.1%)
+prior_dB = 10 * math.log10(p_D / (1 - p_D))    # -20.0 dB base-rate hole
+step_dB  = 10 * math.log10(sens / fpr)         # +12.8 dB per positive test
+print(f"P(D|+)={P_D_given_pos:.4f}, 1 test={prior_dB + step_dB:.1f} dB")</code></pre>
       </div>
     </div>
   </details>
@@ -260,7 +273,7 @@ prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (
     throwing blindfolded darts uniformly onto the exact same unit square from Section 1.2.
     Because every spot is equally likely, the <strong>fraction of positive darts that land in
     the True Positive strip</strong> must settle onto the exact geometric ratio
-    $P(D \mid +)$.
+    $\mathbb{P}(D \mid +)$.
   </p>
   <p>
     This dartboard is synced live with your sliders above—adjust the Base Rate or False
@@ -288,7 +301,7 @@ prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (
   </div>
 
   <p>
-    Notice how wildly $\widehat{P}(D \mid +)$ jumps during the first few dozen darts
+    Notice how wildly $\widehat{\mathbb{P}}(D \mid +)$ jumps during the first few dozen darts
     (especially when $D$ is rare and positive hits trickle in slowly!), then tightens
     calmly onto the dashed theoretical line as the sample grows. That shrinking wobble foreshadows
     <a href="#/topic/convolution-and-clt">Convolution &amp; the CLT</a> and the
@@ -314,7 +327,13 @@ mean(D[pos])                                  # filter to (+) darts, take share 
     </div>
     <div role="tabpanel" aria-labelledby="as-3-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-        <div class="code-panel-placeholder">Python (<code>numpy</code>) twin coming soon &mdash; R tab holds the verified Monte Carlo simulation.</div>
+<pre><code>import numpy as np
+rng = np.random.default_rng(42); n = 50_000
+p_D, sens, fpr = 0.01, 0.95, 0.05
+D   = rng.random(n) &lt; p_D                      # x-coordinate: true status
+pos = np.where(D, rng.random(n) &lt; sens,        # y-coordinate inside D
+                  rng.random(n) &lt; fpr)         # y-coordinate outside D
+print(f"MC={D[pos].mean():.4f} Exact={(p_D*sens)/(p_D*sens+(1-p_D)*fpr):.4f}")</code></pre>
       </div>
     </div>
   </details>
@@ -334,13 +353,13 @@ mean(D[pos])                                  # filter to (+) darts, take share 
     </p>
     <div class="quiz-options">
       <button type="button" class="quiz-opt" data-choice="a">
-        The two events have the exact same total area: $P(A) = P(B)$.
+        The two events have the exact same total area: $\mathbb{P}(A) = \mathbb{P}(B)$.
       </button>
       <button type="button" class="quiz-opt" data-choice="b">
         The top edge of $B$ runs straight across the wall of $A$ with no step up or down.
       </button>
       <button type="button" class="quiz-opt" data-choice="c">
-        Events $A$ and $B$ do not overlap at all ($P(A \cap B) = 0$).
+        Events $A$ and $B$ do not overlap at all ($\mathbb{P}(A \cap B) = 0$).
       </button>
     </div>
     <div class="quiz-feedback"></div>
@@ -350,7 +369,7 @@ mean(D[pos])                                  # filter to (+) darts, take share 
     <p class="quiz-q">
       2. On the rare <strong>Medical (1%)</strong> preset (95% sensitivity, 5% false alarm),
       suppose a cheaper lab kit accidentally <strong>doubles the false-alarm rate</strong>
-      from 5% to 10%. Roughly what happens to $P(D \mid +)$?
+      from 5% to 10%. Roughly what happens to $\mathbb{P}(D \mid +)$?
     </p>
     <div class="quiz-options">
       <button type="button" class="quiz-opt" data-choice="a">

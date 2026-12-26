@@ -6,7 +6,7 @@
   "status": "planned",
   "hub": true,
   "metaphor": "Seesaw & spinning inertia",
-  "summary": "Attach numerical weights to the unit square: E[X] is the exact fulcrum where the beam balances, Var(X) is rotational inertia, and independent SDs add like Pythagoras.",
+  "summary": "Attach numerical weights to the unit square: $\\mathbb{E}[X]$ is the exact fulcrum where the beam balances, $\\mathrm{Var}(X)$ is rotational inertia, and independent SDs add like Pythagoras.",
   "signatureVisual": "Draggable mass blocks balancing on a fulcrum; visual Pythagorean variance additivity",
   "keyFormula": "\\mathbb{E}[X] = \\sum x_i p_i, \\quad \\mathrm{Var}(X+Y) = \\mathrm{Var}(X) + \\mathrm{Var}(Y)",
   "tags": [
