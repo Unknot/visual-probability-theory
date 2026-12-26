@@ -3,7 +3,7 @@
   "title": "Turning Probability Backwards: Likelihood, Surprise & Information",
   "shortTitle": "Likelihood & Surprise",
   "category": "information-and-likelihood",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Fixed data vs. sliding curve; bankruptcy penalty",
   "summary": "Slice one 2D surface in perpendicular directions (Probability vs. Likelihood), feel −log p as bankruptcy surprise, see why identical data yields the exact same likelihood regardless of stopping rule (Likelihood Principle), and zoom into smooth log-likelihood peaks to watch Normal bells appear.",
