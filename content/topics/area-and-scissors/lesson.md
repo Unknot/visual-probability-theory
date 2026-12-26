@@ -218,7 +218,11 @@ c(P_A = mean(A), P_B = mean(B),
     on <strong>Medical (1%)</strong>, every independent positive test adds the exact same
     <code>+12.8 dB</code> step. Click <strong>+1 Positive Test</strong> above to climb
     straight out of the <code>&minus;20.0 dB</code> hole (<code>&minus;7.2 dB</code> &rarr;
-    <code>+5.6 dB</code> &rarr; <code>+18.4 dB</code>).
+    <code>+5.6 dB</code> &rarr; <code>+18.4 dB</code>). David MacKay
+    (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;2&ndash;3)
+    writes this exact same additive log-evidence in <strong>bits</strong>
+    ($\log_2\text{odds}$, where doubling odds = <code>+1 bit</code>), connecting Bayes
+    directly to information theory.
   </div>
 
   <details class="code-drawer">

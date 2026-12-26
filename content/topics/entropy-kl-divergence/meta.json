@@ -6,8 +6,8 @@
   "status": "planned",
   "hub": true,
   "metaphor": "Compression tax & wrong codebook",
-  "summary": "Visualize entropy as average yes/no questions and KL divergence as wasted bits from using belief Q instead of truth P — plus Jaynes’ Maximum Entropy (“honest ignorance”) loaded-die toy showing how constraints alone yield Uniform, Exponential, and Normal shapes.",
-  "signatureVisual": "Two-bar code-length comparison showing H(P) + D_KL(P ‖ Q) = Cross-Entropy; Jaynes’ MaxEnt loaded-die multiplicity toy (pin mean = 4.5 → Boltzmann/Exponential, mean + variance → Normal)",
+  "summary": "Visualize entropy as average yes/no questions and KL divergence as wasted bits from using belief Q instead of truth P — alongside MacKay’s typical-set and arithmetic-coding interval zoom (Dasher) and Jaynes’ Maximum Entropy (“honest ignorance”) loaded-die toy.",
+  "signatureVisual": "Two-bar code-length comparison showing H(P) + D_KL(P ‖ Q) = Cross-Entropy; MacKay’s typical-set & arithmetic-coding [0, 1] interval zoom; Jaynes’ MaxEnt loaded-die multiplicity toy (pin mean = 4.5 → Boltzmann/Exponential, mean + variance → Normal)",
   "keyFormula": "D_{\\mathrm{KL}}(P \\parallel Q) = \\sum_x p(x)\\log\\frac{p(x)}{q(x)}",
   "tags": [
     "entropy",
@@ -16,7 +16,10 @@
     "information-theory",
     "bits",
     "maxent",
-    "jaynes"
+    "jaynes",
+    "typical-set",
+    "arithmetic-coding",
+    "mackay"
   ],
   "edges": [
     {

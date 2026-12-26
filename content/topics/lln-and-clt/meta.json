@@ -16,7 +16,9 @@
     "sample-size",
     "cauchy",
     "microscope",
-    "gamblers-fallacy"
+    "gamblers-fallacy",
+    "typical-set",
+    "mackay"
   ],
   "edges": [
     {
@@ -46,6 +48,11 @@
       "to": "ab-testing-and-power",
       "type": "bridge",
       "label": "4× sample-size tax in experiments"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "bridge",
+      "label": "LLN creates the typical set (compression)"
     }
   ]
 }

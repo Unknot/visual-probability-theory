@@ -5,15 +5,18 @@
   "category": "ml-and-optimization",
   "status": "planned",
   "metaphor": "Color-blending clusters & sliding fulcrums",
-  "summary": "Paint unlabeled dots with fractional cluster responsibilities (E-step), slide each Gaussian center of mass to its weighted fulcrum (M-step), and watch log-likelihood climb monotonically.",
-  "signatureVisual": "Step-by-step 2D Gaussian mixture E/M animation with likelihood ascent strip",
+  "summary": "Paint unlabeled dots with fractional responsibilities (E-step), slide each Gaussian center of mass to its weighted fulcrum (M-step), and view the climb through MacKay’s Variational Free Energy / ELBO lens: the E-step minimizes KL(q(Z) ‖ p(Z | X)) to tighten a lower bound on log-evidence, and the M-step lifts it.",
+  "signatureVisual": "Step-by-step 2D Gaussian mixture E/M animation with variational free-energy (ELBO) bound climbing beneath log-evidence",
   "keyFormula": "Q(\\theta \\mid \\theta^{(t)}) = \\mathbb{E}_{Z\\mid X,\\theta^{(t)}}[\\log p(X,Z\\mid\\theta)]",
   "tags": [
     "em",
     "mixture-models",
     "latent-variables",
     "clustering",
-    "gmm"
+    "gmm",
+    "variational-inference",
+    "elbo",
+    "mackay"
   ],
   "edges": [
     {
@@ -28,6 +31,11 @@
       "to": "expectation-balance-beam",
       "type": "bridge",
       "label": "M-step updates weighted balance fulcrums"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "bridge",
+      "label": "E-step minimizes KL; variational free energy"
     }
   ]
 }

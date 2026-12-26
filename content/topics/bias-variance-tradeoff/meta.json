@@ -6,15 +6,18 @@
   "status": "planned",
   "hub": true,
   "metaphor": "Archery scatter across parallel training worlds",
-  "summary": "Refit the same flexible curve on dozens of fresh training samples and watch total test error split cleanly into off-center aim (bias²), scatter (variance), and irreducible floor (noise).",
-  "signatureVisual": "Complexity slider fitting 30 parallel worlds simultaneously beside stacked U-curve error",
+  "summary": "Refit the same flexible curve on dozens of fresh training samples and watch test error split into bias², variance, and noise — then see MacKay’s Bayesian Occam’s Razor: because predictive mass P(D | H) sums to 1 over all datasets, overly complex models spread mass thinly and automatically lose to simpler models.",
+  "signatureVisual": "Complexity slider fitting 30 parallel worlds beside stacked U-curve error; MacKay’s Bayesian Occam’s razor curve comparing P(D | H) across simple vs. flexible models",
   "keyFormula": "\\mathbb{E}[(y - \\hat{f})^2] = \\mathrm{Bias}^2 + \\mathrm{Var} + \\sigma^2",
   "tags": [
     "bias-variance",
     "overfitting",
     "underfitting",
     "generalization",
-    "model-complexity"
+    "model-complexity",
+    "occams-razor",
+    "model-evidence",
+    "mackay"
   ],
   "edges": [
     {
@@ -29,6 +32,11 @@
       "to": "gradient-descent-and-sgd",
       "type": "bridge",
       "label": "early stopping acts as shrinkage"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "dual",
+      "label": "Bayesian Occam’s razor: evidence spreads mass"
     }
   ]
 }

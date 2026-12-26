@@ -2,7 +2,7 @@
 
 An intuition-first, highly visual interactive web platform covering **Probability**, **Statistics**, **Machine Learning**, and **Data Science**.
 
-Inspired by Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, and Grant Sanderson's *3Blue1Brown*. Built as a 100% static `Vite + TypeScript` single-page app with high-DPI Canvas 2D simulations, KaTeX notation, tabbed `R | Python` code twins, and a dual **Chapters | 3D Graph** interface.
+Inspired by Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, Grant Sanderson's *3Blue1Brown*, E. T. Jaynes' *Probability Theory: The Logic of Science*, and David J. C. MacKay's *Information Theory, Inference, and Learning Algorithms*. Built as a 100% static `Vite + TypeScript` single-page app with high-DPI Canvas 2D simulations, KaTeX notation, tabbed `R | Python` code twins, and a dual **Chapters | 3D Graph** interface.
 
 ## Key Features
 
@@ -11,6 +11,12 @@ Inspired by Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing 
 - **5 Directed Learning Paths:** Highlight any track on the 3D graph as smooth, animated dotted curved lines with forward arrows, dynamic per-path step ordinals (`#4` on *Core Path* vs. `#2` on *ML Track*), and a floating **Path Stepper Rail**.
 - **Light & Dark Editorial Themes:** Warm-paper Light and deep-slate Dark palettes synced live across DOM, KaTeX, Canvas 2D toys, and WebGL 3D.
 - **Accessible & Motion-Respectful:** Native `<dialog>` `Cmd+K` / `Ctrl+K` search palette, 2D outline fallback, `hidden="until-found"` code-drawer tabs, keyboard navigation, and full `prefers-reduced-motion` support.
+
+## Core References & Inspirations
+
+- **David J. C. MacKay**, *Information Theory, Inference, and Learning Algorithms* (Cambridge University Press, 2003) — legally free open download at <https://www.inference.org.uk/mackay/itila/>. Shapes our treatment of typical sets, arithmetic coding/Dasher, Bayesian Occam's razor, the evidence framework, variational free energy (ELBO), high-dimensional Gaussian shells, and Hamiltonian Monte Carlo (HMC).
+- **E. T. Jaynes**, *Probability Theory: The Logic of Science* (Cambridge University Press, 2003). Shapes our treatment of probability as extended logic, Cox's theorem, the Mind Projection Fallacy, additive decibel evidence, exchangeability, Maximum Entropy, transformation-group invariance, and confidence vs. credible interval paradoxes.
+- **Tristan Needham**, *Visual Complex Analysis*, **Daniel Kunin**, *Seeing Theory*, and **Grant Sanderson**, *3Blue1Brown* — visual-first exposition and interactive geometric intuition.
 
 ## Local Development
 

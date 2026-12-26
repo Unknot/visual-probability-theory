@@ -1,7 +1,7 @@
 # Visual Probability Theory & Statistics — Pedagogy & Editorial Guide
 
 **Subtitle:** *Interactive Intuition for Probability, Statistics, Machine Learning & Data Science*
-**Inspired by:** Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, Grant Sanderson's *3Blue1Brown*, and E. T. Jaynes' *Probability Theory: The Logic of Science*.
+**Inspired by:** Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing Theory*, Grant Sanderson's *3Blue1Brown*, E. T. Jaynes' *Probability Theory: The Logic of Science*, and David J. C. MacKay's [*Information Theory, Inference, and Learning Algorithms*](https://www.inference.org.uk/mackay/itila/).
 **Format:** Static `Vite + TypeScript` single-page application hosting high-DPI Canvas 2D essays, KaTeX notation, and a dual **Chapters | 3D Knowledge Graph** navigation layer built from one source of truth.
 
 ---
@@ -55,3 +55,10 @@ Every topic's `meta.json` links to related slugs using five semantic edge types:
 - **`generalizes` / `special_case`**: Structural hierarchy between a broader framework and a concrete instance (e.g., Exponential Families generalizes Normal/Poisson/Binomial).
 - **`bridge` / `dual`**: Cross-domain equivalence or unexpected transfer (e.g., Convolution ↔ CNN feature maps; Cross-Entropy ↔ Log-Likelihood).
 - **`breaks_when`**: Boundary case, assumption failure, or paradox that sharpens intuition (e.g., LLN breaks under Cauchy; Marginal correlations flip in Simpson's Paradox).
+
+---
+
+## Core Open References
+
+- **David J. C. MacKay**, *Information Theory, Inference, and Learning Algorithms* (Cambridge University Press, 2003) — free PDF & solutions at <https://www.inference.org.uk/mackay/itila/>. Source of visual intuition for typical sets, arithmetic coding/Dasher, Bayesian Occam's razor, marginal-likelihood evidence, variational free energy (ELBO), high-dimensional Gaussian soap bubbles, and HMC.
+- **E. T. Jaynes**, *Probability Theory: The Logic of Science* (Cambridge University Press, 2003). Source of extended-logic framing, Cox's theorem, additive decibel evidence, exchangeability, Maximum Entropy, transformation-group invariance, and confidence vs. credible interval paradoxes.

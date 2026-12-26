@@ -5,15 +5,19 @@
   "category": "distributions-and-stories",
   "status": "planned",
   "metaphor": "Sliced Gaussian hill & rubber springs",
-  "summary": "Every slice and shadow of a multivariate Gaussian bell stays Gaussian—compare covariance ellipses (marginals) against inverse-covariance precision matrices (conditionals).",
-  "signatureVisual": "Interactive 2D/3D Gaussian contours contrasting marginal projection vs. conditional slice",
+  "summary": "Compare covariance ellipses (marginals) against inverse-covariance precision matrices (conditionals), then dial up dimension D to see MacKay’s high-dimensional Gaussian soap bubble: volume shells r^{D−1} overpower the central peak, pushing nearly all samples into a thin shell of radius √D.",
+  "signatureVisual": "Interactive 2D/3D Gaussian contours contrasting marginal projection vs. conditional slice, plus dimension slider D showing radial mass concentrating into the √D soap-bubble shell",
   "keyFormula": "p(x) \\propto \\exp\\!\\left(-\\tfrac{1}{2}(x-\\mu)^\\top\\Sigma^{-1}(x-\\mu)\\right)",
   "tags": [
     "multivariate-normal",
     "covariance",
     "precision",
     "gaussian",
-    "contours"
+    "contours",
+    "soap-bubble",
+    "high-dimensional",
+    "typical-set",
+    "mackay"
   ],
   "edges": [
     {
@@ -33,6 +37,11 @@
       "to": "causal-dags-confounding",
       "type": "bridge",
       "label": "zeros in precision = conditional independence"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "bridge",
+      "label": "high-D Gaussian mass lives in thin typical shell"
     }
   ]
 }

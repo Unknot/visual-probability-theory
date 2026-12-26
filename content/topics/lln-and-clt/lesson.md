@@ -52,6 +52,18 @@
     <strong>average</strong> (dividing by <em>n</em>) that gets pinched toward &mu;.
   </div>
 
+  <div class="aha-box">
+    <span class="aha-label">MacKay&rsquo;s Typical Set: Why LLN Powers Data Compression</span>
+    Flip a biased coin (<code>90%</code> Heads) 1,000 times. The <em>single most probable</em>
+    sequence is 1,000 Heads in a row &mdash; yet you will never see it! Instead, the Law of
+    Large Numbers concentrates nearly 100% of probability mass onto the <strong>typical
+    set</strong> of sequences with roughly <code>900</code> Heads and <code>100</code> Tails.
+    As David MacKay emphasizes in <em>Information Theory, Inference, and Learning
+    Algorithms</em> (Ch.&nbsp;4), that typical set holds only about $2^{n H(p)}$ sequences
+    out of $2^n$ &mdash; the exact reason Shannon&rsquo;s source coding theorem lets us
+    compress real data in <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
+  </div>
+
   <details class="code-drawer">
     <summary>Code Twin &mdash; Plot a running average converging to &mu; (6 lines)</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">
