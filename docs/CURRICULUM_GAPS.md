@@ -48,7 +48,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [ ] **Multiple Testing & FDR** (`multiple-testing-fdr`) — Run 20 simultaneous jellybean tests under a pure null to watch false positives ignite; slide the Benjamini–Hochberg ramp and contrast peeking inflation against invariant Bayes factors.
 - [x] **Linear Regression as Orthogonal Projection** (`linear-regression-geometry`) — Drop a perpendicular shadow from outcome vector `y` onto the span of predictors so residuals literally stand at 90°.
 - [x] **Ridge vs. Lasso Regularization** (`regularization-ridge-lasso`) — Expand elliptical loss contours until they kiss an `L2` circle (smooth shrinkage) vs. an `L1` diamond (sparse corner zeros), plus MacKay's Bayesian evidence and ARD.
-- [ ] **Bayesian Decision Theory** (`bayesian-decision-theory`) — Slide a decision point across a skewed posterior under L2 (mean), L1 (median), 0–1 (mode), and asymmetric loss cradles (Jaynes Ch. 13–14 & MacKay Ch. 36).
+- [x] **Bayesian Decision Theory** (`bayesian-decision-theory`) — Slide a decision point across a skewed posterior under L2 (mean), L1 (median), 0–1 (mode), and asymmetric loss cradles (Jaynes Ch. 13–14 & MacKay Ch. 36).
 
 ---
 
