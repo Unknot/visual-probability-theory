@@ -36,7 +36,7 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-rain-hit"></span>Net catches $\mu = 0$</span>
         <span class="legend-item"><span class="swatch" id="sw-rain-miss"></span>Net misses $\mu = 0$</span>
-        <span class="legend-item"><span class="swatch" id="sw-rain-t"></span>Student&rsquo;s $t_{n-1}$</span>
+        <span class="legend-item" data-hl="student-t-crit"><span class="swatch" id="sw-rain-t"></span>Student&rsquo;s $t_{n-1}$</span>
         <span class="legend-item"><span class="swatch" id="sw-rain-z" style="height:2px;border-top:2px dashed;background:none;"></span>Normal $\mathcal{N}(0, 1)$</span>
       </div>
     </div>
@@ -47,7 +47,7 @@
       <div class="viz-readout" id="rain-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="student-t-crit">
         <div class="control-label">
           <span>Sample size $n$ (degrees of freedom $\nu = n - 1$)</span>
           <span class="control-val" id="val-rain-n">n = 6 (&nu; = 5)</span>
@@ -58,7 +58,7 @@
     <div class="eq-bridge" id="rain-eq"></div>
   </div>
 
-  $$\bar{x} \pm t^*_{\alpha/2,\,n-1}\,\frac{s}{\sqrt{n}}$$
+  $$\bar{x} \pm \hl{student-t-crit}{purple}{t^*_{\alpha/2,\,n-1}}\,\hl{standard-error}{blue}{\frac{s}{\sqrt{n}}}$$
 
   <div class="aha-box">
     <span class="aha-label">What &ldquo;95% Confidence&rdquo; Actually Means &mdash; &amp; Why $z^*$ Breaks at Small $n$</span>
@@ -133,7 +133,7 @@ print(f"t_star={t_crit:.3f} cov_t={(t_stat &lt;= t_crit).mean():.3f}  "
         aria-label="Dual panel showing 16 numbered cards shuffled into Treatment and Control groups on the left, and a live histogram of shuffled mean differences highlighting tails as extreme as the observed gap in crimson on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-perm-null"></span>Shuffled null gaps $|\Delta^*| < |\Delta_{\mathrm{obs}}|$</span>
-        <span class="legend-item"><span class="swatch" id="sw-perm-tail"></span>Extreme shuffles $|\Delta^*| \ge |\Delta_{\mathrm{obs}}|$</span>
+        <span class="legend-item" data-hl="perm-extreme-count"><span class="swatch" id="sw-perm-tail"></span>Extreme shuffles $|\Delta^*| \ge |\Delta_{\mathrm{obs}}|$</span>
         <span class="legend-item"><span class="swatch" id="sw-perm-obs" style="height:2px;border-top:2px dashed;background:none;"></span>Observed $\pm|\Delta_{\mathrm{obs}}|$</span>
       </div>
     </div>
@@ -148,7 +148,7 @@ print(f"t_star={t_crit:.3f} cov_t={(t_stat &lt;= t_crit).mean():.3f}  "
     <div class="eq-bridge" id="perm-eq"></div>
   </div>
 
-  $$p_{\mathrm{perm}} \;=\; \frac{1 + \#\{\,|\Delta^*| \ge |\Delta_{\mathrm{obs}}|\,\}}{1 + B}$$
+  $$p_{\mathrm{perm}} \;=\; \frac{1 + \hl{perm-extreme-count}{crimson}{\#\{\,|\Delta^*| \ge |\Delta_{\mathrm{obs}}|\,\}}}{\hl{perm-total-deals}{blue}{1 + B}}$$
 
   <div class="aha-box">
     <span class="aha-label">What a $p$-Value Is (and Isn&rsquo;t)</span>
@@ -221,16 +221,16 @@ print(f"obs_diff={obs:.3f}  p_perm={p_perm:.4f}")</code></pre>
       <canvas id="canvas-split" class="viz-canvas" style="height: 315px;"
         aria-label="Interactive comparison switching between Jaynes truncated-exponential paradox where the 90 percent frequentist CI lies inside the impossible region above x_min while the Bayesian HPD stays below 12, and side-by-side Binomial versus Negative Binomial null PMFs giving different p-values for the same coin flips"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-sp-bayes"></span>Bayesian HPD / Alice&rsquo;s Binomial</span>
-        <span class="legend-item"><span class="swatch" id="sw-sp-freq"></span>Frequentist 90% CI / Bob&rsquo;s NegBin</span>
-        <span class="legend-item"><span class="swatch" id="sw-sp-wall"></span>Impossible zone / Extreme tail ($p$)</span>
+        <span class="legend-item" data-hl="bayes-hpd"><span class="swatch" id="sw-sp-bayes"></span>Bayesian HPD / Alice&rsquo;s Binomial</span>
+        <span class="legend-item" data-hl="freq-mean-ci"><span class="swatch" id="sw-sp-freq"></span>Frequentist 90% CI / Bob&rsquo;s NegBin</span>
+        <span class="legend-item" data-hl="impossible-wall"><span class="swatch" id="sw-sp-wall"></span>Impossible zone / Extreme tail ($p$)</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="split-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item" id="split-d-wrap">
+      <div class="control-item" id="split-d-wrap" data-hl="freq-mean-ci">
         <div class="control-label">
           <span>Sample spread $d$ in $x = (12,\, 12+d,\, 12+2d)$</span>
           <span class="control-val" id="val-split-d">d = 3.00</span>
@@ -247,6 +247,8 @@ print(f"obs_diff={obs:.3f}  p_perm={p_perm:.4f}")</code></pre>
     </div>
     <div class="eq-bridge" id="split-eq"></div>
   </div>
+
+  $$\mathrm{HPD}_{90\%} = \hl{bayes-hpd}{teal}{\left[x_{(1)} - \frac{\log 10}{n},\; x_{(1)}\right]} \quad\text{vs.}\quad \mathrm{CI}_{90\%} = \hl{freq-mean-ci}{amber}{\left[\bar{x} - \frac{q_{0.95}}{n},\; \bar{x} - \frac{q_{0.05}}{n}\right]}, \qquad \hl{impossible-wall}{crimson}{\theta > x_{(1)}}\;\text{ impossible}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Both Paradoxes Happen &mdash; &amp; How Sufficiency Bridges the Gap</span>

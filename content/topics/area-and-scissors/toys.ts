@@ -2,7 +2,54 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { easeInOutCubic, lerp } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'slab-width': {
+    label: 'Conditioning Slab Width',
+    tip: 'The horizontal share of the unit square claimed by $A$; shrinking it narrows the entire vertical slice where $B \\mid A$ lives.',
+    color: 'blue',
+  },
+  'cond-height': {
+    label: 'Conditional Roof Height',
+    tip: 'Fraction of $A$\u2019s vertical slice painted by $B$; independence means this ceiling matches $\\mathbb{P}(B \\mid \\text{not } A)$ with no step.',
+    color: 'amber',
+  },
+  'joint-overlap': {
+    label: 'Joint Overlap Area',
+    tip: 'The shared purple rectangle painted by both events; subtracting it once in the union rule scrapes off the double-counted coat of paint.',
+    color: 'purple',
+  },
+  'true-positive': {
+    label: 'True Positive Strip',
+    tip: 'Narrow crimson area $\\mathrm{TP}$ that has $D$ and tests positive; when $\\mathbb{P}(D)$ is rare, this strip starts razor-thin.',
+    color: 'crimson',
+  },
+  'false-positive': {
+    label: 'False Positive Pool',
+    tip: 'Even a small false-alarm rate applied to the huge healthy slab $\\mathbb{P}(\\text{not } D)$ creates a wide amber pool that swamps rare positives.',
+    color: 'amber',
+  },
+  'prior-odds': {
+    label: 'Prior Log-Odds',
+    tip: 'Your starting evidence hole in decibels before testing, capturing background information $I$ such as the base rate $\\mathbb{P}(D)$.',
+    color: 'gold',
+  },
+  'evidence-step': {
+    label: 'Log-Likelihood Step (dB)',
+    tip: 'The additive evidence boost per positive test in decibels; each independent positive test climbs by this fixed step regardless of base rate.',
+    color: 'teal',
+  },
+};
+
+const SQ_HL_KEYS = new Set(['slab-width', 'cond-height', 'joint-overlap']);
+const BAYES_HL_KEYS = new Set(['true-positive', 'false-positive', 'prior-odds', 'evidence-step']);
+const MC_HL_KEYS = new Set(['true-positive', 'false-positive', 'prior-odds']);
 
 const SQ_PRESETS: Record<string, { pA: number; pBA: number; pBnA: number; desc: string }> = {
   rain_umbrella: {
@@ -113,6 +160,7 @@ export function mountToys(root: HTMLElement): () => void {
   let flipProgress = 0;
   let flipAnimFrame: number | null = null;
 
+  let activeHl: string | null = null;
   let darts: Dart[] = [];
   let totalDarts = 0;
   let totalPos = 0;
@@ -179,26 +227,58 @@ export function mountToys(root: HTMLElement): () => void {
 
     ctx.clearRect(0, 0, w, h);
 
+    const sqHlActive = activeHl !== null && SQ_HL_KEYS.has(activeHl);
+    const hlSlab = activeHl === 'slab-width';
+    const hlCond = activeHl === 'cond-height';
+    const hlOvl = activeHl === 'joint-overlap';
+
     // Base background (Neither)
     ctx.fillStyle = rgba(T.surface, 1);
     ctx.fillRect(x0, y0, sqSize, sqSize);
 
     // Top-left (leftName only)
-    const dimAlpha = traceProduct ? 0.12 : T.dark ? 0.34 : 0.28;
+    const baseLeftAlpha = traceProduct ? 0.12 : T.dark ? 0.34 : 0.28;
+    const dimAlpha =
+      sqHlActive && !hlSlab
+        ? baseLeftAlpha * 0.55
+        : hlSlab && !showingB
+          ? Math.min(0.56, baseLeftAlpha + 0.14)
+          : baseLeftAlpha;
     ctx.fillStyle = rgba(leftCol, dimAlpha);
     ctx.fillRect(x0, y0, wLeftFrac * sqSize, (1 - hLeftFrac) * sqSize);
 
     // Bottom-right (rightName only)
-    const rightAlpha = traceProduct ? 0.14 : T.dark ? 0.45 : 0.36;
+    const baseRightAlpha = traceProduct ? 0.14 : T.dark ? 0.45 : 0.36;
+    const rightAlpha =
+      hlSlab && showingB
+        ? Math.min(0.62, baseRightAlpha + 0.16)
+        : sqHlActive
+          ? baseRightAlpha * 0.45
+          : baseRightAlpha;
     ctx.fillStyle = rgba(rightCol, rightAlpha);
     ctx.fillRect(splitX, yTopR, (1 - wLeftFrac) * sqSize, hRightFrac * sqSize);
 
     // Bottom-left overlap A ∩ B (always purple!)
-    ctx.fillStyle = rgba(T.purple, traceProduct ? (T.dark ? 0.88 : 0.78) : T.dark ? 0.72 : 0.62);
+    const baseOvlAlpha = traceProduct ? (T.dark ? 0.88 : 0.78) : T.dark ? 0.72 : 0.62;
+    const ovlAlpha = hlOvl
+      ? T.dark ? 0.92 : 0.84
+      : sqHlActive && !(hlSlab && showingB)
+        ? baseOvlAlpha * 0.62
+        : baseOvlAlpha;
+    ctx.fillStyle = rgba(T.purple, ovlAlpha);
     ctx.fillRect(x0, yTopL, wLeftFrac * sqSize, hLeftFrac * sqSize);
 
-    // Highlight border on overlap rectangle when tracing Product Rule
-    if (traceProduct) {
+    // Highlight border on overlap rectangle when tracing Product Rule or hovering joint-overlap
+    if (hlOvl) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.purple, T.dark ? 0.44 : 0.32);
+      ctx.lineWidth = 8;
+      ctx.strokeRect(x0, yTopL, wLeftFrac * sqSize, hLeftFrac * sqSize);
+      ctx.strokeStyle = rgba(T.purple, 1);
+      ctx.lineWidth = 2.8;
+      ctx.strokeRect(x0 + 0.5, yTopL + 0.5, Math.max(0, wLeftFrac * sqSize - 1), Math.max(0, hLeftFrac * sqSize - 1));
+      ctx.restore();
+    } else if (traceProduct) {
       ctx.strokeStyle = rgba(T.purple, 1);
       ctx.lineWidth = 2.6;
       ctx.strokeRect(x0 + 1, yTopL + 1, Math.max(0, wLeftFrac * sqSize - 2), Math.max(0, hLeftFrac * sqSize - 2));
@@ -215,14 +295,82 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Conditioning divider wall
-    ctx.strokeStyle = rgba(leftCol, traceProduct ? 0.7 : 0.95);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(leftCol, hlSlab && !showingB ? 1 : traceProduct ? 0.7 : 0.95);
+    ctx.lineWidth = hlSlab && !showingB ? 3 : 2;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(splitX, y0);
     ctx.lineTo(splitX, yBot);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Bespoke highlight overlays for slab-width and cond-height
+    if (hlSlab) {
+      ctx.save();
+      if (!showingB) {
+        const slabW = wLeftFrac * sqSize;
+        ctx.strokeStyle = rgba(T.blue, T.dark ? 0.4 : 0.28);
+        ctx.lineWidth = 7;
+        ctx.strokeRect(x0, y0, slabW, sqSize);
+        ctx.strokeStyle = rgba(T.blue, 1);
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.max(0, slabW - 1), sqSize - 1);
+        // Crisp top width bar
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 - 4);
+        ctx.lineTo(splitX, y0 - 4);
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      } else {
+        // Flipped B-first mode: highlight both regions belonging to A
+        ctx.strokeStyle = rgba(T.blue, T.dark ? 0.42 : 0.3);
+        ctx.lineWidth = 7;
+        ctx.strokeRect(x0, yTopL, wLeftFrac * sqSize, hLeftFrac * sqSize);
+        ctx.strokeRect(splitX, yTopR, (1 - wLeftFrac) * sqSize, hRightFrac * sqSize);
+        ctx.strokeStyle = rgba(T.blue, 1);
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(x0 + 0.5, yTopL + 0.5, Math.max(0, wLeftFrac * sqSize - 1), Math.max(0, hLeftFrac * sqSize - 1));
+        ctx.strokeRect(splitX + 0.5, yTopR + 0.5, Math.max(0, (1 - wLeftFrac) * sqSize - 1), Math.max(0, hRightFrac * sqSize - 1));
+      }
+      ctx.restore();
+    } else if (hlCond) {
+      ctx.save();
+      const roofCol = T.amber;
+      const condW = wLeftFrac * sqSize;
+      const condH = hLeftFrac * sqSize;
+      // Glowing roof edge inside left slab
+      ctx.strokeStyle = rgba(roofCol, T.dark ? 0.42 : 0.32);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(x0, yTopL);
+      ctx.lineTo(x0 + condW, yTopL);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(roofCol, 1);
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(x0, yTopL);
+      ctx.lineTo(x0 + condW, yTopL);
+      ctx.stroke();
+      // Left vertical height bracket (when not flipped, shows P(B | A) directly)
+      if (!showingB && condH > 4) {
+        const bx = x0 - 11;
+        ctx.strokeStyle = rgba(roofCol, T.dark ? 0.38 : 0.28);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(bx, yTopL);
+        ctx.lineTo(bx, yBot);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(roofCol, 1);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(bx + 5, yTopL);
+        ctx.lineTo(bx, yTopL);
+        ctx.lineTo(bx, yBot);
+        ctx.lineTo(bx + 5, yBot);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Outer unit-square frame
     ctx.strokeStyle = rgba(T.fg, 0.6);
@@ -360,9 +508,25 @@ export function mountToys(root: HTMLElement): () => void {
             y0 + 36 + (sqSize - 30) * 0.91,
           ];
 
-          const drawBranch = (x1: number, y1: number, x2: number, y2: number, col: typeof T.blue, active: boolean) => {
+          const drawBranch = (
+            x1: number,
+            y1: number,
+            x2: number,
+            y2: number,
+            col: typeof T.blue,
+            active: boolean,
+            glow = false,
+          ) => {
+            if (glow) {
+              ctx.strokeStyle = rgba(col, T.dark ? 0.38 : 0.28);
+              ctx.lineWidth = 8;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+            }
             ctx.strokeStyle = rgba(col, active ? 0.98 : 0.42);
-            ctx.lineWidth = active ? 2.8 : 1.5;
+            ctx.lineWidth = glow ? 3.8 : active ? 2.8 : 1.5;
             ctx.beginPath();
             ctx.moveTo(x1, y1);
             ctx.lineTo(x2, y2);
@@ -370,11 +534,12 @@ export function mountToys(root: HTMLElement): () => void {
           };
 
           // First-stage branches
-          drawBranch(rootX, rootY, midX, midTopY, leftCol, true);
+          drawBranch(rootX, rootY, midX, midTopY, leftCol, true, hlSlab && !showingB);
           drawBranch(rootX, rootY, midX, midBotY, T.muted, false);
 
           // Second-stage branches
-          drawBranch(midX, midTopY, leafX, leafYs[0], T.purple, true);
+          const stage2Col = hlCond && !showingB ? T.amber : T.purple;
+          drawBranch(midX, midTopY, leafX, leafYs[0], stage2Col, true, hlCond && !showingB);
           drawBranch(midX, midTopY, leafX, leafYs[1], T.muted, false);
           drawBranch(midX, midBotY, leafX, leafYs[2], T.muted, false);
           drawBranch(midX, midBotY, leafX, leafYs[3], T.muted, false);
@@ -410,7 +575,13 @@ export function mountToys(root: HTMLElement): () => void {
           dot(rootX, rootY, T.fg, 3.5);
           dot(midX, midTopY, leftCol, 4.5);
           dot(midX, midBotY, T.muted, 3.2);
-          dot(leafX, leafYs[0], T.purple, 5);
+          if (hlOvl) {
+            ctx.fillStyle = rgba(T.purple, T.dark ? 0.34 : 0.24);
+            ctx.beginPath();
+            ctx.arc(leafX, leafYs[0], 10, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          dot(leafX, leafYs[0], T.purple, hlOvl ? 6.2 : 5);
           dot(leafX, leafYs[1], leftCol, 3);
           dot(leafX, leafYs[2], rightCol, 3);
           dot(leafX, leafYs[3], T.muted, 3);
@@ -459,17 +630,24 @@ export function mountToys(root: HTMLElement): () => void {
           ];
           rows.forEach(([lbl, val, col], idx) => {
             const ry = y0 + 30 + idx * 34;
-            ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-            ctx.fillStyle = rgba(T.muted, 1);
+            const rowSpot = (idx === 0 && hlSlab) || (idx === 2 && hlOvl);
+            if (rowSpot) {
+              ctx.fillStyle = rgba(col, T.dark ? 0.16 : 0.11);
+              ctx.fillRect(px - 6, ry - 4, pw + 12, 31);
+              ctx.fillStyle = rgba(col, 0.95);
+              ctx.fillRect(px - 6, ry - 4, 2.5, 31);
+            }
+            ctx.font = `${rowSpot ? '700' : '600'} 12px ui-monospace, SFMono-Regular, Menlo, monospace`;
+            ctx.fillStyle = rgba(rowSpot ? T.fg : T.muted, rowSpot ? 1 : sqHlActive ? 0.55 : 1);
             ctx.fillText(lbl, px, ry);
-            ctx.fillStyle = rgba(T.fg, 1);
+            ctx.fillStyle = rgba(T.fg, rowSpot ? 1 : sqHlActive ? 0.55 : 1);
             ctx.textAlign = 'right';
             ctx.fillText(val.toFixed(3), px + pw, ry);
             ctx.textAlign = 'left';
             const barY = ry + 18;
             ctx.fillStyle = rgba(T.border, 0.65);
             ctx.fillRect(px, barY, pw, 5);
-            ctx.fillStyle = rgba(col, 0.85);
+            ctx.fillStyle = rgba(col, rowSpot ? 1 : sqHlActive ? 0.35 : 0.85);
             ctx.fillRect(px, barY, Math.max(2, val * pw), 5);
           });
         }
@@ -477,13 +655,13 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     const prodTex = !flipOrder
-      ? `\\mathbb{P}(A \\cap B) = \\mathbb{P}(A)\\cdot \\mathbb{P}(B \\mid A) = ${m.pA.toFixed(2)} \\times ${m.pBA.toFixed(2)} = \\mathbf{${m.pAB.toFixed(3)}}`
-      : `\\mathbb{P}(A \\cap B) = \\mathbb{P}(B)\\cdot \\mathbb{P}(A \\mid B) = ${m.pB.toFixed(3)} \\times ${m.pAgivenB.toFixed(3)} = \\mathbf{${m.pAB.toFixed(3)}} = \\mathbb{P}(A)\\cdot \\mathbb{P}(B \\mid A)`;
+      ? `\\hl{joint-overlap}{purple}{\\mathbb{P}(A \\cap B)} = \\hl{slab-width}{blue}{\\mathbb{P}(A)}\\cdot \\hl{cond-height}{amber}{\\mathbb{P}(B \\mid A)} = \\hl{slab-width}{blue}{${m.pA.toFixed(2)}} \\times \\hl{cond-height}{amber}{${m.pBA.toFixed(2)}} = \\hl{joint-overlap}{purple}{\\mathbf{${m.pAB.toFixed(3)}}}`
+      : `\\hl{joint-overlap}{purple}{\\mathbb{P}(A \\cap B)} = \\mathbb{P}(B)\\cdot \\mathbb{P}(A \\mid B) = ${m.pB.toFixed(3)} \\times ${m.pAgivenB.toFixed(3)} = \\hl{joint-overlap}{purple}{\\mathbf{${m.pAB.toFixed(3)}}} = \\hl{slab-width}{blue}{\\mathbb{P}(A)}\\cdot \\hl{cond-height}{amber}{\\mathbb{P}(B \\mid A)}`;
 
     sqEq.innerHTML =
       `<div class="eq-bridge-row"><span class="eq-bridge-tag">Product Rule</span>${renderInlineMath(prodTex, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Union</span>${renderInlineMath(`\\mathbb{P}(A \\cup B) = \\mathbb{P}(A) + \\mathbb{P}(B) - \\mathbb{P}(A \\cap B) = ${m.pA.toFixed(3)} + ${m.pB.toFixed(3)} - ${m.pAB.toFixed(3)} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Independence</span>${renderInlineMath(`\\mathbb{P}(A \\cap B) = \\mathbf{${m.pAB.toFixed(3)}} \\quad\\text{vs.}\\quad \\mathbb{P}(A)\\cdot \\mathbb{P}(B) = \\mathbf{${(m.pA * m.pB).toFixed(3)}}`, false)}` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Union</span>${renderInlineMath(`\\mathbb{P}(A \\cup B) = \\hl{slab-width}{blue}{\\mathbb{P}(A)} + \\mathbb{P}(B) - \\hl{joint-overlap}{purple}{\\mathbb{P}(A \\cap B)} = \\hl{slab-width}{blue}{${m.pA.toFixed(3)}} + ${m.pB.toFixed(3)} - \\hl{joint-overlap}{purple}{${m.pAB.toFixed(3)}} = \\mathbf{${m.pUnion.toFixed(3)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Independence</span>${renderInlineMath(`\\hl{joint-overlap}{purple}{\\mathbb{P}(A \\cap B)} = \\hl{joint-overlap}{purple}{\\mathbf{${m.pAB.toFixed(3)}}} \\quad\\text{vs.}\\quad \\hl{slab-width}{blue}{\\mathbb{P}(A)}\\cdot \\mathbb{P}(B) = \\mathbf{${(m.pA * m.pB).toFixed(3)}}`, false)}` +
       (m.isIndep ? ' <span style="color:var(--c-teal);font-weight:700">(match!)</span>' : '') +
       `</div>`;
   }
@@ -635,7 +813,13 @@ export function mountToys(root: HTMLElement): () => void {
       h: lerp(fpRect0.h, fpRect1.h, t),
     };
 
-    const negAlpha = Math.max(0, 1 - t * 1.45);
+    const bayesHlActive = activeHl !== null && BAYES_HL_KEYS.has(activeHl);
+    const hlTP = activeHl === 'true-positive';
+    const hlFP = activeHl === 'false-positive';
+    const hlPrior = activeHl === 'prior-odds';
+    const hlStep = activeHl === 'evidence-step';
+
+    const negAlpha = Math.max(0, 1 - t * 1.45) * (hlTP || hlFP ? 0.52 : 1);
     if (negAlpha > 0.01) {
       const lift = t * 28;
       ctx.fillStyle = rgba(T.muted, 0.14 * negAlpha);
@@ -662,15 +846,139 @@ export function mountToys(root: HTMLElement): () => void {
       }
     }
 
-    ctx.fillStyle = rgba(T.crimson, T.dark ? 0.88 : 0.82);
+    const tpAlpha = hlTP ? (T.dark ? 0.96 : 0.92) : hlFP ? (T.dark ? 0.34 : 0.3) : bayesHlActive ? (T.dark ? 0.68 : 0.64) : T.dark ? 0.88 : 0.82;
+    const fpAlpha = hlFP ? (T.dark ? 0.88 : 0.82) : hlTP ? (T.dark ? 0.26 : 0.24) : bayesHlActive ? (T.dark ? 0.56 : 0.5) : T.dark ? 0.72 : 0.66;
+    ctx.fillStyle = rgba(T.crimson, tpAlpha);
     ctx.fillRect(tpR.x, tpR.y, tpR.w, tpR.h);
-    ctx.fillStyle = rgba(T.amber, T.dark ? 0.72 : 0.66);
+    ctx.fillStyle = rgba(T.amber, fpAlpha);
     ctx.fillRect(fpR.x, fpR.y, fpR.w, fpR.h);
 
     ctx.strokeStyle = rgba(T.fg, 0.75);
     ctx.lineWidth = 1.4;
     ctx.strokeRect(tpR.x, tpR.y, tpR.w, tpR.h);
     ctx.strokeRect(fpR.x, fpR.y, fpR.w, fpR.h);
+
+    // Bespoke highlight overlays for Bayes stage
+    if (hlTP) {
+      ctx.save();
+      const sw = Math.max(4, tpR.w);
+      ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.45 : 0.32);
+      ctx.lineWidth = 9;
+      ctx.strokeRect(tpR.x, tpR.y, sw, tpR.h);
+      ctx.strokeStyle = rgba(T.crimson, 1);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(tpR.x, tpR.y, sw, tpR.h);
+      ctx.restore();
+    } else if (hlFP) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.45 : 0.34);
+      ctx.lineWidth = 9;
+      ctx.strokeRect(fpR.x, fpR.y, fpR.w, fpR.h);
+      ctx.strokeStyle = rgba(T.amber, 1);
+      ctx.lineWidth = 3;
+      ctx.strokeRect(fpR.x, fpR.y, fpR.w, fpR.h);
+      ctx.restore();
+    } else if (hlPrior) {
+      ctx.save();
+      if (t < 0.5) {
+        const divX = tpRect0.x + tpRect0.w;
+        ctx.strokeStyle = rgba(T.gold, T.dark ? 0.44 : 0.34);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(divX, sqTop);
+        ctx.lineTo(divX, sqTop + sqH);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(T.gold, 1);
+        ctx.lineWidth = 2.8;
+        ctx.strokeRect(tpRect0.x, sqTop, tpRect0.w, sqH);
+        // Top bracket across prior width
+        const by = sqTop - 6;
+        ctx.beginPath();
+        ctx.moveTo(tpRect0.x, by + 4);
+        ctx.lineTo(tpRect0.x, by);
+        ctx.lineTo(divX, by);
+        ctx.lineTo(divX, by + 4);
+        ctx.stroke();
+        const badgeText = `Prior D: ${(b.pD * 100).toFixed(1)}% (${fmtDb(b.priorDb)})`;
+        ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const bw = ctx.measureText(badgeText).width + 14;
+        const bx = Math.min(w - bw - 8, Math.max(padX, divX + 8));
+        const byPill = sqTop + 10;
+        ctx.fillStyle = rgba(T.card, 0.94);
+        ctx.fillRect(bx, byPill, bw, 22);
+        ctx.strokeStyle = rgba(T.gold, 0.95);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(bx, byPill, bw, 22);
+        ctx.fillStyle = rgba(T.gold, 1);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, bx + 7, byPill + 11);
+      } else {
+        const badgeText = `Prior odds: ${fmtDb(b.priorDb)}`;
+        ctx.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const bw = ctx.measureText(badgeText).width + 16;
+        const bx = w / 2 - bw / 2;
+        const byPill = barY - 30;
+        ctx.fillStyle = rgba(T.card, 0.94);
+        ctx.fillRect(bx, byPill, bw, 22);
+        ctx.strokeStyle = rgba(T.gold, 0.95);
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(bx, byPill, bw, 22);
+        ctx.fillStyle = rgba(T.gold, 1);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, w / 2, byPill + 11);
+      }
+      ctx.restore();
+    } else if (hlStep) {
+      ctx.save();
+      if (t < 0.5) {
+        // Vertical teal height indicators for sensitivity (left) and false-alarm rate (right)
+        const lx = padX - 8;
+        const rx = padX + boxW + 8;
+        ctx.strokeStyle = rgba(T.teal, T.dark ? 0.42 : 0.3);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(lx, tpRect0.y);
+        ctx.lineTo(lx, tpRect0.y + tpRect0.h);
+        ctx.moveTo(rx, fpRect0.y);
+        ctx.lineTo(rx, fpRect0.y + fpRect0.h);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(T.teal, 1);
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(lx + 4, tpRect0.y);
+        ctx.lineTo(lx, tpRect0.y);
+        ctx.lineTo(lx, tpRect0.y + tpRect0.h);
+        ctx.lineTo(lx + 4, tpRect0.y + tpRect0.h);
+        ctx.moveTo(rx - 4, fpRect0.y);
+        ctx.lineTo(rx, fpRect0.y);
+        ctx.lineTo(rx, fpRect0.y + fpRect0.h);
+        ctx.lineTo(rx - 4, fpRect0.y + fpRect0.h);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = rgba(T.teal, 0.9);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(padX - 3, barY - 3, boxW + 6, barH + 6);
+        ctx.setLineDash([]);
+      }
+      const badgeText = `LR = ${(b.sens / b.fpr).toFixed(1)}\u00d7  (${fmtDb(b.stepDb)} per +)`;
+      ctx.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const bw = ctx.measureText(badgeText).width + 16;
+      const bx = w / 2 - bw / 2;
+      const byPill = t < 0.5 ? sqTop + 12 : barY - 30;
+      ctx.fillStyle = rgba(T.card, 0.94);
+      ctx.fillRect(bx, byPill, bw, 22);
+      ctx.strokeStyle = rgba(T.teal, 0.95);
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(bx, byPill, bw, 22);
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(badgeText, w / 2, byPill + 11);
+      ctx.restore();
+    }
 
     ctx.font = '700 13px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
@@ -723,10 +1031,10 @@ export function mountToys(root: HTMLElement): () => void {
 
     const areaTex =
       numPosTests === 1
-        ? `\\displaystyle \\mathbb{P}(D \\mid +) = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}} = \\frac{${(b.pD * 100).toFixed(1)}\\% \\times ${(b.sens * 100).toFixed(1)}\\%}{${(b.TP * 100).toFixed(2)}\\% + ${(b.FP * 100).toFixed(2)}\\%} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`
-        : `\\displaystyle \\mathbb{P}(D \\mid ${numPosTests}\\times{+}) = \\frac{p_D\\cdot\\mathrm{sens}^{${numPosTests}}}{p_D\\cdot\\mathrm{sens}^{${numPosTests}} + (1-p_D)\\cdot\\mathrm{fpr}^{${numPosTests}}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`;
+        ? `\\displaystyle \\mathbb{P}(D \\mid +) = \\frac{\\hl{true-positive}{crimson}{\\mathrm{TP}}}{\\hl{true-positive}{crimson}{\\mathrm{TP}}+\\hl{false-positive}{amber}{\\mathrm{FP}}} = \\frac{\\hl{true-positive}{crimson}{${(b.pD * 100).toFixed(1)}\\% \\times ${(b.sens * 100).toFixed(1)}\\%}}{\\hl{true-positive}{crimson}{${(b.TP * 100).toFixed(2)}\\%} + \\hl{false-positive}{amber}{${(b.FP * 100).toFixed(2)}\\%}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`
+        : `\\displaystyle \\mathbb{P}(D \\mid ${numPosTests}\\times{+}) = \\frac{\\hl{true-positive}{crimson}{p_D\\cdot\\mathrm{sens}^{${numPosTests}}}}{\\hl{true-positive}{crimson}{p_D\\cdot\\mathrm{sens}^{${numPosTests}}} + \\hl{false-positive}{amber}{(1-p_D)\\cdot\\mathrm{fpr}^{${numPosTests}}}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`;
     const fmtDbTex = (v: number) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1)}\\text{ dB}`;
-    const dbTex = `e = ${fmtDbTex(b.priorDb)} + ${numPosTests}\\times(${fmtDbTex(b.stepDb)}) = \\mathbf{${fmtDbTex(b.postDb)}}`;
+    const dbTex = `e = \\hl{prior-odds}{gold}{${fmtDbTex(b.priorDb)}} + ${numPosTests}\\times\\hl{evidence-step}{teal}{(${fmtDbTex(b.stepDb)})} = \\mathbf{${fmtDbTex(b.postDb)}}`;
     bayesEq.innerHTML =
       `<div class="eq-bridge-row">${renderInlineMath(areaTex, false)}</div>` +
       `<div class="eq-bridge-row"><span class="eq-bridge-tag">Jaynes (dB)</span>${renderInlineMath(dbTex, false)}<span style="font-size:0.78rem;color:var(--muted)">(0 dB = 50/50 odds)</span></div>`;
@@ -855,16 +1163,68 @@ export function mountToys(root: HTMLElement): () => void {
     const ty = 36;
     const th = sqSize;
 
+    const mcHlActive = activeHl !== null && MC_HL_KEYS.has(activeHl);
+    const hlTP = activeHl === 'true-positive';
+    const hlFP = activeHl === 'false-positive';
+    const hlPrior = activeHl === 'prior-odds';
+
     const dW = b.pD * sqSize;
+    const tpStripX = sx;
+    const tpStripY = sy + sqSize - b.sens * sqSize;
+    const tpStripW = Math.max(2, dW);
+    const tpStripH = b.sens * sqSize;
+    const fpStripX = sx + dW;
+    const fpStripY = sy + sqSize - b.fpr * sqSize;
+    const fpStripW = sqSize - dW;
+    const fpStripH = b.fpr * sqSize;
+
     ctx.fillStyle = rgba(T.surface, 1);
     ctx.fillRect(sx, sy, sqSize, sqSize);
-    ctx.fillStyle = rgba(T.crimson, 0.22);
-    ctx.fillRect(sx, sy + sqSize - b.sens * sqSize, Math.max(2, dW), b.sens * sqSize);
-    ctx.fillStyle = rgba(T.amber, 0.16);
-    ctx.fillRect(sx + dW, sy + sqSize - b.fpr * sqSize, sqSize - dW, b.fpr * sqSize);
+    ctx.fillStyle = rgba(T.crimson, hlTP ? 0.42 : mcHlActive ? 0.1 : 0.22);
+    ctx.fillRect(tpStripX, tpStripY, tpStripW, tpStripH);
+    ctx.fillStyle = rgba(T.amber, hlFP ? 0.38 : mcHlActive ? 0.08 : 0.16);
+    ctx.fillRect(fpStripX, fpStripY, fpStripW, fpStripH);
     ctx.strokeStyle = rgba(T.fg, 0.55);
     ctx.lineWidth = 1.2;
     ctx.strokeRect(sx, sy, sqSize, sqSize);
+
+    if (hlTP) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.46 : 0.34);
+      ctx.lineWidth = 7;
+      ctx.strokeRect(tpStripX, tpStripY, Math.max(4, tpStripW), tpStripH);
+      ctx.strokeStyle = rgba(T.crimson, 1);
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(tpStripX, tpStripY, Math.max(4, tpStripW), tpStripH);
+      ctx.restore();
+    } else if (hlFP) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.44 : 0.34);
+      ctx.lineWidth = 7;
+      ctx.strokeRect(fpStripX, fpStripY, fpStripW, fpStripH);
+      ctx.strokeStyle = rgba(T.amber, 1);
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(fpStripX, fpStripY, fpStripW, fpStripH);
+      ctx.restore();
+    } else if (hlPrior) {
+      ctx.save();
+      const splitX = sx + Math.max(2, dW);
+      ctx.strokeStyle = rgba(T.gold, T.dark ? 0.46 : 0.34);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(splitX, sy);
+      ctx.lineTo(splitX, sy + sqSize);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.gold, 1);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(sx, sy, Math.max(2, dW), sqSize);
+      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.gold, 1);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`P(D)=${(b.pD * 100).toFixed(1)}%`, sx + Math.min(sqSize - 76, Math.max(6, dW + 6)), sy + 6);
+      ctx.restore();
+    }
 
     ctx.font = '700 12px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = rgba(T.fg, 0.9);
@@ -877,17 +1237,17 @@ export function mountToys(root: HTMLElement): () => void {
       const px = sx + d.x * sqSize;
       const py = sy + (1 - d.y) * sqSize;
       if (d.type === 'tp') {
-        ctx.fillStyle = rgba(T.crimson, 0.95);
+        ctx.fillStyle = rgba(T.crimson, hlTP ? 1 : hlFP ? 0.32 : 0.95);
         ctx.beginPath();
-        ctx.arc(px, py, 2.7, 0, Math.PI * 2);
+        ctx.arc(px, py, hlTP ? 3.3 : 2.7, 0, Math.PI * 2);
         ctx.fill();
       } else if (d.type === 'fp') {
-        ctx.fillStyle = rgba(T.amber, 0.8);
+        ctx.fillStyle = rgba(T.amber, hlFP ? 0.98 : hlTP ? 0.25 : 0.8);
         ctx.beginPath();
-        ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+        ctx.arc(px, py, hlFP ? 2.7 : 2.1, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        ctx.fillStyle = rgba(T.muted, 0.22);
+        ctx.fillStyle = rgba(T.muted, hlTP || hlFP ? 0.1 : 0.22);
         ctx.fillRect(px - 1, py - 1, 2, 2);
       }
     }
@@ -1002,8 +1362,13 @@ export function mountToys(root: HTMLElement): () => void {
     drawAll();
   });
   const offResize = observeResize([sqCanvas, bayesCanvas, mcCanvas], drawAll);
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawAll();
+  });
 
   return () => {
+    offMathHl();
     offTheme();
     offResize();
     if (cutAnimFrame !== null) cancelAnimationFrame(cutAnimFrame);

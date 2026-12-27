@@ -8,7 +8,50 @@ import {
   standardNormalSample,
 } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'sum-prob': {
+    label: 'Total Diagonal Mass',
+    tip: 'Each bar height sums every cell along its slice, showing why two U-shaped dice sprout three peaks at $s=2, 7, 12$.',
+    color: 'purple',
+  },
+  'anti-diag': {
+    label: 'Anti-Diagonal Shift',
+    tip: 'The minus sign pins $x + y = s$: stepping $+1$ right on Die 1 forces Die 2 down by $-1$, tracing a diagonal stripe.',
+    color: 'purple',
+  },
+  'base-density': {
+    label: 'Stationary Base Density',
+    tip: 'The fixed shape $f(x)$ weights where copies land: in Stamp & Stack mode, each slice of $f$ drops a scaled copy of $g$.',
+    color: 'blue',
+  },
+  'flipped-kernel': {
+    label: 'Flipped Sliding Kernel',
+    tip: 'Writing $g(s - x)$ mirrors $g$ before sliding by $s$; without the flip you compute cross-correlation, as in most CNN layers.',
+    color: 'amber',
+  },
+  'conv-output': {
+    label: 'Overlap Area Integral',
+    tip: 'At each shift $s$, $(f * g)(s)$ equals the total shaded overlap area, dropping to zero wherever the two shapes separate.',
+    color: 'purple',
+  },
+  'clt-scale': {
+    label: 'Standardizing Scale Factor',
+    tip: 'Dividing by $\\sigma\\sqrt{n}$ pins the sum’s width at one standard deviation; if $\\sigma = \\infty$ (Cauchy), outliers hijack the scale and convergence fails.',
+    color: 'blue',
+  },
+  'clt-limit': {
+    label: 'Gaussian Limit Attractor',
+    tip: 'Every finite-variance shape converges to this dashed $\\mathcal{N}(0,1)$ bell—the unique maximum-entropy curve for a fixed mean and variance.',
+    color: 'amber',
+  },
+};
 
 const DICE_PRESETS: Record<string, { p1: number[]; p2: number[] }> = {
   fair: {
@@ -151,6 +194,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   wireCodeDrawers(root);
   wireQuizCards(root, QUIZ_EXPLANATIONS);
+  let activeHl: string | null = null;
 
   // TOY 1: Dice grid
   let diceMode = 'fair';
@@ -240,14 +284,14 @@ export function mountToys(root: HTMLElement): () => void {
   function updateConvLegend() {
     if (convMode === 'flip') {
       convLegend.innerHTML =
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue, 0.8)}"></span>Stationary ${renderInlineMath('f(x)', false)}</span>` +
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber, 0.8)}"></span>Flipped ${renderInlineMath('g(s - x)', false)}</span>` +
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.purple, 0.75)}"></span>Exact product ${renderInlineMath('f(x)\\cdot g(s - x)', false)}</span>`;
+        `<span class="legend-item" data-hl="base-density"><span class="swatch" style="background:${rgba(T.blue, 0.8)}"></span>Stationary ${renderInlineMath('f(x)', false)}</span>` +
+        `<span class="legend-item" data-hl="flipped-kernel"><span class="swatch" style="background:${rgba(T.amber, 0.8)}"></span>Flipped ${renderInlineMath('g(s - x)', false)}</span>` +
+        `<span class="legend-item" data-hl="conv-output"><span class="swatch" style="background:${rgba(T.purple, 0.75)}"></span>Exact product ${renderInlineMath('f(x)\\cdot g(s - x)', false)}</span>`;
     } else {
       convLegend.innerHTML =
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.blue, 0.55)}"></span>Stacked slices ${renderInlineMath('w_k \\cdot g(z - u_k)', false)}</span>` +
-        `<span class="legend-item"><span class="swatch" style="background:${rgba(T.amber, 0.9)}"></span>Newest slice</span>` +
-        `<span class="legend-item"><span class="swatch" style="height:2px;border-top:2px dashed ${rgba(T.purple, 1)};background:none;"></span>Exact ${renderInlineMath('(f * g)(z)', false)}</span>`;
+        `<span class="legend-item" data-hl="base-density"><span class="swatch" style="background:${rgba(T.blue, 0.55)}"></span>Stacked slices ${renderInlineMath('w_k \\cdot g(z - u_k)', false)}</span>` +
+        `<span class="legend-item" data-hl="flipped-kernel"><span class="swatch" style="background:${rgba(T.amber, 0.9)}"></span>Newest slice</span>` +
+        `<span class="legend-item" data-hl="conv-output"><span class="swatch" style="height:2px;border-top:2px dashed ${rgba(T.purple, 1)};background:none;"></span>Exact ${renderInlineMath('(f * g)(z)', false)}</span>`;
     }
     syncConvSliderRange();
   }
@@ -282,6 +326,9 @@ export function mountToys(root: HTMLElement): () => void {
     const { p1, p2 } = DICE_PRESETS[diceMode];
     const { sums, maxCell, maxSum } = computeDiceSums(p1, p2);
     const narrow = w < 540;
+    const dHl = activeHl === 'sum-prob' || activeHl === 'anti-diag' ? activeHl : null;
+    const diagHl = dHl === 'anti-diag';
+    const barHl = dHl === 'sum-prob';
 
     ctx.clearRect(0, 0, w, h);
 
@@ -289,6 +336,9 @@ export function mountToys(root: HTMLElement): () => void {
     const gridW = cell * 6;
     const gx = narrow ? Math.round((w - gridW) / 2) : 44;
     const gy = narrow ? 30 : 38;
+
+    ctx.save();
+    if (barHl) ctx.globalAlpha = 0.52;
 
     ctx.font = '700 12px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = rgba(T.fg, 0.92);
@@ -306,16 +356,22 @@ export function mountToys(root: HTMLElement): () => void {
         const intensity = Math.min(1, prob / Math.max(0.001, maxCell));
 
         if (isDiag) {
-          ctx.fillStyle = rgba(T.purple, T.dark ? 0.85 : 0.78);
+          ctx.fillStyle = rgba(T.purple, diagHl ? 0.92 : T.dark ? 0.85 : 0.78);
           pairs.push({ x, y, prob });
         } else {
-          ctx.fillStyle = rgba(T.blue, 0.08 + intensity * (T.dark ? 0.34 : 0.28));
+          const nonDiagScale = diagHl ? 0.42 : 1;
+          ctx.fillStyle = rgba(T.blue, (0.08 + intensity * (T.dark ? 0.34 : 0.28)) * nonDiagScale);
         }
         ctx.fillRect(cx + 1, cy + 1, cell - 2, cell - 2);
 
         if (isDiag) {
-          ctx.strokeStyle = rgba(T.fg, 0.9);
-          ctx.lineWidth = 1.6;
+          if (diagHl) {
+            ctx.strokeStyle = rgba(T.purple, 0.36);
+            ctx.lineWidth = 4.5;
+            ctx.strokeRect(cx + 0.5, cy + 0.5, cell - 1, cell - 1);
+          }
+          ctx.strokeStyle = rgba(T.fg, diagHl ? 1 : 0.9);
+          ctx.lineWidth = diagHl ? 2.1 : 1.6;
           ctx.strokeRect(cx + 1.5, cy + 1.5, cell - 3, cell - 3);
           ctx.fillStyle = '#ffffff';
           ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -323,13 +379,27 @@ export function mountToys(root: HTMLElement): () => void {
           ctx.textBaseline = 'middle';
           if (cell >= 28) ctx.fillText(`${x},${y}`, cx + cell / 2, cy + cell / 2);
         } else if (cell >= 30) {
-          ctx.fillStyle = rgba(T.muted, 0.65);
+          ctx.fillStyle = rgba(T.muted, diagHl ? 0.35 : 0.65);
           ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`${x + y}`, cx + cell / 2, cy + cell / 2);
         }
       }
+    }
+
+    if (diagHl && pairs.length >= 2) {
+      const first = pairs[0];
+      const last = pairs[pairs.length - 1];
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.purple, 0.85);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(gx + (first.x - 0.5) * cell, gy + (6 - first.y + 0.5) * cell);
+      ctx.lineTo(gx + (last.x - 0.5) * cell, gy + (6 - last.y + 0.5) * cell);
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -347,12 +417,16 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.textBaseline = 'top';
     ctx.fillStyle = rgba(T.fg, 0.85);
     ctx.fillText('Die 1 (x)', gx + gridW / 2, gy + gridW + 22);
+    ctx.restore();
 
     if (!narrow) {
       const bx = gx + gridW + 54;
       const bw = w - bx - 18;
       const by = gy + 6;
       const bh = gridW - 6;
+
+      ctx.save();
+      if (diagHl) ctx.globalAlpha = 0.52;
 
       ctx.font = '700 12px system-ui, -apple-system, sans-serif';
       ctx.fillStyle = rgba(T.fg, 0.92);
@@ -376,14 +450,30 @@ export function mountToys(root: HTMLElement): () => void {
         const yPos = by + bh - barH;
         const active = s === diceS;
 
-        ctx.fillStyle = active ? rgba(T.purple, 0.92) : rgba(T.blue, T.dark ? 0.42 : 0.34);
+        if (active && barHl) {
+          ctx.fillStyle = rgba(T.purple, 0.28);
+          ctx.fillRect(xPos - 3.5, yPos - 3.5, barW + 7, barH + 3.5);
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = rgba(T.purple, 0.7);
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(bx, yPos);
+          ctx.lineTo(xPos, yPos);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = active
+          ? rgba(T.purple, barHl ? 1 : 0.92)
+          : rgba(T.blue, (T.dark ? 0.42 : 0.34) * (barHl ? 0.45 : 1));
         ctx.fillRect(xPos, yPos, barW, barH);
         if (active) {
-          ctx.strokeStyle = rgba(T.fg, 0.85);
-          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = rgba(T.fg, barHl ? 1 : 0.85);
+          ctx.lineWidth = barHl ? 2.0 : 1.4;
           ctx.strokeRect(xPos, yPos, barW, barH);
           ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-          ctx.fillStyle = rgba(T.fg, 0.95);
+          ctx.fillStyle = rgba(barHl ? T.purple : T.fg, 0.98);
           ctx.textAlign = 'center';
           ctx.textBaseline = 'bottom';
           ctx.fillText(`${(val * 100).toFixed(1)}%`, xPos + barW / 2, yPos - 4);
@@ -392,7 +482,7 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.font = active
           ? '700 12px ui-monospace, SFMono-Regular, Menlo, monospace'
           : '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillStyle = active ? rgba(T.purple, 1) : rgba(T.muted, 0.9);
+        ctx.fillStyle = active ? rgba(T.purple, 1) : rgba(T.muted, barHl ? 0.55 : 0.9);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
         ctx.fillText(String(s), xPos + barW / 2, by + bh + 6);
@@ -403,6 +493,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.textBaseline = 'top';
       ctx.fillStyle = rgba(T.fg, 0.85);
       ctx.fillText('Sum s = x + y', bx + bw / 2, gy + gridW + 22);
+      ctx.restore();
     }
 
     const activeProb = sums[diceS];
@@ -412,7 +503,7 @@ export function mountToys(root: HTMLElement): () => void {
     const pairTerms = pairs.map((p) => `(${p.x}, ${p.y})`).join(' + ');
     diceEq.innerHTML =
       `<div class="eq-bridge-row"><span class="eq-bridge-tag">Diagonal</span>${renderInlineMath(`x + y = ${diceS}`, false)}<span>(${pairs.length} cell${pairs.length === 1 ? '' : 's'}: ${pairTerms})</span></div>` +
-      `<div class="eq-bridge-row">${renderInlineMath(`\\displaystyle \\mathbb{P}(X+Y=${diceS}) = \\sum_{x+y=${diceS}} \\mathbb{P}(X=x)\\,\\mathbb{P}(Y=${diceS}-x) = \\mathbf{${activeProb.toFixed(4)}}`, false)}<span style="color:var(--muted)">(${(activeProb * 100).toFixed(2)}%)</span></div>`;
+      `<div class="eq-bridge-row">${renderInlineMath(`\\displaystyle \\hl{sum-prob}{purple}{\\mathbb{P}(X+Y=${diceS})} = \\sum_{x+y=${diceS}} \\mathbb{P}(X=x)\\,\\hl{anti-diag}{purple}{\\mathbb{P}(Y=${diceS}-x)} = \\mathbf{${activeProb.toFixed(4)}}`, false)}<span style="color:var(--muted)">(${(activeProb * 100).toFixed(2)}%)</span></div>`;
   }
 
   slDiceS.addEventListener('input', () => {
@@ -507,6 +598,16 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     const samples = 240;
+    const cHl =
+      activeHl === 'base-density' || activeHl === 'flipped-kernel' || activeHl === 'conv-output'
+        ? activeHl
+        : null;
+    const fHl = cHl === 'base-density';
+    const gHl = cHl === 'flipped-kernel';
+    const fgHl = cHl === 'conv-output';
+    const fDim = cHl && !fHl ? 0.3 : 1;
+    const gDim = cHl && !gHl ? 0.3 : 1;
+    const fgDim = cHl && !fgHl ? 0.34 : 1;
 
     if (convMode === 'flip') {
       ctx.save();
@@ -514,6 +615,8 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.rect(padL, 22, plotW, topH + 10);
       ctx.clip();
 
+      ctx.save();
+      ctx.globalAlpha = fDim;
       ctx.beginPath();
       ctx.moveTo(toX(C_VIEW_MIN), topY0);
       for (let i = 0; i <= samples; i++) {
@@ -522,12 +625,20 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toX(C_VIEW_MAX), topY0);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, 0.14);
+      ctx.fillStyle = rgba(T.blue, fHl ? 0.24 : 0.14);
       ctx.fill();
+      if (fHl) {
+        ctx.strokeStyle = rgba(T.blue, 0.28);
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.blue, 0.95);
-      ctx.lineWidth = 2;
+      ctx.lineWidth = fHl ? 2.8 : 2;
       ctx.stroke();
+      ctx.restore();
 
+      ctx.save();
+      ctx.globalAlpha = gDim;
       ctx.beginPath();
       ctx.moveTo(toX(C_VIEW_MIN), topY0);
       for (let i = 0; i <= samples; i++) {
@@ -536,12 +647,20 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toX(C_VIEW_MAX), topY0);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.amber, 0.14);
+      ctx.fillStyle = rgba(T.amber, gHl ? 0.24 : 0.14);
       ctx.fill();
+      if (gHl) {
+        ctx.strokeStyle = rgba(T.amber, 0.28);
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.amber, 0.95);
-      ctx.lineWidth = 2;
+      ctx.lineWidth = gHl ? 2.8 : 2;
       ctx.stroke();
+      ctx.restore();
 
+      ctx.save();
+      ctx.globalAlpha = fgDim;
       ctx.beginPath();
       ctx.moveTo(toX(C_VIEW_MIN), topY0);
       for (let i = 0; i <= samples; i++) {
@@ -550,13 +669,21 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toX(C_VIEW_MAX), topY0);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.purple, 0.48);
+      ctx.fillStyle = rgba(T.purple, fgHl ? 0.66 : 0.48);
       ctx.fill();
+      if (fgHl) {
+        ctx.strokeStyle = rgba(T.purple, 0.3);
+        ctx.lineWidth = 6;
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.purple, 0.95);
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = fgHl ? 2.4 : 1.6;
       ctx.stroke();
       ctx.restore();
+      ctx.restore();
 
+      ctx.save();
+      ctx.globalAlpha = fgDim;
       ctx.beginPath();
       ctx.moveTo(toX(C_VIEW_MIN), botY0);
       for (let i = 0; i <= samples; i++) {
@@ -565,7 +692,7 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toX(C_VIEW_MAX), botY0);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.purple, 0.18);
+      ctx.fillStyle = rgba(T.purple, fgHl ? 0.28 : 0.18);
       ctx.fill();
 
       ctx.beginPath();
@@ -576,13 +703,18 @@ export function mountToys(root: HTMLElement): () => void {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
+      if (fgHl) {
+        ctx.strokeStyle = rgba(T.purple, 0.28);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.purple, 0.96);
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = fgHl ? 3 : 2.4;
       ctx.stroke();
 
       const curVal = sampleC(data.fg, convS);
-      ctx.strokeStyle = rgba(T.purple, 0.55);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(T.purple, fgHl ? 0.9 : 0.55);
+      ctx.lineWidth = fgHl ? 1.8 : 1.4;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(toX(convS), toTopY(0));
@@ -590,13 +722,20 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
       ctx.setLineDash([]);
 
+      if (fgHl) {
+        ctx.fillStyle = rgba(T.purple, 0.28);
+        ctx.beginPath();
+        ctx.arc(toX(convS), toBotY(curVal), 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = rgba(T.purple, 1);
       ctx.beginPath();
-      ctx.arc(toX(convS), toBotY(curVal), 5, 0, Math.PI * 2);
+      ctx.arc(toX(convS), toBotY(curVal), fgHl ? 6 : 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.restore();
 
       slConvS.value = convS.toFixed(2);
       valConvS.textContent = `s = ${convS >= 0 ? '+' : ''}${convS.toFixed(2)}`;
@@ -612,6 +751,7 @@ export function mountToys(root: HTMLElement): () => void {
       data.stamps.forEach((st, idx) => {
         const isDropped = idx < activeK;
         const isNewest = idx === activeK - 1;
+        ctx.save();
         ctx.beginPath();
         ctx.moveTo(toX(st.a), topY0);
         for (let j = 0; j <= 16; j++) {
@@ -621,32 +761,38 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(toX(st.b), topY0);
         ctx.closePath();
         if (isNewest) {
-          ctx.fillStyle = rgba(T.amber, 0.72);
+          ctx.globalAlpha = gDim;
+          ctx.fillStyle = rgba(T.amber, gHl ? 0.86 : 0.72);
           ctx.strokeStyle = rgba(T.amber, 1);
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = gHl ? 2.4 : 1.6;
         } else if (isDropped) {
-          ctx.fillStyle = rgba(T.blue, idx % 2 === 0 ? 0.34 : 0.22);
-          ctx.strokeStyle = rgba(T.blue, 0.75);
-          ctx.lineWidth = 0.9;
+          ctx.globalAlpha = fDim;
+          ctx.fillStyle = rgba(T.blue, (idx % 2 === 0 ? 0.34 : 0.22) * (fHl ? 1.35 : 1));
+          ctx.strokeStyle = rgba(T.blue, fHl ? 0.95 : 0.75);
+          ctx.lineWidth = fHl ? 1.5 : 0.9;
         } else {
+          ctx.globalAlpha = cHl ? 0.45 : 1;
           ctx.fillStyle = rgba(T.muted, 0.08);
           ctx.strokeStyle = rgba(T.muted, 0.35);
           ctx.lineWidth = 0.8;
         }
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
       });
       ctx.restore();
 
       const hotSt = data.stamps[activeK - 1];
-      ctx.strokeStyle = rgba(T.amber, 0.7);
-      ctx.lineWidth = 1.3;
+      ctx.save();
+      ctx.globalAlpha = gDim;
+      ctx.strokeStyle = rgba(T.amber, gHl ? 0.95 : 0.7);
+      ctx.lineWidth = gHl ? 2.0 : 1.3;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(toX(hotSt.u), topY0);
       ctx.lineTo(toX(hotSt.u), botY0);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.restore();
 
       const zArr = new Float64Array(samples + 1);
       const cumPrev = new Float64Array(samples + 1);
@@ -665,6 +811,7 @@ export function mountToys(root: HTMLElement): () => void {
         for (let i = 0; i <= samples; i++) {
           cumNext[i] = cumPrev[i] + st.w * sampleC(data.g, zArr[i] - st.u);
         }
+        ctx.save();
         ctx.beginPath();
         for (let i = 0; i <= samples; i++) {
           const px = toX(zArr[i]);
@@ -677,23 +824,24 @@ export function mountToys(root: HTMLElement): () => void {
         }
         ctx.closePath();
         if (isNewest) {
-          ctx.fillStyle = rgba(T.amber, 0.72);
+          ctx.globalAlpha = gDim;
+          ctx.fillStyle = rgba(T.amber, gHl ? 0.85 : 0.72);
           ctx.strokeStyle = rgba(T.amber, 1);
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = gHl ? 2.1 : 1.2;
         } else {
-          ctx.fillStyle = rgba(T.blue, k % 2 === 0 ? 0.36 : 0.22);
-          ctx.strokeStyle = rgba(T.blue, 0.48);
-          ctx.lineWidth = 0.6;
+          ctx.globalAlpha = fDim;
+          ctx.fillStyle = rgba(T.blue, (k % 2 === 0 ? 0.36 : 0.22) * (fHl ? 1.3 : 1));
+          ctx.strokeStyle = rgba(T.blue, fHl ? 0.82 : 0.48);
+          ctx.lineWidth = fHl ? 1.0 : 0.6;
         }
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
         cumPrev.set(cumNext);
       }
 
       ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = rgba(T.purple, 0.96);
-      ctx.lineWidth = 2.1;
+      ctx.globalAlpha = fgDim;
       ctx.beginPath();
       for (let i = 0; i <= samples; i++) {
         const px = toX(zArr[i]);
@@ -701,6 +849,14 @@ export function mountToys(root: HTMLElement): () => void {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
+      if (fgHl) {
+        ctx.strokeStyle = rgba(T.purple, 0.28);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = rgba(T.purple, fgHl ? 1 : 0.96);
+      ctx.lineWidth = fgHl ? 2.8 : 2.1;
       ctx.stroke();
       ctx.restore();
       ctx.restore();
@@ -819,6 +975,11 @@ export function mountToys(root: HTMLElement): () => void {
     const accent = cltShape === 'cauchy' ? T.crimson : T.blue;
     const sn = Math.sqrt(cltN);
     const narrow = w < 440;
+    const tHl = activeHl === 'clt-scale' || activeHl === 'clt-limit' ? activeHl : null;
+    const scaleHl = tHl === 'clt-scale';
+    const limitHl = tHl === 'clt-limit';
+    const empDim = limitHl ? 0.36 : 1;
+    const normDim = scaleHl ? 0.32 : 1;
 
     const padL = 42;
     const padR = 14;
@@ -893,6 +1054,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     ctx.save();
+    if (limitHl) ctx.globalAlpha = 0.4;
     ctx.beginPath();
     ctx.rect(padL, topT, plotW, topH);
     ctx.clip();
@@ -1005,6 +1167,8 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillStyle = rgba(T.muted, 0.9);
       ctx.fillText('Click "+1 Stamp" or "Stamp" to drop random copies…', padL + plotW / 2, botT + botH * 0.56);
     } else if (cltM <= EARLY_STACK_MAX) {
+      ctx.save();
+      ctx.globalAlpha = empDim;
       const wK = 1 / cltM;
       const cumPrev = new Float64Array(CLT_SAMPLES + 1);
       const cumNext = new Float64Array(CLT_SAMPLES + 1);
@@ -1048,12 +1212,20 @@ export function mountToys(root: HTMLElement): () => void {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
+      if (scaleHl) {
+        ctx.strokeStyle = rgba(accent, 0.28);
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(accent, 0.96);
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = scaleHl ? 2.8 : 2.0;
       ctx.stroke();
+      ctx.restore();
     } else {
+      ctx.save();
+      ctx.globalAlpha = empDim;
       const grad = ctx.createLinearGradient(0, toBotY(0.48), 0, toBotY(0));
-      grad.addColorStop(0, rgba(accent, T.dark ? 0.3 : 0.26));
+      grad.addColorStop(0, rgba(accent, scaleHl ? (T.dark ? 0.4 : 0.34) : T.dark ? 0.3 : 0.26));
       grad.addColorStop(1, rgba(accent, 0.04));
 
       ctx.beginPath();
@@ -1073,9 +1245,14 @@ export function mountToys(root: HTMLElement): () => void {
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
-      ctx.strokeStyle = rgba(accent, 0.96);
-      ctx.lineWidth = 2.2;
       ctx.lineJoin = 'round';
+      if (scaleHl) {
+        ctx.strokeStyle = rgba(accent, 0.28);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(accent, 0.96);
+      ctx.lineWidth = scaleHl ? 3.0 : 2.2;
       ctx.stroke();
 
       if (cltRunning && cltLastShift !== null && cltLastShift >= Z_MIN && cltLastShift <= Z_MAX) {
@@ -1089,12 +1266,50 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
+      ctx.restore();
+    }
+
+    if (scaleHl) {
+      const yBar = toBotY(0.51);
+      const xL = toX(-1);
+      const xR = toX(1);
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(accent, 0.52);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(xL, yBar);
+      ctx.lineTo(xL, botB);
+      ctx.moveTo(xR, yBar);
+      ctx.lineTo(xR, botB);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = rgba(accent, 0.95);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xL, yBar);
+      ctx.lineTo(xR, yBar);
+      ctx.moveTo(xL, yBar - 5);
+      ctx.lineTo(xL, yBar + 5);
+      ctx.moveTo(xR, yBar - 5);
+      ctx.lineTo(xR, yBar + 5);
+      ctx.stroke();
+
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = rgba(accent, 1);
+      ctx.fillText(
+        cltShape === 'cauchy' ? '∞ variance breaks σ√n scale' : 'width = 2 SD (scaled by 1/√n)',
+        toX(0),
+        yBar - 5,
+      );
+      ctx.restore();
     }
 
     ctx.save();
-    ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2.0;
+    ctx.globalAlpha = normDim;
     ctx.beginPath();
     for (let i = 0; i <= CLT_SAMPLES; i++) {
       const px = toX(cltZ[i]);
@@ -1102,7 +1317,23 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (limitHl) {
+      ctx.strokeStyle = rgba(T.amber, 0.3);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+    }
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = rgba(T.amber, limitHl ? 1 : 0.95);
+    ctx.lineWidth = limitHl ? 2.8 : 2.0;
     ctx.stroke();
+    ctx.setLineDash([]);
+    if (limitHl) {
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillText('N(0, 1)', toX(0), toBotY(normalPdf(0)) - 7);
+    }
     ctx.restore();
     ctx.restore();
 
@@ -1230,6 +1461,12 @@ export function mountToys(root: HTMLElement): () => void {
     drawConvLab();
     drawCLT();
   });
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawDice();
+    drawConvLab();
+    drawCLT();
+  });
 
   rafId = requestAnimationFrame(frame);
 
@@ -1237,6 +1474,7 @@ export function mountToys(root: HTMLElement): () => void {
     disposed = true;
     cancelAnimationFrame(rafId);
     if (diceTimer !== null) window.clearInterval(diceTimer);
+    offMathHl();
     offTheme();
     offResize();
   };

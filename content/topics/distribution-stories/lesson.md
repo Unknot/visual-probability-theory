@@ -30,8 +30,8 @@
         aria-label="Top timeline showing a simulated minute divided into n slots with random arrivals, above a probability mass chart comparing Binomial bars against Poisson lollipops"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-bp-bin"></span>Exact $\mathrm{Bin}(n, \lambda/n)$ bars</span>
-        <span class="legend-item"><span class="swatch" id="sw-bp-pois"></span>Exact $\mathrm{Pois}(\lambda)$ limit</span>
-        <span class="legend-item"><span class="swatch" id="sw-bp-pulse"></span>Simulated arrival slot</span>
+        <span class="legend-item" data-hl="poisson-limit"><span class="swatch" id="sw-bp-pois"></span>Exact $\mathrm{Pois}(\lambda)$ limit</span>
+        <span class="legend-item" data-hl="per-slot-prob"><span class="swatch" id="sw-bp-pulse"></span>Simulated arrival slot</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -59,7 +59,7 @@
     <div class="eq-bridge" id="bp-eq"></div>
   </div>
 
-  $$\mathbb{P}(X = k) = \binom{n}{k}\left(\frac{\lambda}{n}\right)^k\left(1 - \frac{\lambda}{n}\right)^{n-k} \xrightarrow{n \to \infty} \frac{\lambda^k e^{-\lambda}}{k!}$$
+  $$\mathbb{P}(X = k) = \binom{n}{k}\left(\hl{per-slot-prob}{teal}{\frac{\lambda}{n}}\right)^k\hl{silent-slots}{blue}{\left(1 - \frac{\lambda}{n}\right)^{n-k}} \xrightarrow{n \to \infty} \hl{poisson-limit}{amber}{\frac{\lambda^k e^{-\lambda}}{k!}}$$
 
   <div class="aha-box">
     <span class="aha-label">Where Poisson Works &mdash; &amp; Where It Breaks</span>
@@ -144,7 +144,7 @@ print(f"max_diff={np.max(np.abs(bin_p - pois_p)):.5f}  TV={0.5*np.sum(np.abs(bin
         aria-label="Split canvas showing six simulated Poisson arrival timelines highlighting the wait to the kth click alongside a 2,000-trial histogram matched by the exact Gamma density curve"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-clk-hist"></span>2,000 simulated waits $T_k$</span>
-        <span class="legend-item"><span class="swatch" id="sw-clk-pdf"></span>Exact density ($\mathrm{Exp}$ / $\mathrm{Gamma}$)</span>
+        <span class="legend-item" data-hl="memoryless-reset"><span class="swatch" id="sw-clk-pdf"></span>Exact density ($\mathrm{Exp}$ / $\mathrm{Gamma}$)</span>
         <span class="legend-item"><span class="swatch" id="sw-clk-mu" style="height:2px;border-top:2px dashed;background:none;"></span>Mean wait $\mathbb{E}[T_k] = k/\lambda$</span>
       </div>
     </div>
@@ -177,11 +177,11 @@ print(f"max_diff={np.max(np.abs(bin_p - pois_p)):.5f}  TV={0.5*np.sum(np.abs(bin
     <span class="aha-label">Count&ndash;Wait Duality &amp; Why Only $k = 1$ Is Memoryless</span>
     Waiting <em>more</em> than $t$ minutes for the $k$th click is literally the same event
     as seeing <em>fewer than $k$</em> clicks before time $t$:
-    $$\mathbb{P}(T_k > t) = \mathbb{P}\!\left(N(t) < k\right)$$
+    $$\mathbb{P}(T_k > t) = \hl{count-wait-duality}{teal}{\mathbb{P}\!\left(N(t) < k\right)}$$
     When $k = 1$, that gives $\mathbb{P}(T_1 > t) = e^{-\lambda t}$. Because the stream
     has zero memory of the past, waiting 15 silent minutes buys you <strong>zero
     progress</strong> toward the next arrival:
-    $$\mathbb{P}(T_1 > s + t \mid T_1 > s) = \mathbb{P}(T_1 > t)$$
+    $$\mathbb{P}(T_1 > s + t \mid T_1 > s) = \hl{memoryless-reset}{amber}{\mathbb{P}(T_1 > t)}$$
     For $k \ge 2$, however, $T_k$ is the sum of $k$ independent $\mathrm{Exp}(\lambda)$
     gaps—so partial clicks <em>do</em> count as progress, lifting the density away from
     zero and smoothing it into a bell, the exact repeated-addition preview developed in
@@ -239,8 +239,8 @@ print(f"count_exact={count_exact:.4f}  sim_wait={(T_k &gt; t).mean():.4f}  mean=
       <canvas id="canvas-bells" class="viz-canvas" style="height: 310px;"
         aria-label="Comparison chart of Standard Normal and Logistic distributions across PDF, log-density tail zoom, and CDF views with a movable tail probe at z"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bell-norm"></span>Standard Normal $\mathcal{N}(0, 1)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bell-log"></span>Logistic ($s = \sqrt{3}/\pi$ when matched)</span>
+        <span class="legend-item" data-hl="normal-quad-tail"><span class="swatch" id="sw-bell-norm"></span>Standard Normal $\mathcal{N}(0, 1)$</span>
+        <span class="legend-item" data-hl="logistic-lin-tail"><span class="swatch" id="sw-bell-log"></span>Logistic ($s = \sqrt{3}/\pi$ when matched)</span>
         <span class="legend-item"><span class="swatch" id="sw-bell-probe" style="height:2px;border-top:2px dashed;background:none;"></span>Tail probe $z$</span>
       </div>
     </div>
@@ -270,10 +270,10 @@ print(f"count_exact={count_exact:.4f}  sim_wait={(T_k &gt; t).mean():.4f}  mean=
     <ul style="margin: 0.45rem 0 0; padding-left: 1.25rem;">
       <li>Only bounded range $[a, b]$ &rarr; <strong>Uniform</strong>.</li>
       <li>Positive line $[0, \infty)$ + known mean &rarr; <strong>Exponential</strong>.</li>
-      <li>Entire real line $\mathbb{R}$ + known mean &amp; variance &rarr; <strong>Normal</strong> ($\log p(z) \sim -\tfrac{1}{2}z^2$, super-thin tails).</li>
+      <li>Entire real line $\mathbb{R}$ + known mean &amp; variance &rarr; <strong>Normal</strong> ($\log p(z) \sim \hl{normal-quad-tail}{blue}{-\tfrac{1}{2}z^2}$, super-thin tails).</li>
     </ul>
     The Logistic curve gives up the Normal&rsquo;s quadratic tail drop for linear log-tails
-    ($\log p(z) \sim -|z|/s$, mildly heavier outliers)—and earns a priceless gift: its
+    ($\log p(z) \sim \hl{logistic-lin-tail}{amber}{-|z|/s}$, mildly heavier outliers)&mdash;and earns a priceless gift: its
     exact CDF is the elementary sigmoid $(1 + e^{-z/s})^{-1}$, which powers
     <a href="#/topic/regression-odds-and-roc">Probability Meets Decisions: Regression, Odds &amp; Classification</a>.
     Explore the unifying algebra behind all these families in

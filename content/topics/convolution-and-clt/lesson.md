@@ -12,6 +12,8 @@
     a single <strong>diagonal stripe</strong> across the grid:
   </p>
 
+  $$\hl{sum-prob}{purple}{\mathbb{P}(X + Y = s)} = \sum_x \mathbb{P}(X = x)\,\hl{anti-diag}{purple}{\mathbb{P}(Y = s - x)}$$
+
   <div class="viz-stage">
     <div class="viz-header">
       <span class="viz-title">Two-Dice Sum Grid &mdash; Anti-Diagonal Slice $x + y = s$</span>
@@ -25,7 +27,7 @@
       <canvas id="canvas-dice-grid" class="viz-canvas" style="height: 290px;"
         aria-label="Split canvas showing a 6 by 6 grid of two dice outcomes with the anti-diagonal x plus y equals s highlighted on the left, and the resulting sum distribution bar chart on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-d-active"></span>Active diagonal ($x + y = s$)</span>
+        <span class="legend-item" data-hl="anti-diag"><span class="swatch" id="sw-d-active"></span>Active diagonal ($x + y = s$)</span>
         <span class="legend-item"><span class="swatch" id="sw-d-cell"></span>Other pairs (shaded by probability)</span>
       </div>
     </div>
@@ -33,7 +35,7 @@
       <div class="action-group">
         <button type="button" class="btn-secondary" id="dice-play-btn" aria-pressed="false">Sweep s</button>
       </div>
-      <div class="control-item" style="min-width: 190px; max-width: 280px; flex: 1;">
+      <div class="control-item" data-hl="anti-diag" style="min-width: 190px; max-width: 280px; flex: 1;">
         <div class="control-label">
           <span>Target Sum s</span>
           <span class="control-val" id="val-dice-s">s = 7</span>
@@ -103,6 +105,8 @@ print(dict(zip(range(2, 13), np.round(sum_probs, 4).tolist())))
     <strong>Two Spikes * Bell</strong> and switch to <strong>Stamp &amp; Stack</strong>:
   </p>
 
+  $$\hl{conv-output}{purple}{(f * g)(s)} = \int_{-\infty}^{\infty} \hl{base-density}{blue}{f(x)}\,\hl{flipped-kernel}{amber}{g(s - x)}\,dx$$
+
   <div class="viz-stage">
     <div class="viz-header">
       <span class="viz-title">Continuous Convolution Lab &mdash; Same Integral, Two Mental Models</span>
@@ -125,7 +129,7 @@ print(dict(zip(range(2, 13), np.round(sum_probs, 4).tolist())))
       <div class="action-group">
         <button type="button" class="btn-secondary" id="conv-play-btn" aria-pressed="true">Pause</button>
       </div>
-      <div class="control-item" style="min-width: 190px; max-width: 280px; flex: 1;">
+      <div class="control-item" data-hl="flipped-kernel" style="min-width: 190px; max-width: 280px; flex: 1;">
         <div class="control-label">
           <span id="conv-sl-label">Shift s</span>
           <span class="control-val" id="val-conv-s">s = 0.00</span>
@@ -198,6 +202,8 @@ plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
     settles down:
   </p>
 
+  $$Z_n = \frac{\sum_{k=1}^{n} (X_k - \mu)}{\hl{clt-scale}{blue}{\sigma\sqrt{n}}} \;\xrightarrow{\;d\;}\; \hl{clt-limit}{amber}{\mathcal{N}(0, 1)}$$
+
   <div class="viz-stage">
     <div class="viz-header">
       <span class="viz-title">Repeated Convolution &mdash; Live Random Stamping</span>
@@ -213,8 +219,8 @@ plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
         aria-label="Live Monte Carlo animation dropping randomly shifted copies of a non-Normal density whose running average emerges as the Standard Normal bell curve"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-clt-copy"></span>Newest / recent random stamps</span>
-        <span class="legend-item"><span class="swatch" id="sw-clt-shadow"></span>Emergent average $\hat{f}(z)$ of $M$ stamps</span>
-        <span class="legend-item"><span class="swatch" id="sw-clt-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal $\mathcal{N}(0,1)$</span>
+        <span class="legend-item" data-hl="clt-scale"><span class="swatch" id="sw-clt-shadow"></span>Emergent average $\hat{f}(z)$ of $M$ stamps</span>
+        <span class="legend-item" data-hl="clt-limit"><span class="swatch" id="sw-clt-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal $\mathcal{N}(0,1)$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -223,7 +229,7 @@ plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
         <button type="button" class="btn-secondary" id="clt-step-btn">+1 Stamp</button>
         <button type="button" class="btn-secondary" id="clt-clear-btn">Clear</button>
       </div>
-      <div class="control-item" style="min-width: 175px; max-width: 260px; flex: 1;">
+      <div class="control-item" data-hl="clt-scale" style="min-width: 175px; max-width: 260px; flex: 1;">
         <div class="control-label">
           <span>Summed copies (n)</span>
           <span class="control-val" id="val-clt-n">n = 4</span>

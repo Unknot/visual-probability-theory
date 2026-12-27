@@ -31,7 +31,7 @@
         aria-label="Interactive seesaw balance beam showing weighted probability blocks, torque arrows, the expectation fulcrum mu, and an optional median marker"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-beam-mass"></span>Probability mass $p_i$ (drag left/right or up/down)</span>
-        <span class="legend-item"><span class="swatch" id="sw-beam-mu"></span>Balance point $\mu = \mathbb{E}[X]$</span>
+        <span class="legend-item" data-hl="expectation-fulcrum"><span class="swatch" id="sw-beam-mu"></span>Balance point $\mu = \mathbb{E}[X]$</span>
         <span class="legend-item"><span class="swatch" id="sw-beam-med" style="height:2px;border-top:2px dashed;background:none;"></span>Median $m$ (50% mass each side)</span>
       </div>
     </div>
@@ -60,7 +60,7 @@
     <strong>center of mass</strong>:
   </p>
 
-  $$\sum_i p_i(x_i - c) = 0 \iff c = \sum_i x_i p_i = \mathbb{E}[X]$$
+  $$\sum_i \hl{beam-torque}{crimson}{p_i(x_i - c)} = 0 \iff c = \sum_i x_i p_i = \hl{expectation-fulcrum}{amber}{\mathbb{E}[X]}$$
 
   <div class="aha-box">
     <span class="aha-label">The Fulcrum Need Not Touch a Block &mdash; &amp; Linearity Is Free</span>
@@ -146,9 +146,9 @@ print(f"mean={mu:.2f}, median={med:.1f}, torque={torque:.12f}")</code></pre>
       <canvas id="canvas-inertia" class="viz-canvas" style="height: 300px;"
         aria-label="Split visual showing probability weights with squared-distance penalty squares on one side and the quadratic parallel-axis loss curve E[(X-c)^2] = Var(X) + (mu-c)^2 on the other"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-in-var"></span>Variance floor $\mathrm{Var}(X)$ (around $\mu$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-in-bias"></span>Shift penalty $(\mu - c)^2$</span>
-        <span class="legend-item"><span class="swatch" id="sw-in-curve"></span>Total inertia $\mathbb{E}[(X - c)^2]$</span>
+        <span class="legend-item" data-hl="inertia-floor"><span class="swatch" id="sw-in-var"></span>Variance floor $\mathrm{Var}(X)$ (around $\mu$)</span>
+        <span class="legend-item" data-hl="shift-penalty"><span class="swatch" id="sw-in-bias"></span>Shift penalty $(\mu - c)^2$</span>
+        <span class="legend-item" data-hl="total-inertia"><span class="swatch" id="sw-in-curve"></span>Total inertia $\mathbb{E}[(X - c)^2]$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -165,7 +165,7 @@ print(f"mean={mu:.2f}, median={med:.1f}, torque={torque:.12f}")</code></pre>
         </div>
         <input id="sl-spread" type="range" min="0.25" max="2.00" step="0.05" value="1.00" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="shift-penalty">
         <div class="control-label">
           <span>Probe pivot $c$</span>
           <span class="control-val" id="val-center">5.00</span>
@@ -181,7 +181,7 @@ print(f"mean={mu:.2f}, median={med:.1f}, torque={torque:.12f}")</code></pre>
     In classical mechanics, spinning a rigid body around an off-center axis $c$ always adds
     $(\mu - c)^2$ to its center-of-mass inertia. In probability, that exact same identity is
     the <strong>Parallel-Axis Theorem</strong>:
-    $$\mathbb{E}[(X - c)^2] = \mathrm{Var}(X) + (\mu - c)^2$$
+    $$\hl{total-inertia}{purple}{\mathbb{E}[(X - c)^2]} = \hl{inertia-floor}{teal}{\mathrm{Var}(X)} + \hl{shift-penalty}{amber}{(\mu - c)^2}$$
     The parabola bottoms out uniquely at $c = \mu$, proving visually why the mean is the
     optimal constant predictor under squared error. Swap the probe $c$ for a fitted model
     $\hat{f}(x)$ and you are staring straight at the algebraic engine behind the
@@ -239,7 +239,7 @@ print(f"var={var_def:.3f} ({var_alt:.3f}), mse={mse_c:.3f}, parallel={var_def+(m
     from $90^\circ$, Pythagoras generalizes cleanly to the <strong>Law of Cosines</strong>:
   </p>
 
-  $$\mathrm{Var}(X + Y) = \sigma_X^2 + \sigma_Y^2 + 2\rho\,\sigma_X\sigma_Y, \qquad \cos\theta = \rho$$
+  $$\hl{resultant-spread}{teal}{\mathrm{Var}(X + Y)} = \sigma_X^2 + \sigma_Y^2 + \hl{cov-cross-term}{amber}{2\rho\,\sigma_X\sigma_Y}, \qquad \cos\theta = \rho$$
 
   <div class="viz-stage">
     <div class="viz-header">
@@ -257,7 +257,7 @@ print(f"var={var_def:.3f} ({var_alt:.3f}), mse={mse_c:.3f}, parallel={var_def+(m
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-py-x"></span>Spread $\sigma_X$</span>
         <span class="legend-item"><span class="swatch" id="sw-py-y"></span>Spread $\sigma_Y$ (turned by $\theta = \arccos\rho$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-py-sum"></span>Exact $\mathrm{SD}(X + Y)$</span>
+        <span class="legend-item" data-hl="resultant-spread"><span class="swatch" id="sw-py-sum"></span>Exact $\mathrm{SD}(X + Y)$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -282,7 +282,7 @@ print(f"var={var_def:.3f} ({var_alt:.3f}), mse={mse_c:.3f}, parallel={var_def+(m
         </div>
         <input id="sl-sy" type="range" min="0.5" max="6.0" step="0.1" value="4.0" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="cov-cross-term">
         <div class="control-label">
           <span>Correlation $\rho$</span>
           <span class="control-val" id="val-rho">0.00</span>

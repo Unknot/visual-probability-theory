@@ -2,7 +2,7 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import { type MathHighlightDef, wireCodeDrawers, wireMathHighlights, wireQuizCards } from '../../../src/components/VizStage';
 
 const ST_PATHS = 5;
 const ST_PATH_LEN = 120;
@@ -27,6 +27,44 @@ const MUL_CFGS: Record<MulPreset, { lo: number; hi: number; label: string }> = {
 const QUIZ_EXPLANATIONS: Record<string, string> = {
   b: 'Cauchy has $\\alpha = 1$, so $S_n / n \\stackrel{d}{=} X_1$ never shrinks to a spike! Dividing by only $\\sqrt{n}$ leaves an extra factor of $n / \\sqrt{n} = \\sqrt{n} = 10$ pushing draws off the chart.',
   c: 'Power-law upper tails $\\mathbb{P}(X > x) = x^{-2}$ fall into the Fréchet domain with $\\xi = 1/\\alpha = 1/2$, and subtracting two independent standard Gumbels gives exact $G_1 - G_2 \\sim \\mathrm{Logistic}(0, 1)$.',
+};
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'stable-scale': {
+    label: 'Heavy-Tail Scaling Factor',
+    tip: 'Heavy-tail sums are dominated by their largest jump, which grows like $n^{1/\\alpha}$; dividing by $\\sqrt{n}$ explodes whenever $\\alpha < 2$ and variance diverges.',
+    color: 'blue',
+  },
+  'stable-attractor': {
+    label: 'Alpha-Stable Limit Shape',
+    tip: 'The universal attractor replacing the Gaussian bell when variance is infinite; $|x|^{-\\alpha}$ tails stay heavy forever, while $\\beta$ tilts left-right skewness.',
+    color: 'purple',
+  },
+  'evt-max-cdf': {
+    label: 'Joint Record Probability',
+    tip: 'All $n$ independent draws must fall below $x$ for their maximum to stay under $x$, so raising $F(x)$ to power $n$ isolates the upper tail.',
+    color: 'blue',
+  },
+  'gev-attractor': {
+    label: 'GEV Tail-Shape Family',
+    tip: 'One shape index $\\xi$ unifies every max limit: $\\xi = 0$ gives Gumbel, $\\xi > 0$ gives heavy-tailed Fréchet, and $\\xi < 0$ enforces a hard ceiling.',
+    color: 'crimson',
+  },
+  'gumbel-diff': {
+    label: 'Gumbel Noise Difference',
+    tip: 'Subtracting two independent Gumbel shocks cancels skewness into the exact $\\mathrm{Logistic}(0, 1)$ curve, explaining why softmax choices produce the sigmoid $\\sigma(u_A - u_B)$.',
+    color: 'purple',
+  },
+  'log-drift': {
+    label: 'Cumulative Log-Drift',
+    tip: 'Typical compounded wealth tracks $e^{n\\mu_L}$ rather than $(\\mathbb{E}[R])^n$; whenever $\\mu_L < 0$, most paths decay toward zero despite positive arithmetic returns.',
+    color: 'teal',
+  },
+  'ergodic-vif': {
+    label: 'Variance Inflation Factor',
+    tip: 'Positive autocorrelation $\\rho$ multiplies $\\mathrm{Var}(\\bar{X}_n)$ by $\\frac{1+\\rho}{1-\\rho}$, widening the true error funnel and shrinking effective sample size $n_{\\mathrm{eff}}$ drastically.',
+    color: 'amber',
+  },
 };
 
 /** Exact Chambers–Mallows–Stuck sampler for Nolan S_1(alpha, beta, gamma=1, delta=0). */
@@ -131,6 +169,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   wireCodeDrawers(root);
   wireQuizCards(root, QUIZ_EXPLANATIONS);
+  let activeHl: string | null = null;
 
   // =========================================================================
   // Stage 6.1 — Alpha-Stable Attractors
@@ -335,10 +374,10 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     const colPath = badScale ? T.crimson : accent;
+    const stHlScale = activeHl === 'stable-scale';
+    const stHlAttr = activeHl === 'stable-attractor';
     for (let p = stPaths.length - 1; p >= 0; p--) {
       const arr = stPaths[p];
-      ctx.strokeStyle = rgba(colPath, p === 0 ? 0.96 : T.dark ? 0.34 : 0.28);
-      ctx.lineWidth = p === 0 ? 2.1 : 1.1;
       ctx.beginPath();
       for (let k = 0; k < ST_PATH_LEN; k++) {
         const px = toLX(k + 1);
@@ -347,15 +386,31 @@ export function mountToys(root: HTMLElement): () => void {
         if (k === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
+      if (stHlScale && p === 0) {
+        ctx.strokeStyle = rgba(colPath, 0.22);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      const pathAlpha = p === 0 ? (stHlAttr ? 0.55 : 0.96) : stHlAttr ? 0.18 : T.dark ? 0.34 : 0.28;
+      ctx.strokeStyle = rgba(colPath, pathAlpha);
+      ctx.lineWidth = p === 0 ? (stHlScale ? 2.8 : 2.1) : 1.1;
       ctx.stroke();
     }
 
     // Current n marker line
     const nx = toLX(Math.min(ST_PATH_LEN, stN));
     ctx.save();
+    if (stHlScale) {
+      ctx.strokeStyle = rgba(badScale ? T.crimson : T.blue, 0.22);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(nx, lBox.y);
+      ctx.lineTo(nx, lBox.y + lBox.h);
+      ctx.stroke();
+    }
     ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = rgba(T.amber, 0.9);
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = rgba(stHlScale ? (badScale ? T.crimson : T.blue) : T.amber, stHlScale ? 0.98 : 0.9);
+    ctx.lineWidth = stHlScale ? 2.2 : 1.4;
     ctx.beginPath();
     ctx.moveTo(nx, lBox.y);
     ctx.lineTo(nx, lBox.y + lBox.h);
@@ -405,9 +460,10 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Empirical histogram
     const barCol = badScale ? T.crimson : T.blue;
-    ctx.fillStyle = rgba(barCol, T.dark ? 0.42 : 0.34);
-    ctx.strokeStyle = rgba(barCol, 0.55);
-    ctx.lineWidth = 0.8;
+    const barFillA = stHlScale ? (T.dark ? 0.66 : 0.56) : stHlAttr ? (T.dark ? 0.2 : 0.16) : T.dark ? 0.42 : 0.34;
+    ctx.fillStyle = rgba(barCol, barFillA);
+    ctx.strokeStyle = rgba(barCol, stHlScale ? 0.94 : stHlAttr ? 0.24 : 0.55);
+    ctx.lineWidth = stHlScale ? 1.3 : 0.8;
     const pxBw = rBox.w / bins;
     const pulseScale = 1 - 0.08 * stPulse;
     for (let b = 0; b < bins; b++) {
@@ -415,13 +471,16 @@ export function mountToys(root: HTMLElement): () => void {
       if (dens <= 0) continue;
       const top = toRY(dens);
       const bh = rBox.y + rBox.h - top;
-      ctx.fillRect(rBox.x + b * pxBw + 0.5, top, Math.max(1, pxBw - 1), bh);
+      const bx = rBox.x + b * pxBw + 0.5;
+      const bwPx = Math.max(1, pxBw - 1);
+      ctx.fillRect(bx, top, bwPx, bh);
+      if (stHlScale) ctx.strokeRect(bx, top, bwPx, bh);
     }
 
     // Dashed Gaussian S(2, 0) = N(0, 2) reference
     ctx.save();
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.92);
+    ctx.strokeStyle = rgba(T.amber, stHlScale || stHlAttr ? 0.38 : 0.92);
     ctx.lineWidth = 1.9;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
@@ -435,8 +494,6 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Exact S(alpha, beta) curve
-    ctx.strokeStyle = rgba(accent, 0.98);
-    ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let i = 0; i < stCurveX.length; i++) {
       const px = toRX(stCurveX[i]);
@@ -444,6 +501,17 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (stHlAttr) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgba(T.purple, 0.28);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(accent, stHlScale ? 0.44 : 0.98);
+    ctx.lineWidth = stHlAttr ? 3.3 : 2.4;
     ctx.stroke();
 
     // X ticks
@@ -505,11 +573,11 @@ export function mountToys(root: HTMLElement): () => void {
       const row1 =
         stScaleMode === 'stable'
           ? renderInlineMath(
-              `\\frac{S_{${stN}}${shiftTex}}{${stN}^{1/${stAlpha.toFixed(1)}}} = \\frac{S_{${stN}}${shiftTex}}{${denomTrue.toFixed(1)}} \\xrightarrow{d} \\mathcal{S}(${stAlpha.toFixed(1)}, ${stBeta.toFixed(2)})`,
+              `\\frac{S_{${stN}}${shiftTex}}{\\hl{stable-scale}{blue}{${stN}^{1/${stAlpha.toFixed(1)}}}} = \\frac{S_{${stN}}${shiftTex}}{\\hl{stable-scale}{blue}{${denomTrue.toFixed(1)}}} \\xrightarrow{d} \\hl{stable-attractor}{purple}{\\mathcal{S}(${stAlpha.toFixed(1)}, ${stBeta.toFixed(2)})}`,
               false,
             )
           : renderInlineMath(
-              `\\frac{S_{${stN}}}{\\sqrt{${stN}}} = \\frac{S_{${stN}}}{${denomSqrt.toFixed(1)}} \\;\\text{(off by } ${(denomTrue / denomSqrt).toFixed(1)}\\times\\text{!)}`,
+              `\\frac{S_{${stN}}}{\\hl{stable-scale}{blue}{\\sqrt{${stN}}}} = \\frac{S_{${stN}}}{\\hl{stable-scale}{blue}{${denomSqrt.toFixed(1)}}} \\;\\text{(off by } ${(denomTrue / denomSqrt).toFixed(1)}\\times\\text{!)}`,
               false,
             );
       stEq.innerHTML =
@@ -728,30 +796,52 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Histogram
-    ctx.fillStyle = rgba(accent, T.dark ? 0.36 : 0.28);
-    ctx.strokeStyle = rgba(accent, 0.5);
-    ctx.lineWidth = 0.7;
+    const evtHlMax = activeHl === 'evt-max-cdf';
+    const evtHlGev = activeHl === 'gev-attractor';
+    const evtHlGum = activeHl === 'gumbel-diff';
+    const evtBarA = evtHlMax
+      ? T.dark ? 0.62 : 0.5
+      : evtHlGev
+        ? T.dark ? 0.18 : 0.13
+        : evtHlGum && evtMode === 'logistic'
+          ? T.dark ? 0.5 : 0.4
+          : T.dark ? 0.36 : 0.28;
+    ctx.fillStyle = rgba(accent, evtBarA);
+    ctx.strokeStyle = rgba(accent, evtHlMax ? 0.94 : evtHlGev ? 0.22 : 0.5);
+    ctx.lineWidth = evtHlMax ? 1.3 : 0.7;
     const pxBw = pw / bins;
     for (let b = 0; b < bins; b++) {
       const d = counts[b] / (EVT_TRIALS * bw);
       if (d <= 0) continue;
       const py = toY(d);
-      ctx.fillRect(padL + b * pxBw + 0.5, py, Math.max(1, pxBw - 1), padT + ph - py);
+      const bx = padL + b * pxBw + 0.5;
+      const bwPx = Math.max(1, pxBw - 1);
+      const bh = padT + ph - py;
+      ctx.fillRect(bx, py, bwPx, bh);
+      if (evtHlMax) ctx.strokeRect(bx, py, bwPx, bh);
     }
 
     // Hard upper wall marker for Weibull
     if (evtMode === 'weibull') {
       ctx.save();
+      if (evtHlGev) {
+        ctx.strokeStyle = rgba(T.teal, 0.26);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(toX(0), padT);
+        ctx.lineTo(toX(0), padT + ph);
+        ctx.stroke();
+      }
       ctx.setLineDash([5, 3]);
-      ctx.strokeStyle = rgba(T.teal, 0.95);
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rgba(T.teal, evtHlMax ? 0.42 : 0.98);
+      ctx.lineWidth = evtHlGev ? 2.4 : 1.6;
       ctx.beginPath();
       ctx.moveTo(toX(0), padT);
       ctx.lineTo(toX(0), padT + ph);
       ctx.stroke();
       ctx.restore();
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = rgba(T.teal, 0.95);
+      ctx.fillStyle = rgba(T.teal, evtHlMax ? 0.45 : 0.95);
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText('hard ceiling x = 0', toX(0) - 6, padT + 4);
@@ -763,7 +853,7 @@ export function mountToys(root: HTMLElement): () => void {
       const logSd = Math.PI / Math.sqrt(3);
       ctx.save();
       ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.strokeStyle = rgba(T.amber, evtHlGum || evtHlGev || evtHlMax ? 0.34 : 0.95);
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       for (let i = 0; i <= 150; i++) {
@@ -778,8 +868,6 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Exact attractor PDF
-    ctx.strokeStyle = rgba(accent, 0.98);
-    ctx.lineWidth = 2.5;
     ctx.beginPath();
     let started = false;
     for (let i = 0; i <= 180; i++) {
@@ -795,7 +883,40 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(px, py);
       }
     }
+    const spotlightEvtCurve = evtHlGev || (evtHlGum && evtMode === 'logistic');
+    if (spotlightEvtCurve) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = rgba(evtHlGum ? T.purple : accent, 0.28);
+      ctx.lineWidth = 9.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(accent, evtHlMax ? 0.42 : 0.98);
+    ctx.lineWidth = spotlightEvtCurve ? 3.4 : 2.5;
     ctx.stroke();
+
+    if (evtHlGum && evtMode !== 'logistic') {
+      const tag = 'Try: Gumbel − Gumbel tab';
+      ctx.save();
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(tag).width + 16;
+      const bx = padL + pw - tw - 2;
+      const by = padT + 4;
+      ctx.fillStyle = rgba(T.purple, T.dark ? 0.24 : 0.12);
+      ctx.strokeStyle = rgba(T.purple, 0.72);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = rgba(T.purple, 0.98);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, bx + tw / 2, by + 11);
+      ctx.restore();
+    }
 
     // X ticks
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -838,21 +959,21 @@ export function mountToys(root: HTMLElement): () => void {
       evtEqKey = eqKey;
       if (evtMode === 'gumbel') {
         evtEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rescaling</span>${renderInlineMath(`M_{${evtN}} - \\log ${evtN} \\xrightarrow{d} \\mathrm{Gumbel}`, false)}, &nbsp;CDF ${renderInlineMath('G(x) = \\exp(-e^{-x})', false)}</div>` +
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath('\\xi = 0', false)} &nbsp;(exponential/light tails: ${renderInlineMath('\\mathrm{Exp}', false)}, ${renderInlineMath('\\mathcal{N}', false)}).</div>`;
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rescaling</span>${renderInlineMath(`\\hl{evt-max-cdf}{blue}{M_{${evtN}}} - \\log ${evtN} \\xrightarrow{d} \\mathrm{Gumbel}`, false)}, &nbsp;CDF ${renderInlineMath('G(x) = \\exp(-e^{-x})', false)}</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath('\\hl{gev-attractor}{crimson}{\\xi = 0}', false)} &nbsp;(exponential/light tails: ${renderInlineMath('\\mathrm{Exp}', false)}, ${renderInlineMath('\\mathcal{N}', false)}).</div>`;
       } else if (evtMode === 'frechet') {
         const aStr = evtShape.toFixed(1);
         evtEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rescaling</span>${renderInlineMath(`M_{${evtN}} / ${evtN}^{1/${aStr}} \\xrightarrow{d} \\mathrm{Fr\\acute{e}chet}(${aStr})`, false)}, &nbsp;CDF ${renderInlineMath(`G(x) = \\exp(-x^{-${aStr}})`, false)}</div>` +
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath(`\\xi = +1/${aStr} = ${(1 / evtShape).toFixed(2)}`, false)} &nbsp;(power-law Pareto/Cauchy tails; one giant draw sets the record).</div>`;
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rescaling</span>${renderInlineMath(`\\hl{evt-max-cdf}{blue}{M_{${evtN}}} / ${evtN}^{1/${aStr}} \\xrightarrow{d} \\mathrm{Fr\\acute{e}chet}(${aStr})`, false)}, &nbsp;CDF ${renderInlineMath(`G(x) = \\exp(-x^{-${aStr}})`, false)}</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath(`\\hl{gev-attractor}{crimson}{\\xi = +1/${aStr} = ${(1 / evtShape).toFixed(2)}}`, false)} &nbsp;(power-law Pareto/Cauchy tails; one giant draw sets the record).</div>`;
       } else if (evtMode === 'weibull') {
         const aStr = evtShape.toFixed(1);
         evtEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rescaling</span>${renderInlineMath(`${evtN}^{1/${aStr}}(M_{${evtN}} - 1) \\xrightarrow{d} \\mathrm{Weibull}(${aStr})`, false)}, &nbsp;CDF ${renderInlineMath(`G(x) = \\exp(-(-x)^{${aStr}})`, false)} (${renderInlineMath('x \\le 0', false)})</div>` +
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath(`\\xi = -1/${aStr} = -${(1 / evtShape).toFixed(2)}`, false)} &nbsp;(bounded upper endpoint; ${renderInlineMath('\\alpha = 1', false)} is reversed ${renderInlineMath('\\mathrm{Exp}', false)}).</div>`;
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rescaling</span>${renderInlineMath(`${evtN}^{1/${aStr}}(\\hl{evt-max-cdf}{blue}{M_{${evtN}}} - 1) \\xrightarrow{d} \\mathrm{Weibull}(${aStr})`, false)}, &nbsp;CDF ${renderInlineMath(`G(x) = \\exp(-(-x)^{${aStr}})`, false)} (${renderInlineMath('x \\le 0', false)})</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath(`\\hl{gev-attractor}{crimson}{\\xi = -1/${aStr} = -${(1 / evtShape).toFixed(2)}}`, false)} &nbsp;(bounded upper endpoint; ${renderInlineMath('\\alpha = 1', false)} is reversed ${renderInlineMath('\\mathrm{Exp}', false)}).</div>`;
       } else {
         evtEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Identity</span>${renderInlineMath('G_1 - G_2 \\sim \\mathrm{Logistic}(0, 1)', false)}, &nbsp;PDF ${renderInlineMath('f(x) = \\frac{e^{-x}}{(1+e^{-x})^2}', false)}</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Identity</span>${renderInlineMath('\\hl{gumbel-diff}{purple}{G_1 - G_2} \\sim \\mathrm{Logistic}(0, 1)', false)}, &nbsp;PDF ${renderInlineMath('f(x) = \\frac{e^{-x}}{(1+e^{-x})^2}', false)}</div>` +
           `<div class="eq-bridge-row"><span class="eq-bridge-tag">Bridge</span>${renderInlineMath('\\mathbb{P}(u_A + G_1 > u_B + G_2) = \\frac{1}{1 + e^{-(u_A - u_B)}}', false)} &nbsp;(softmax &amp; logit foundation!)</div>`;
       }
     }
@@ -975,7 +1096,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(lBox.x + lBox.w, lBox.y + lBox.h);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.blue, T.dark ? 0.55 : 0.45);
+    const mulHlDrift = activeHl === 'log-drift';
+    ctx.fillStyle = rgba(T.blue, mulHlDrift ? (T.dark ? 0.28 : 0.22) : T.dark ? 0.55 : 0.45);
     const pxRBw = lBox.w / rBins;
     for (let b = 0; b < rBins; b++) {
       const bh = (rCnt[b] / rMaxCnt) * (lBox.h * 0.88);
@@ -985,8 +1107,16 @@ export function mountToys(root: HTMLElement): () => void {
     // Median marker (solid teal)
     if (theoMed <= rMax) {
       const mx = toLX(theoMed);
+      if (mulHlDrift) {
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        ctx.moveTo(mx, lBox.y);
+        ctx.lineTo(mx, lBox.y + lBox.h);
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.0;
+      ctx.lineWidth = mulHlDrift ? 2.8 : 2.0;
       ctx.beginPath();
       ctx.moveTo(mx, lBox.y);
       ctx.lineTo(mx, lBox.y + lBox.h);
@@ -1001,7 +1131,7 @@ export function mountToys(root: HTMLElement): () => void {
     const meanX = toLX(Math.min(rMax, theoMean));
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.amber, 0.98);
+    ctx.strokeStyle = rgba(T.amber, mulHlDrift ? 0.36 : 0.98);
     ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.moveTo(meanX, lBox.y);
@@ -1010,7 +1140,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
     if (theoMean <= rMax) {
       ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = rgba(T.amber, 0.98);
+      ctx.fillStyle = rgba(T.amber, mulHlDrift ? 0.42 : 0.98);
       ctx.textAlign = meanX > lBox.x + lBox.w - 72 ? 'right' : 'left';
       ctx.textBaseline = 'top';
       const labelY = Math.abs(meanX - toLX(theoMed)) < 68 ? lBox.y + 16 : lBox.y + 2;
@@ -1063,7 +1193,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(rBox.x + rBox.w, rBox.y + rBox.h);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.purple, T.dark ? 0.42 : 0.34);
+    ctx.fillStyle = rgba(T.purple, mulHlDrift ? (T.dark ? 0.22 : 0.16) : T.dark ? 0.42 : 0.34);
     const pxLBw = rBox.w / lBins;
     for (let b = 0; b < lBins; b++) {
       const d = lCnt[b] / (MUL_TRIALS * lBw);
@@ -1072,7 +1202,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Normal overlay on log W_n
-    ctx.strokeStyle = rgba(T.purple, 0.98);
+    ctx.strokeStyle = rgba(T.purple, mulHlDrift ? 0.48 : 0.98);
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
@@ -1083,6 +1213,30 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+
+    // Spotlight cumulative log-drift center line n * mu_L
+    if (mulHlDrift) {
+      const cx = toRX(meanLog);
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, rBox.y);
+      ctx.lineTo(cx, rBox.y + rBox.h);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.teal, 0.98);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, rBox.y);
+      ctx.lineTo(cx, rBox.y + rBox.h);
+      ctx.stroke();
+      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.teal, 0.98);
+      ctx.textAlign = meanLog >= 0 ? 'right' : 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`n·μL = ${meanLog.toFixed(2)}`, cx + (meanLog >= 0 ? -5 : 5), rBox.y + 2);
+      ctx.restore();
+    }
 
     // 0 line in log space (wealth = 1)
     if (0 > lLo && 0 < lHi) {
@@ -1113,8 +1267,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== mulEqKey) {
       mulEqKey = eqKey;
       mulEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Log space</span>${renderInlineMath(`\\log W_{${mulN}} \\approx \\mathcal{N}(${meanLog.toFixed(2)},\\, ${(sdLog * sdLog).toFixed(2)})`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wedge</span>${renderInlineMath(`\\mathrm{Median}(W_{${mulN}}) = e^{${meanLog.toFixed(2)}} = ${theoMed.toFixed(2)}`, false)} &nbsp;vs.&nbsp; ${renderInlineMath(`\\mathbb{E}[W_{${mulN}}] = ${theoMean.toFixed(2)}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Log space</span>${renderInlineMath(`\\log W_{${mulN}} \\approx \\mathcal{N}(\\hl{log-drift}{teal}{${meanLog.toFixed(2)}},\\, ${(sdLog * sdLog).toFixed(2)})`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wedge</span>${renderInlineMath(`\\mathrm{Median}(W_{${mulN}}) = e^{\\hl{log-drift}{teal}{${meanLog.toFixed(2)}}} = ${theoMed.toFixed(2)}`, false)} &nbsp;vs.&nbsp; ${renderInlineMath(`\\mathbb{E}[W_{${mulN}}] = ${theoMean.toFixed(2)}`, false)}</div>`;
     }
   }
 
@@ -1251,6 +1405,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.clip();
 
     // True correlated ±2 SE_eff band
+    const ergHlVif = activeHl === 'ergodic-vif';
+    const funnelCol = ergRho >= 0.8 ? T.crimson : T.amber;
     ctx.beginPath();
     for (let n = 1; n <= ERG_N; n += 2) {
       const b = 2 * Math.sqrt(vif / n);
@@ -1262,13 +1418,31 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toX(n), toY(-b));
     }
     ctx.closePath();
-    ctx.fillStyle = rgba(ergRho >= 0.8 ? T.crimson : T.amber, 0.14);
+    ctx.fillStyle = rgba(funnelCol, ergHlVif ? (T.dark ? 0.28 : 0.24) : 0.14);
     ctx.fill();
+
+    if (ergHlVif) {
+      for (const sign of [1, -1]) {
+        ctx.beginPath();
+        for (let n = 1; n <= ERG_N; n += 2) {
+          const px = toX(n);
+          const py = toY(sign * 2 * Math.sqrt(vif / n));
+          if (n === 1) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = rgba(funnelCol, 0.28);
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.strokeStyle = rgba(funnelCol, 0.96);
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      }
+    }
 
     // Naive i.i.d. ±2/sqrt(n) dashed lines
     ctx.save();
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.teal, 0.95);
+    ctx.strokeStyle = rgba(T.teal, ergHlVif ? 0.36 : 0.95);
     ctx.lineWidth = 1.6;
     for (const sign of [1, -1]) {
       ctx.beginPath();
@@ -1286,7 +1460,7 @@ export function mountToys(root: HTMLElement): () => void {
     const pCol = ergRho >= 0.8 ? T.crimson : T.blue;
     for (let p = ERG_PATHS - 1; p >= 0; p--) {
       const arr = ergPaths[p];
-      ctx.strokeStyle = rgba(pCol, p === 0 ? 0.98 : T.dark ? 0.4 : 0.34);
+      ctx.strokeStyle = rgba(pCol, p === 0 ? (ergHlVif ? 0.56 : 0.98) : ergHlVif ? 0.18 : T.dark ? 0.4 : 0.34);
       ctx.lineWidth = p === 0 ? 2.1 : 1.15;
       ctx.beginPath();
       for (let i = 0; i < ERG_N; i++) {
@@ -1296,6 +1470,25 @@ export function mountToys(root: HTMLElement): () => void {
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
+    }
+
+    if (ergHlVif) {
+      const tag = `${vif.toFixed(1)}× var inflation`;
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const tw = ctx.measureText(tag).width + 14;
+      const bx = padL + pw - tw - 4;
+      const by = mainY + 6;
+      ctx.fillStyle = rgba(funnelCol, T.dark ? 0.24 : 0.14);
+      ctx.strokeStyle = rgba(funnelCol, 0.78);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, 21, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = rgba(funnelCol, 0.98);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, bx + tw / 2, by + 10.5);
     }
     ctx.restore();
 
@@ -1312,7 +1505,7 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== ergEqKey) {
       ergEqKey = eqKey;
       ergEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Variance</span>${renderInlineMath(`\\mathrm{Var}(\\bar{X}_{${ERG_N}}) \\approx \\frac{\\sigma^2}{${ERG_N}} \\cdot \\frac{1 + ${ergRho.toFixed(2)}}{1 - ${ergRho.toFixed(2)}} = ${vif.toFixed(1)} \\times \\frac{1}{${ERG_N}}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Variance</span>${renderInlineMath(`\\mathrm{Var}(\\bar{X}_{${ERG_N}}) \\approx \\frac{\\sigma^2}{${ERG_N}} \\cdot \\hl{ergodic-vif}{amber}{\\frac{1 + ${ergRho.toFixed(2)}}{1 - ${ergRho.toFixed(2)}}} = \\hl{ergodic-vif}{amber}{${vif.toFixed(1)}} \\times \\frac{1}{${ERG_N}}`, false)}</div>` +
         `<div class="eq-bridge-row"><span class="eq-bridge-tag">Effective n</span>${renderInlineMath(`n_{\\mathrm{eff}} \\approx ${ERG_N} \\cdot \\frac{1 - ${ergRho.toFixed(2)}}{1 + ${ergRho.toFixed(2)}} \\approx \\mathbf{${Math.round(nEff)}}`, false)} &nbsp;(${ergRho >= 0.8 ? 'sticky chains masquerade as way more data than you really have!' : 'independent draws mix cleanly.'})</div>`;
     }
     syncSwatches();
@@ -1399,6 +1592,11 @@ export function mountToys(root: HTMLElement): () => void {
     rafId = requestAnimationFrame(tick);
   }
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
+
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
     redrawAll();
@@ -1415,6 +1613,7 @@ export function mountToys(root: HTMLElement): () => void {
   return () => {
     disposed = true;
     cancelAnimationFrame(rafId);
+    offMathHl();
     offTheme();
     offResize();
   };

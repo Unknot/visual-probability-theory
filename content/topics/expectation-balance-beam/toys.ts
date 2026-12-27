@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 interface MassPoint {
   x: number;
@@ -86,6 +91,44 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   b: 'Because $X$ and $Y$ are independent ($\\rho = 0$), their standard deviations combine at a $90^\\circ$ angle: $\\mathrm{SD}(X + Y) = \\sqrt{3^2 + 4^2} = \\sqrt{25} = 5$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'beam-torque': {
+    label: 'Torque Contribution',
+    tip: 'Each block pulls with mass times signed lever arm from pivot $c$; a tiny outlier far out can match a heavy cluster near the fulcrum.',
+    color: 'crimson',
+  },
+  'expectation-fulcrum': {
+    label: 'Balance Point (Mean)',
+    tip: 'The unique fulcrum where left and right torques cancel to zero; it minimizes squared loss and need not sit on any outcome with positive probability.',
+    color: 'amber',
+  },
+  'total-inertia': {
+    label: 'Total Squared Loss',
+    tip: 'Expected squared distance from any probe pivot $c$; it traces a parabola above variance, matching mean squared error for a constant predictor.',
+    color: 'purple',
+  },
+  'inertia-floor': {
+    label: 'Variance Floor',
+    tip: 'Rotational inertia around the true mean $\\mu$; no pivot choice $c$ can push squared loss below this floor without shrinking the spread itself.',
+    color: 'teal',
+  },
+  'shift-penalty': {
+    label: 'Off-Center Shift Penalty',
+    tip: 'The exact squared-bias cost of pivoting off $\\mu$; sliding $c$ away adds $(\\mu - c)^2$ symmetrically on both sides of the inertia bowl.',
+    color: 'amber',
+  },
+  'resultant-spread': {
+    label: 'Resultant Sum Variance',
+    tip: 'Squared hypotenuse of the spread triangle; its square root $\\mathrm{SD}(X + Y)$ matches the simulated histogram width instead of the naive sum $\\sigma_X + \\sigma_Y$.',
+    color: 'teal',
+  },
+  'cov-cross-term': {
+    label: 'Correlation Cross-Term',
+    tip: 'The covariance term $2\\mathrm{Cov}(X, Y)$ tilting the triangle off $90^\\circ$; it vanishes at independence, amplifies spread when $\\rho > 0$, and hedges risk when $\\rho < 0$.',
+    color: 'amber',
+  },
+};
+
 function computeMean(pts: MassPoint[]): number {
   let wSum = 0;
   let wxSum = 0;
@@ -128,6 +171,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
+  let activeHl: string | null = null;
 
   wireCodeDrawers(root);
   wireQuizCards(root, QUIZ_EXPLANATIONS);
@@ -180,6 +224,9 @@ export function mountToys(root: HTMLElement): () => void {
     const med = computeMedian(beamPoints);
     const torque = mu - fulcrumDraw;
     const balanced = Math.abs(mu - fulcrumTarget) < 0.06;
+    const hlTorque = activeHl === 'beam-torque';
+    const hlMu = activeHl === 'expectation-fulcrum';
+    const beamDim = hlTorque || hlMu;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -211,9 +258,22 @@ export function mountToys(root: HTMLElement): () => void {
     const fulcrumCol = balanced ? T.teal : T.crimson;
 
     // Fulcrum triangle resting on ground
-    ctx.fillStyle = rgba(fulcrumCol, 0.16);
-    ctx.strokeStyle = rgba(fulcrumCol, 0.95);
-    ctx.lineWidth = 2;
+    if (hlTorque) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 8;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY + 3);
+      ctx.lineTo(pivotX - 18, groundY);
+      ctx.lineTo(pivotX + 18, groundY);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = rgba(fulcrumCol, hlTorque ? 0.26 : 0.16);
+    ctx.strokeStyle = rgba(fulcrumCol, hlMu && !balanced ? 0.55 : 0.95);
+    ctx.lineWidth = hlTorque ? 2.6 : 2;
     ctx.beginPath();
     ctx.moveTo(pivotX, pivotY + 3);
     ctx.lineTo(pivotX - 18, groundY);
@@ -221,6 +281,16 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    if (hlMu && balanced) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, 0.45);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(pivotX, pivotY + 3, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Draw rotated beam + mass blocks + torque arrows + markers
     ctx.save();
@@ -250,6 +320,32 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
 
+    // Lever-arm guide when highlighting torque
+    if (hlTorque) {
+      let minBx = 0;
+      let maxBx = 0;
+      for (const pt of norm) {
+        const bx = xToPx(pt.x) - pivotX;
+        if (bx < minBx) minBx = bx;
+        if (bx > maxBx) maxBx = bx;
+      }
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.24);
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(minBx, 0);
+      ctx.lineTo(maxBx, 0);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.crimson, 0.9);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(minBx, 0);
+      ctx.lineTo(maxBx, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Weighted mass blocks
     const maxP = Math.max(0.25, ...norm.map((n) => n.p));
     const maxBlockH = 112;
@@ -259,10 +355,15 @@ export function mountToys(root: HTMLElement): () => void {
       const bx = xToPx(pt.x) - pivotX;
       const bh = Math.max(18, (pt.p / maxP) * maxBlockH);
       const active = draggingIdx === idx;
+      const blockAlpha = hlMu ? 0.46 : active ? 0.92 : 0.78;
 
-      ctx.fillStyle = rgba(T.blue, active ? 0.92 : 0.78);
-      ctx.strokeStyle = active ? rgba(T.fg, 0.95) : rgba(T.blue, 1);
-      ctx.lineWidth = active ? 2.2 : 1.4;
+      ctx.fillStyle = rgba(T.blue, blockAlpha);
+      ctx.strokeStyle = hlTorque
+        ? rgba(T.crimson, 0.92)
+        : active
+          ? rgba(T.fg, 0.95)
+          : rgba(T.blue, hlMu ? 0.55 : 1);
+      ctx.lineWidth = active ? 2.2 : hlTorque ? 1.9 : 1.4;
       ctx.beginPath();
       ctx.roundRect(bx - blockW / 2, -5 - bh, blockW, bh, [5, 5, 1, 1]);
       ctx.fill();
@@ -273,30 +374,41 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.textAlign = 'center';
       const pctText = `${Math.round(pt.p * 100)}%`;
       if (bh >= 28) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = hlMu ? 'rgba(255,255,255,0.7)' : '#ffffff';
         ctx.fillText(pctText, bx, -5 - bh / 2 + 4);
       } else {
-        ctx.fillStyle = rgba(T.fg, 0.9);
+        ctx.fillStyle = rgba(T.fg, hlMu ? 0.55 : 0.9);
         ctx.fillText(pctText, bx, -10 - bh);
       }
 
-      // Subtle lever-arm arrow showing torque direction when unbalanced
+      // Lever-arm arrow showing torque direction when unbalanced OR when highlighting torque
       const arm = pt.x - fulcrumDraw;
-      if (!balanced && Math.abs(arm) > 0.35 && Math.abs(pt.p * arm) > 0.08) {
-        const arrowLen = clamp(Math.abs(arm) * 4.5, 10, 26);
+      const showArrow = (!balanced && Math.abs(arm) > 0.35 && Math.abs(pt.p * arm) > 0.08)
+        || (hlTorque && Math.abs(arm) > 0.25 && Math.abs(pt.p * arm) > 0.04);
+      if (showArrow) {
+        const arrowLen = clamp(Math.abs(arm) * (hlTorque ? 5.2 : 4.5), 11, hlTorque ? 30 : 26);
         const ax = bx;
         const ay = 10;
-        ctx.strokeStyle = rgba(arm > 0 ? T.amber : T.purple, 0.75);
-        ctx.fillStyle = rgba(arm > 0 ? T.amber : T.purple, 0.85);
-        ctx.lineWidth = 1.6;
+        const arrowCol = hlTorque ? T.crimson : arm > 0 ? T.amber : T.purple;
+        if (hlTorque) {
+          ctx.strokeStyle = rgba(T.crimson, 0.24);
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(ax, ay + arrowLen);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(arrowCol, hlMu ? 0.4 : hlTorque ? 0.98 : 0.75);
+        ctx.fillStyle = rgba(arrowCol, hlMu ? 0.4 : hlTorque ? 0.98 : 0.85);
+        ctx.lineWidth = hlTorque ? 2.2 : 1.6;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(ax, ay + arrowLen);
         ctx.stroke();
         ctx.beginPath();
         ctx.moveTo(ax, ay + arrowLen + 4);
-        ctx.lineTo(ax - 3.5, ay + arrowLen - 2);
-        ctx.lineTo(ax + 3.5, ay + arrowLen - 2);
+        ctx.lineTo(ax - 3.8, ay + arrowLen - 2);
+        ctx.lineTo(ax + 3.8, ay + arrowLen - 2);
         ctx.closePath();
         ctx.fill();
       }
@@ -304,17 +416,34 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Mean marker pin (amber) on beam
     const muX = xToPx(mu) - pivotX;
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2;
+    if (hlMu) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(muX, -138);
+      ctx.lineTo(muX, -5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlTorque ? 0.42 : 0.95);
+    ctx.lineWidth = hlMu ? 3.2 : 2;
     ctx.beginPath();
     ctx.moveTo(muX, -138);
     ctx.lineTo(muX, -5);
     ctx.stroke();
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlMu) {
+      ctx.fillStyle = rgba(T.amber, 0.24);
+      ctx.beginPath();
+      ctx.arc(muX, -138, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, hlTorque ? 0.45 : 1);
     ctx.beginPath();
-    ctx.arc(muX, -138, 4.5, 0, Math.PI * 2);
+    ctx.arc(muX, -138, hlMu ? 6 : 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+    ctx.font = hlMu ? '800 12px system-ui, -apple-system, sans-serif' : '700 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = mu > 8.6 ? 'right' : mu < 1.4 ? 'left' : 'center';
     ctx.fillText(`μ = ${mu.toFixed(2)}`, muX, -148);
 
@@ -323,7 +452,7 @@ export function mountToys(root: HTMLElement): () => void {
       const medX = xToPx(med) - pivotX;
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.95);
+      ctx.strokeStyle = rgba(T.teal, beamDim ? 0.35 : 0.95);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(medX, -124);
@@ -331,7 +460,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
       ctx.restore();
       const tooClose = Math.abs(medX - muX) < 58;
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = rgba(T.teal, beamDim ? 0.38 : 1);
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = med > 8.6 ? 'right' : med < 1.4 ? 'left' : 'center';
       ctx.fillText(`m = ${med.toFixed(2)}`, medX, tooClose ? -164 : -132);
@@ -363,8 +492,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const signStr = torque >= 0 ? '+' : '-';
     beamEq.innerHTML =
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Fulcrum</span>${renderInlineMath(`\\mathbb{E}[X] = \\sum_i x_i p_i = \\mathbf{${mu.toFixed(2)}}, \\qquad \\text{median } m = \\mathbf{${med.toFixed(2)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Net Torque</span>${renderInlineMath(`\\tau(${fulcrumTarget.toFixed(2)}) = \\sum_i p_i(x_i - ${fulcrumTarget.toFixed(2)}) = \\mathbf{${signStr}${Math.abs(mu - fulcrumTarget).toFixed(2)}}`, false)}</div>`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Fulcrum</span>${renderInlineMath(`\\hl{expectation-fulcrum}{amber}{\\mathbb{E}[X]} = \\sum_i x_i p_i = \\mathbf{${mu.toFixed(2)}}, \\qquad \\text{median } m = \\mathbf{${med.toFixed(2)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Net Torque</span>${renderInlineMath(`\\tau(${fulcrumTarget.toFixed(2)}) = \\sum_i \\hl{beam-torque}{crimson}{p_i(x_i - ${fulcrumTarget.toFixed(2)})} = \\mathbf{${signStr}${Math.abs(mu - fulcrumTarget).toFixed(2)}}`, false)}</div>`;
   }
 
   function stepBeamAnim() {
@@ -556,6 +685,10 @@ export function mountToys(root: HTMLElement): () => void {
     const shift = mu - probeC;
     const shiftSq = shift * shift;
     const totalMse = variance + shiftSq;
+    const hlFloor = activeHl === 'inertia-floor';
+    const hlShift = activeHl === 'shift-penalty';
+    const hlTotal = activeHl === 'total-inertia';
+    const inertiaDim = hlFloor || hlShift || hlTotal;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -613,15 +746,24 @@ export function mountToys(root: HTMLElement): () => void {
 
         // Squared-distance penalty relative to probe c (amber if shifted, teal if centered)
         const isAtMu = Math.abs(probeC - mu) < 0.08;
-        ctx.fillStyle = rgba(isAtMu ? T.teal : T.amber, 0.08 + pt.p * 0.34);
-        ctx.strokeStyle = rgba(isAtMu ? T.teal : T.amber, 0.45);
-        ctx.lineWidth = 1;
+        const sqCol = isAtMu ? T.teal : T.amber;
+        const sqBoost = (hlFloor && isAtMu) || (hlShift && !isAtMu) || hlTotal;
+        const sqFillA = sqBoost ? 0.14 + pt.p * 0.42 : inertiaDim ? 0.04 + pt.p * 0.18 : 0.08 + pt.p * 0.34;
+        ctx.fillStyle = rgba(sqCol, sqFillA);
+        ctx.strokeStyle = rgba(sqCol, sqBoost ? 0.85 : inertiaDim ? 0.25 : 0.45);
+        ctx.lineWidth = sqBoost ? 1.8 : 1;
         ctx.fillRect(sx, beamY - side, side, side);
         ctx.strokeRect(sx, beamY - side, side, side);
 
         // Mass dot sitting on the beam
         const rad = 5 + Math.sqrt(pt.p) * 9;
-        ctx.fillStyle = rgba(T.blue, 0.92);
+        if (hlFloor) {
+          ctx.fillStyle = rgba(T.teal, 0.22);
+          ctx.beginPath();
+          ctx.arc(px, beamY, rad + 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = rgba(T.blue, inertiaDim && !hlFloor ? 0.58 : 0.92);
         ctx.strokeStyle = rgba(T.bg, 1);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -632,30 +774,76 @@ export function mountToys(root: HTMLElement): () => void {
 
       // True mean fulcrum triangle (teal)
       const muX = toX(mu);
-      ctx.fillStyle = rgba(T.teal, 0.95);
+      if (hlFloor) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.teal, 0.32);
+        ctx.lineWidth = 7;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(muX, beamY + 3);
+        ctx.lineTo(muX - 8, beamY + 16);
+        ctx.lineTo(muX + 8, beamY + 16);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = rgba(T.teal, inertiaDim && !hlFloor && !hlShift ? 0.45 : 0.95);
       ctx.beginPath();
       ctx.moveTo(muX, beamY + 3);
       ctx.lineTo(muX - 7, beamY + 15);
       ctx.lineTo(muX + 7, beamY + 15);
       ctx.closePath();
       ctx.fill();
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.font = hlFloor ? '700 12px system-ui, -apple-system, sans-serif' : '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(`μ`, muX, beamY + 30);
 
       // Probe pivot line c (purple)
       const cX = toX(probeC);
+      if (hlTotal) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.purple, 0.24);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(cX, leftBox.y + 28);
+        ctx.lineTo(cX, beamY + 24);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(T.purple, 0.95);
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(T.purple, hlFloor ? 0.38 : 0.95);
+      ctx.lineWidth = hlTotal ? 2.8 : 2;
       ctx.beginPath();
       ctx.moveTo(cX, leftBox.y + 28);
       ctx.lineTo(cX, beamY + 24);
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = rgba(T.purple, 1);
+      ctx.fillStyle = rgba(T.purple, hlFloor ? 0.42 : 1);
       ctx.fillText(`c = ${probeC.toFixed(1)}`, clamp(cX, bx + 28, bx + bw - 28), leftBox.y + 38);
+
+      // Shift bracket between μ and c when highlighting shift penalty
+      if (hlShift && Math.abs(cX - muX) > 4) {
+        const brY = beamY + 42;
+        ctx.save();
+        ctx.strokeStyle = rgba(T.amber, 0.3);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(muX, brY);
+        ctx.lineTo(cX, brY);
+        ctx.stroke();
+        ctx.strokeStyle = rgba(T.amber, 0.98);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(muX, brY - 5);
+        ctx.lineTo(muX, brY + 5);
+        ctx.moveTo(cX, brY - 5);
+        ctx.lineTo(cX, brY + 5);
+        ctx.moveTo(muX, brY);
+        ctx.lineTo(cX, brY);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Caption below
       ctx.font = '11px system-ui, -apple-system, sans-serif';
@@ -683,7 +871,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText('Parallel-Axis Bowl  E[(X − c)²]', rightBox.x + 4, rightBox.y + 15);
 
       // Variance floor band (teal)
-      ctx.fillStyle = rgba(T.teal, 0.14);
+      ctx.fillStyle = rgba(T.teal, hlFloor ? 0.28 : inertiaDim ? 0.08 : 0.14);
       ctx.fillRect(rx, toY(variance), rw, toY(0) - toY(variance));
 
       // Axes
@@ -696,10 +884,20 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // Floor dashed line
+      if (hlFloor) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.teal, 0.25);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(rx, toY(variance));
+        ctx.lineTo(rx + rw, toY(variance));
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.9);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(T.teal, hlFloor ? 1 : inertiaDim ? 0.45 : 0.9);
+      ctx.lineWidth = hlFloor ? 2.4 : 1.4;
       ctx.beginPath();
       ctx.moveTo(rx, toY(variance));
       ctx.lineTo(rx + rw, toY(variance));
@@ -720,17 +918,28 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(Math.round(maxY).toString(), rx - 6, ry + 8);
 
       // Quadratic curve
-      ctx.strokeStyle = rgba(T.purple, 0.95);
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      for (let i = 0; i <= 100; i++) {
-        const c = cMin + (i / 100) * (cMax - cMin);
-        const loss = variance + (mu - c) * (mu - c);
-        const px = toX(c);
-        const py = toY(Math.min(loss, maxY));
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      const traceParabola = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const c = cMin + (i / 100) * (cMax - cMin);
+          const loss = variance + (mu - c) * (mu - c);
+          const px = toX(c);
+          const py = toY(Math.min(loss, maxY));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+      };
+      if (hlTotal) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.purple, 0.24);
+        ctx.lineWidth = 9;
+        traceParabola();
+        ctx.stroke();
+        ctx.restore();
       }
+      ctx.strokeStyle = rgba(T.purple, inertiaDim && !hlTotal ? 0.36 : 0.95);
+      ctx.lineWidth = hlTotal ? 3.2 : 2.4;
+      traceParabola();
       ctx.stroke();
 
       // Stacked bar at probe c: teal Var(X) + amber (mu - c)^2
@@ -739,35 +948,70 @@ export function mountToys(root: HTMLElement): () => void {
       const yVar = toY(variance);
       const yTot = toY(Math.min(totalMse, maxY));
 
-      ctx.strokeStyle = rgba(T.teal, 0.95);
-      ctx.lineWidth = 7;
+      if (hlFloor) {
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(barX, y0);
+        ctx.lineTo(barX, yVar);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, inertiaDim && !hlFloor ? 0.42 : 0.95);
+      ctx.lineWidth = hlFloor ? 9 : 7;
       ctx.beginPath();
       ctx.moveTo(barX, y0);
       ctx.lineTo(barX, yVar);
       ctx.stroke();
 
       if (shiftSq > 0.01) {
-        ctx.strokeStyle = rgba(T.amber, 0.92);
-        ctx.lineWidth = 7;
+        if (hlShift) {
+          ctx.strokeStyle = rgba(T.amber, 0.28);
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(barX, yVar);
+          ctx.lineTo(barX, yTot);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(T.amber, inertiaDim && !hlShift ? 0.38 : 0.92);
+        ctx.lineWidth = hlShift ? 9 : 7;
         ctx.beginPath();
         ctx.moveTo(barX, yVar);
         ctx.lineTo(barX, yTot);
         ctx.stroke();
+      } else if (hlShift) {
+        // Subtle indicator at zero-shift point so hovering c = μ still responds clearly
+        ctx.strokeStyle = rgba(T.amber, 0.95);
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(barX, yVar, 8.5, 0, Math.PI * 2);
+        ctx.stroke();
       }
 
       // Active point marker
-      ctx.fillStyle = rgba(T.purple, 1);
+      if (hlTotal) {
+        ctx.fillStyle = rgba(T.purple, 0.25);
+        ctx.beginPath();
+        ctx.arc(barX, yTot, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(T.purple, inertiaDim && !hlTotal ? 0.48 : 1);
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(barX, yTot, 5.5, 0, Math.PI * 2);
+      ctx.arc(barX, yTot, hlTotal ? 6.5 : 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Vertex dot at mu
-      ctx.fillStyle = rgba(T.teal, 1);
+      if (hlFloor) {
+        ctx.fillStyle = rgba(T.teal, 0.28);
+        ctx.beginPath();
+        ctx.arc(toX(mu), toY(variance), 9.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(T.teal, inertiaDim && !hlFloor ? 0.45 : 1);
       ctx.beginPath();
-      ctx.arc(toX(mu), toY(variance), 4, 0, Math.PI * 2);
+      ctx.arc(toX(mu), toY(variance), hlFloor ? 5.2 : 4, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
@@ -781,8 +1025,8 @@ export function mountToys(root: HTMLElement): () => void {
     valCenter.textContent = probeC.toFixed(2);
     inertiaReadout.textContent = `Var = ${variance.toFixed(2)} | SD = ${sd.toFixed(2)} | Loss = ${totalMse.toFixed(2)}`;
     inertiaEq.innerHTML =
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Inertia</span>${renderInlineMath(`\\mathrm{Var}(X) = \\mathbf{${variance.toFixed(2)}}, \\qquad \\mathrm{SD}(X) = \\sqrt{${variance.toFixed(2)}} = \\mathbf{${sd.toFixed(2)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Parallel Axis</span>${renderInlineMath(`\\mathbb{E}[(X - ${probeC.toFixed(2)})^2] = \\underbrace{${variance.toFixed(2)}}_{\\mathrm{Var}(X)} + \\underbrace{${shiftSq.toFixed(2)}}_{(\\mu - c)^2} = \\mathbf{${totalMse.toFixed(2)}}`, false)}</div>`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Inertia</span>${renderInlineMath(`\\hl{inertia-floor}{teal}{\\mathrm{Var}(X)} = \\mathbf{${variance.toFixed(2)}}, \\qquad \\mathrm{SD}(X) = \\sqrt{${variance.toFixed(2)}} = \\mathbf{${sd.toFixed(2)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Parallel Axis</span>${renderInlineMath(`\\hl{total-inertia}{purple}{\\mathbb{E}[(X - ${probeC.toFixed(2)})^2]} = \\hl{inertia-floor}{teal}{\\underbrace{${variance.toFixed(2)}}_{\\mathrm{Var}(X)}} + \\hl{shift-penalty}{amber}{\\underbrace{${shiftSq.toFixed(2)}}_{(\\mu - c)^2}} = \\mathbf{${totalMse.toFixed(2)}}`, false)}</div>`;
   }
 
   inertiaPresetBtns.forEach((btn) =>
@@ -871,6 +1115,9 @@ export function mountToys(root: HTMLElement): () => void {
     const naiveSum = sx + sy;
     const sinT = Math.sqrt(Math.max(0, 1 - rho * rho));
     const thetaDeg = (Math.acos(clamp(rho, -1, 1)) * 180) / Math.PI;
+    const hlRes = activeHl === 'resultant-spread';
+    const hlCov = activeHl === 'cov-cross-term';
+    const pythagDim = hlRes || hlCov;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -924,7 +1171,7 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Faint triangle fill
       if (sinT > 0.04) {
-        ctx.fillStyle = rgba(T.teal, 0.08);
+        ctx.fillStyle = rgba(T.teal, hlRes ? 0.16 : pythagDim ? 0.04 : 0.08);
         ctx.beginPath();
         ctx.moveTo(A.x, A.y);
         ctx.lineTo(B.x, B.y);
@@ -933,16 +1180,57 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.fill();
       }
 
+      // Exterior angle θ = arccos(ρ) wedge at B when highlighting correlation cross-term
+      if (hlCov) {
+        const extLen = Math.min(34, Math.max(18, scale * Math.min(sx, sy) * 0.65));
+        const angY = Math.atan2(C.y - B.y, C.x - B.x);
+        // Dashed continuation of Leg X along +x
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = rgba(T.amber, 0.72);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(B.x, B.y);
+        ctx.lineTo(B.x + extLen + 10, B.y);
+        ctx.stroke();
+        ctx.restore();
+
+        if (rho < 0.995) {
+          const endAngle = sinT < 0.03 ? -Math.PI : angY;
+          ctx.fillStyle = rgba(T.amber, 0.22);
+          ctx.beginPath();
+          ctx.moveTo(B.x, B.y);
+          ctx.arc(B.x, B.y, extLen, 0, endAngle, true);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = rgba(T.amber, 0.98);
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(B.x, B.y, extLen, 0, endAngle, true);
+          ctx.stroke();
+        }
+        const lblAng = rho >= 0.995 ? -0.45 : (sinT < 0.03 ? -Math.PI / 2 : angY / 2);
+        ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.fillText(
+          `θ=${thetaDeg.toFixed(0)}°`,
+          B.x + Math.cos(lblAng) * (extLen + 16),
+          B.y + Math.sin(lblAng) * (extLen + 14) + 3,
+        );
+      }
+
       // Right-angle box when orthogonal (rho ≈ 0)
       if (Math.abs(rho) < 0.015) {
         const s = Math.min(12, scale * Math.min(sx, sy) * 0.25);
-        ctx.strokeStyle = rgba(T.muted, 0.8);
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = rgba(hlCov ? T.amber : T.muted, hlCov ? 0.95 : pythagDim ? 0.4 : 0.8);
+        ctx.lineWidth = hlCov ? 2 : 1.4;
         ctx.strokeRect(B.x - s, B.y - s, s, s);
       }
 
       // Leg X (blue)
-      ctx.strokeStyle = rgba(T.blue, 0.95);
+      ctx.strokeStyle = rgba(T.blue, pythagDim ? 0.4 : 0.95);
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(A.x, A.y);
@@ -951,8 +1239,17 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Leg Y (amber) — slightly offset when rho == +-1 so both segments stay visible
       const yOffset = sinT < 0.03 ? -6 : 0;
-      ctx.strokeStyle = rgba(T.amber, 0.95);
-      ctx.lineWidth = 3.2;
+      if (hlCov) {
+        ctx.strokeStyle = rgba(T.amber, 0.26);
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(B.x, B.y + yOffset);
+        ctx.lineTo(C.x, C.y + yOffset);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.amber, hlRes ? 0.4 : 0.95);
+      ctx.lineWidth = hlCov ? 4.2 : 3.2;
       ctx.beginPath();
       ctx.moveTo(B.x, B.y + yOffset);
       ctx.lineTo(C.x, C.y + yOffset);
@@ -960,8 +1257,17 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Resultant SD(X+Y) (teal)
       const rOffset = sinT < 0.03 ? 6 : 0;
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 3.2;
+      if (hlRes) {
+        ctx.strokeStyle = rgba(T.teal, 0.26);
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(A.x, A.y + rOffset);
+        ctx.lineTo(C.x, C.y + rOffset);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, hlCov ? 0.42 : 0.98);
+      ctx.lineWidth = hlRes ? 4.2 : 3.2;
       ctx.beginPath();
       ctx.moveTo(A.x, A.y + rOffset);
       ctx.lineTo(C.x, C.y + rOffset);
@@ -978,15 +1284,15 @@ export function mountToys(root: HTMLElement): () => void {
       // Crisp leg labels
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.fillStyle = rgba(T.blue, pythagDim ? 0.45 : 1);
       ctx.fillText(`σX = ${sx.toFixed(1)}`, (A.x + B.x) / 2, A.y + 18);
 
-      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillStyle = rgba(T.amber, hlRes ? 0.45 : 1);
       const yMidX = (B.x + C.x) / 2;
       const yMidY = (B.y + C.y) / 2;
       ctx.fillText(`σY = ${sy.toFixed(1)}`, yMidX + (rho >= 0 ? 28 : -28), yMidY - 8 + yOffset);
 
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = rgba(T.teal, hlCov ? 0.45 : 1);
       const rMidX = (A.x + C.x) / 2;
       const rMidY = (A.y + C.y) / 2;
       ctx.fillText(`SD = ${sdSum.toFixed(2)}`, rMidX - (sinT > 0.15 ? 24 : 0), rMidY + (sinT > 0.15 ? -10 : 28));
@@ -1035,8 +1341,8 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Histogram bars
       const barPx = rw / bins;
-      ctx.fillStyle = rgba(T.blue, 0.35);
-      ctx.strokeStyle = rgba(T.blue, 0.65);
+      ctx.fillStyle = rgba(T.blue, pythagDim ? 0.2 : 0.35);
+      ctx.strokeStyle = rgba(T.blue, pythagDim ? 0.35 : 0.65);
       ctx.lineWidth = 0.8;
       for (let i = 0; i < bins; i++) {
         const d = counts[i] / (n * binW);
@@ -1047,8 +1353,8 @@ export function mountToys(root: HTMLElement): () => void {
       // Naive sum reference ticks (±(σX + σY))
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = rgba(T.crimson, 0.72);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(T.crimson, hlRes ? 0.4 : 0.72);
+      ctx.lineWidth = hlCov ? 1.8 : 1.4;
       for (const sgn of [-1, 1]) {
         const nx = toX(sgn * naiveSum);
         ctx.beginPath();
@@ -1060,24 +1366,43 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Exact Normal overlay
       if (sdSum > 0.05) {
-        ctx.strokeStyle = rgba(T.teal, 0.98);
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        for (let i = 0; i <= 120; i++) {
-          const z = -halfSpan + (i / 120) * 2 * halfSpan;
-          const px = toX(z);
-          const py = toY(normalPdf(z, 0, sdSum));
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        const traceNormal = () => {
+          ctx.beginPath();
+          for (let i = 0; i <= 120; i++) {
+            const z = -halfSpan + (i / 120) * 2 * halfSpan;
+            const px = toX(z);
+            const py = toY(normalPdf(z, 0, sdSum));
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+        };
+        if (hlRes) {
+          ctx.save();
+          ctx.strokeStyle = rgba(T.teal, 0.26);
+          ctx.lineWidth = 8;
+          traceNormal();
+          ctx.stroke();
+          ctx.restore();
         }
+        ctx.strokeStyle = rgba(T.teal, hlCov ? 0.75 : 0.98);
+        ctx.lineWidth = hlRes ? 3.2 : 2.2;
+        traceNormal();
         ctx.stroke();
 
         // ±1 SD bracket along bottom
         const brY = ry + rh - 6;
         const bxL = toX(-sdSum);
         const bxR = toX(sdSum);
-        ctx.strokeStyle = rgba(T.teal, 1);
-        ctx.lineWidth = 2.4;
+        if (hlRes) {
+          ctx.strokeStyle = rgba(T.teal, 0.28);
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(bxL, brY);
+          ctx.lineTo(bxR, brY);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(T.teal, hlCov ? 0.72 : 1);
+        ctx.lineWidth = hlRes ? 3.2 : 2.4;
         ctx.beginPath();
         ctx.moveTo(bxL, brY);
         ctx.lineTo(bxR, brY);
@@ -1118,8 +1443,8 @@ export function mountToys(root: HTMLElement): () => void {
     const covTerm = 2 * rho * sx * sy;
     const covSign = covTerm >= 0 ? '+' : '-';
     pythagEq.innerHTML =
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Law of Cosines</span>${renderInlineMath(`\\mathrm{Var}(X+Y) = ${sx.toFixed(1)}^2 + ${sy.toFixed(1)}^2 ${covSign} ${Math.abs(covTerm).toFixed(2)} = \\mathbf{${varSum.toFixed(2)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Spread</span>${renderInlineMath(`\\mathrm{SD}(X+Y) = \\sqrt{${varSum.toFixed(2)}} = \\mathbf{${sdSum.toFixed(2)}} \\quad\\text{vs. naive}\\quad \\sigma_X + \\sigma_Y = \\mathbf{${naiveSum.toFixed(2)}}`, false)}</div>`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Law of Cosines</span>${renderInlineMath(`\\hl{resultant-spread}{teal}{\\mathrm{Var}(X+Y)} = ${sx.toFixed(1)}^2 + ${sy.toFixed(1)}^2 ${covSign} \\hl{cov-cross-term}{amber}{${Math.abs(covTerm).toFixed(2)}} = \\mathbf{${varSum.toFixed(2)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Spread</span>${renderInlineMath(`\\hl{resultant-spread}{teal}{\\mathrm{SD}(X+Y)} = \\sqrt{${varSum.toFixed(2)}} = \\mathbf{${sdSum.toFixed(2)}} \\quad\\text{vs. naive}\\quad \\sigma_X + \\sigma_Y = \\mathbf{${naiveSum.toFixed(2)}}`, false)}</div>`;
   }
 
   pythagPresetBtns.forEach((btn) =>
@@ -1180,6 +1505,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   renderAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawBeam();
+    drawInertia();
+    drawPythag();
+  });
   const stopTheme = onThemeChange(() => renderAll());
   const stopResize = observeResize([beamCanvas, inertiaCanvas, pythagCanvas], () => {
     drawBeam();
@@ -1189,6 +1520,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   return () => {
     if (beamRaf !== null) window.cancelAnimationFrame(beamRaf);
+    offMathHl();
     stopTheme();
     stopResize();
     beamCanvas.removeEventListener('pointerdown', onPointerDown);

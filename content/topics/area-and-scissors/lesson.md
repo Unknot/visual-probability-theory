@@ -34,7 +34,7 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-a"></span>$A$ only</span>
         <span class="legend-item"><span class="swatch" id="sw-b"></span>$B$ only</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab"></span>$A \cap B$ (overlap)</span>
+        <span class="legend-item" data-hl="joint-overlap"><span class="swatch" id="sw-ab"></span>$A \cap B$ (overlap)</span>
         <span class="legend-item"><span class="swatch" id="sw-neither"></span>Neither</span>
       </div>
     </div>
@@ -45,11 +45,11 @@
       </div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="slab-width">
         <div class="control-label"><span>Width $\mathbb{P}(A)$</span><span class="control-val" id="val-pa">0.30</span></div>
         <input id="sl-pa" type="range" min="0.10" max="0.90" step="0.01" value="0.30" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="cond-height">
         <div class="control-label"><span>Height $\mathbb{P}(B \mid A)$</span><span class="control-val" id="val-pba">0.85</span></div>
         <input id="sl-pba" type="range" min="0.00" max="0.95" step="0.01" value="0.85" />
       </div>
@@ -70,7 +70,7 @@
     not:
   </p>
 
-  $$\mathbb{P}(A \cap B) = \mathbb{P}(A)\,\mathbb{P}(B \mid A) = \mathbb{P}(B)\,\mathbb{P}(A \mid B)$$
+  $$\hl{joint-overlap}{purple}{\mathbb{P}(A \cap B)} = \hl{slab-width}{blue}{\mathbb{P}(A)}\,\hl{cond-height}{amber}{\mathbb{P}(B \mid A)} = \mathbb{P}(B)\,\mathbb{P}(A \mid B)$$
 
   <p>
     Click <strong>Trace Product Rule</strong> above to spotlight those width &times; height
@@ -118,7 +118,7 @@
     once is literally scraping off the second coat of paint:
   </p>
 
-  $$\mathbb{P}(A \cup B) = \mathbb{P}(A) + \mathbb{P}(B) - \mathbb{P}(A \cap B)$$
+  $$\mathbb{P}(A \cup B) = \hl{slab-width}{blue}{\mathbb{P}(A)} + \mathbb{P}(B) - \hl{joint-overlap}{purple}{\mathbb{P}(A \cap B)}$$
 
   <p>
     And why aren&rsquo;t these sum and product rules arbitrary textbook axioms? In 1946,
@@ -179,7 +179,7 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
     <li><strong>Ask what share of the surviving positive area</strong> is actually $D$.</li>
   </ol>
 
-  $$\mathbb{P}(D \mid +) = \frac{\mathbb{P}(D)\,\mathbb{P}(+ \mid D)}{\mathbb{P}(D)\,\mathbb{P}(+ \mid D) + \mathbb{P}(\text{not } D)\,\mathbb{P}(+ \mid \text{not } D)}$$
+  $$\mathbb{P}(D \mid +) = \frac{\hl{true-positive}{crimson}{\mathbb{P}(D)\,\mathbb{P}(+ \mid D)}}{\hl{true-positive}{crimson}{\mathbb{P}(D)\,\mathbb{P}(+ \mid D)} + \hl{false-positive}{amber}{\mathbb{P}(\text{not } D)\,\mathbb{P}(+ \mid \text{not } D)}}$$
 
   <div class="viz-stage">
     <div class="viz-header">
@@ -194,8 +194,8 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
       <canvas id="canvas-bayes" class="viz-canvas" style="height: 280px;"
         aria-label="Animated unit square demonstrating Bayes' theorem by cutting away negative test regions and expanding true and false positives into a 100 percent posterior bar"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-tp"></span>True Positive ($D \cap +$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-fp"></span>False Positive ($\text{not } D \cap +$)</span>
+        <span class="legend-item" data-hl="true-positive"><span class="swatch" id="sw-tp"></span>True Positive ($D \cap +$)</span>
+        <span class="legend-item" data-hl="false-positive"><span class="swatch" id="sw-fp"></span>False Positive ($\text{not } D \cap +$)</span>
         <span class="legend-item"><span class="swatch" id="sw-neg"></span>Cut away ($-$ test)</span>
       </div>
     </div>
@@ -210,7 +210,7 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
       <div class="viz-readout" id="bayes-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="prior-odds">
         <div class="control-label"><span>Base Rate $\mathbb{P}(D)$</span><span class="control-val" id="val-pd">1.0%</span></div>
         <input id="sl-pd" type="range" min="0.5" max="50" step="0.1" value="1.0" />
       </div>
@@ -251,7 +251,7 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
     because probability lives in <strong>our state of information $I$</strong>, not painted
     physically onto the patient (what Jaynes called the <em>Mind Projection Fallacy</em>).
     Writing odds in <strong>decibels</strong> turns repeated Bayes updating into plain addition:
-    $$e(D \mid +) = e(D) + 10\log_{10}\frac{\mathbb{P}(+ \mid D)}{\mathbb{P}(+ \mid \text{not } D)}$$
+    $$e(D \mid +) = \hl{prior-odds}{gold}{e(D)} + \hl{evidence-step}{teal}{10\log_{10}\frac{\mathbb{P}(+ \mid D)}{\mathbb{P}(+ \mid \text{not } D)}}$$
     On <strong>Medical (1%)</strong>, every independent positive test adds the exact same
     $+12.8\text{ dB}$ step. Click <strong>+1 Positive Test</strong> above to climb
     straight out of the $-20.0\text{ dB}$ hole ($-7.2\text{ dB} \to +5.6\text{ dB} \to +18.4\text{ dB}$).

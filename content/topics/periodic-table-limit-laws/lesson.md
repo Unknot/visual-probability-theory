@@ -30,8 +30,8 @@
       <canvas id="canvas-stable" class="viz-canvas" style="height: 315px;"
         aria-label="Dual chart showing rescaled running sum paths on the left and the histogram of S_n over n^(1/alpha) compared against the exact alpha-stable density curve and a dashed Normal reference on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-st-hist"></span>Simulated $S_n / \text{scale}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-st-pdf"></span>Exact $\mathcal{S}(\alpha, \beta)$ attractor</span>
+        <span class="legend-item" data-hl="stable-scale"><span class="swatch" id="sw-st-hist"></span>Simulated $S_n / \text{scale}$</span>
+        <span class="legend-item" data-hl="stable-attractor"><span class="swatch" id="sw-st-pdf"></span>Exact $\mathcal{S}(\alpha, \beta)$ attractor</span>
         <span class="legend-item"><span class="swatch" id="sw-st-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Gaussian $\mathcal{S}(2, 0)$</span>
       </div>
     </div>
@@ -44,14 +44,14 @@
       <div class="viz-readout" id="st-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="stable-scale">
         <div class="control-label">
           <span>Tail index $\alpha$</span>
           <span class="control-val" id="val-st-alpha">&alpha; = 2.0</span>
         </div>
         <input id="sl-st-alpha" type="range" min="0.5" max="2.0" step="0.1" value="2.0" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="stable-attractor">
         <div class="control-label">
           <span>Skewness $\beta$</span>
           <span class="control-val" id="val-st-beta">&beta; = 0.00</span>
@@ -69,7 +69,7 @@
     <div class="eq-bridge" id="st-eq"></div>
   </div>
 
-  $$\frac{S_n - c_n}{n^{1/\alpha}} \xrightarrow{d} \mathcal{S}(\alpha, \beta), \qquad \alpha \in (0, 2], \quad \beta \in [-1, 1]$$
+  $$\frac{S_n - c_n}{\hl{stable-scale}{blue}{n^{1/\alpha}}} \xrightarrow{d} \hl{stable-attractor}{purple}{\mathcal{S}(\alpha, \beta)}, \qquad \alpha \in (0, 2], \quad \beta \in [-1, 1]$$
 
   <div class="aha-box">
     <span class="aha-label">The Single Big Jump Principle</span>
@@ -153,8 +153,8 @@ print(round(q_span(s_norm/np.sqrt(n)), 2), round(q_span(s_cauchy/np.sqrt(n)), 2)
       <canvas id="canvas-evt" class="viz-canvas" style="height: 295px;"
         aria-label="Histogram of 2,500 standardized sample maxima compared with exact Gumbel, Frechet, or Weibull attractor densities, or the difference of two independent Gumbel draws matching the exact Logistic curve"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-evt-hist"></span>2,500 simulated draws</span>
-        <span class="legend-item"><span class="swatch" id="sw-evt-pdf"></span>Exact limit density</span>
+        <span class="legend-item" data-hl="evt-max-cdf"><span class="swatch" id="sw-evt-hist"></span>2,500 simulated draws</span>
+        <span class="legend-item" data-hl="gev-attractor"><span class="swatch" id="sw-evt-pdf"></span>Exact limit density</span>
         <span class="legend-item" id="evt-leg-extra" hidden><span class="swatch" id="sw-evt-ref" style="height:2px;border-top:2px dashed;background:none;"></span>Matched Normal $\mathcal{N}(0, \pi^2/3)$</span>
       </div>
     </div>
@@ -165,14 +165,14 @@ print(round(q_span(s_norm/np.sqrt(n)), 2), round(q_span(s_cauchy/np.sqrt(n)), 2)
       <div class="viz-readout" id="evt-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item" id="evt-n-wrap">
+      <div class="control-item" id="evt-n-wrap" data-hl="evt-max-cdf">
         <div class="control-label">
           <span>Batch size $n$ (for $M_n$)</span>
           <span class="control-val" id="val-evt-n">n = 25</span>
         </div>
         <input id="sl-evt-n" type="range" min="2" max="100" step="1" value="25" />
       </div>
-      <div class="control-item" id="evt-shape-wrap">
+      <div class="control-item" id="evt-shape-wrap" data-hl="gev-attractor">
         <div class="control-label">
           <span id="lbl-evt-shape">Tail shape $\alpha$</span>
           <span class="control-val" id="val-evt-shape">&alpha; = 2.0</span>
@@ -183,7 +183,7 @@ print(round(q_span(s_norm/np.sqrt(n)), 2), round(q_span(s_cauchy/np.sqrt(n)), 2)
     <div class="eq-bridge" id="evt-eq"></div>
   </div>
 
-  $$\mathbb{P}(M_n \le x) = \bigl[F(x)\bigr]^n \;\Longrightarrow\; \frac{M_n - b_n}{a_n} \xrightarrow{d} \mathrm{GEV}(\xi)$$
+  $$\mathbb{P}(M_n \le x) = \hl{evt-max-cdf}{blue}{\bigl[F(x)\bigr]^n} \;\Longrightarrow\; \frac{M_n - b_n}{a_n} \xrightarrow{d} \hl{gev-attractor}{crimson}{\mathrm{GEV}(\xi)}$$
 
   <div class="aha-box">
     <span class="aha-label">Hidden Bridge: Why Subtracting Two Gumbels Births the Logistic Curve</span>
@@ -192,7 +192,7 @@ print(round(q_span(s_norm/np.sqrt(n)), 2), round(q_span(s_cauchy/np.sqrt(n)), 2)
     the Normal bell whose CDF happens to be the sigmoid $\sigma(x) = (1 + e^{-x})^{-1}$.
     Extreme value theory reveals <em>where it comes from</em>: if two independent options
     receive Gumbel noise $G_1, G_2$, then
-    $$G_1 - G_2 \sim \mathrm{Logistic}(0, 1)$$
+    $$\hl{gumbel-diff}{purple}{G_1 - G_2} \sim \mathrm{Logistic}(0, 1)$$
     That exact identity is why $\mathbb{P}(u_A + G_1 > u_B + G_2) = \mathbb{P}(G_2 - G_1 < u_A - u_B) = \sigma(u_A - u_B)$&mdash;powering
     logistic regression in
     <a href="#/topic/regression-odds-and-roc">Probability Meets Decisions: Regression, Odds &amp; Classification</a>
@@ -239,7 +239,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
     <strong>multiplication</strong> rather than addition:
     $W_n = \prod_{i=1}^n R_i$. Take $\log$ on both sides and multiplication instantly
     turns back into ordinary addition:
-    $$\log W_n = \sum_{i=1}^n \log R_i \approx \mathcal{N}\!\left(n\mu_L,\, n\sigma_L^2\right)$$
+    $$\log W_n = \sum_{i=1}^n \log R_i \approx \mathcal{N}\!\left(\hl{log-drift}{teal}{n\mu_L},\, n\sigma_L^2\right)$$
     Exponentiate that bell and you get the strongly right-skewed
     <strong>Log-Normal</strong> attractor&mdash;where a tiny lucky minority pulls the
     <em>mean</em> $\mathbb{E}[W_n]$ wildly above the <em>typical</em> path (the median
@@ -261,7 +261,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
         aria-label="Side-by-side histograms comparing right-skewed multiplicative wealth W_n against its symmetric Normal log-wealth log(W_n), with mean and median markers"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-mul-hist"></span>2,500 simulated outcomes</span>
-        <span class="legend-item"><span class="swatch" id="sw-mul-med" style="height:2px;border-top:2px solid;background:none;"></span>Median (typical path)</span>
+        <span class="legend-item" data-hl="log-drift"><span class="swatch" id="sw-mul-med" style="height:2px;border-top:2px solid;background:none;"></span>Median (typical path)</span>
         <span class="legend-item"><span class="swatch" id="sw-mul-mean" style="height:2px;border-top:2px dashed;background:none;"></span>Mean $\mathbb{E}[W_n]$</span>
       </div>
     </div>
@@ -301,7 +301,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
     one: $X_t = \rho X_{t-1} + \sqrt{1 - \rho^2}\,\varepsilon_t$ (same marginal
     $\mathcal{N}(0, 1)$ at every step, no heavy tails!). As long as the chain mixes
     ergodically ($|\rho| < 1$), the bell attractor survives&mdash;but stickiness
-    inflates variance by $\frac{1+\rho}{1-\rho}$, widening the funnel and shrinking your
+    inflates variance by $\hl{ergodic-vif}{amber}{\frac{1+\rho}{1-\rho}}$, widening the funnel and shrinking your
     <strong>effective sample size</strong> $n_{\mathrm{eff}}$. Preview how dramatic
     that slowdown feels before diving into
     <a href="#/topic/markov-chains-and-mixing">Markov Chains &amp; Mixing</a>:
@@ -322,7 +322,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
         aria-label="Top sparkline showing one correlated sequence next to six running averages converging inside a widened autocorrelation funnel compared to the dashed naive i.i.d. funnel"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-erg-path"></span>6 correlated running means</span>
-        <span class="legend-item"><span class="swatch" id="sw-erg-true"></span>True ergodic $\pm 2\mathrm{SE}_{\mathrm{eff}}$ funnel</span>
+        <span class="legend-item" data-hl="ergodic-vif"><span class="swatch" id="sw-erg-true"></span>True ergodic $\pm 2\mathrm{SE}_{\mathrm{eff}}$ funnel</span>
         <span class="legend-item"><span class="swatch" id="sw-erg-iid" style="height:2px;border-top:2px dashed;background:none;"></span>Naive i.i.d. $\pm 2/\sqrt{n}$</span>
       </div>
     </div>
@@ -333,7 +333,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
       <div class="viz-readout" id="erg-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="ergodic-vif">
         <div class="control-label">
           <span>Stickiness $\rho$ (autocorrelation)</span>
           <span class="control-val" id="val-erg-rho">&rho; = 0.00</span>

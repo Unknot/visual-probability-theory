@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { createLogFactorialTable, normalPdf } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 const LLN_N = 600;
 const LLN_PATHS = 12;
@@ -83,9 +88,52 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   c: 'Because margin of error shrinks like $1/\\sqrt{n}$, cutting it in half requires $\\sqrt{n}$ to double—which means quadrupling $n$ from 100 to 400!',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'running-mean': {
+    label: 'Running Sample Average',
+    color: 'blue',
+    tip: 'Dividing the cumulative sum by $n$ dilutes early streaks instead of canceling them; without a finite $\\mathbb{E}[|X|]$, single Cauchy jumps hijack it.',
+  },
+  'true-mean': {
+    label: 'True Population Mean',
+    color: 'amber',
+    tip: 'The theoretical balance point $\\mu = \\mathbb{E}[X]$ that finite-mean averages approach as $n$ grows; Cauchy has no finite expectation, so paths never anchor.',
+  },
+  'se-funnel': {
+    label: 'Standard Error Funnel',
+    color: 'teal',
+    tip: 'Typical averages stay inside $\\mu \\pm 2\\sigma/\\sqrt{n}$ about 95% of the time; infinite variance destroys this shrinking envelope completely.',
+  },
+  'zoom-window': {
+    label: 'Microscope Zoom Scale',
+    color: 'purple',
+    tip: 'Dividing by the shrinking spread $\\sigma/\\sqrt{n}$ magnifies the narrow purple slice around $\\mu$ into a fixed frame so distribution shape stays visible.',
+  },
+  'normal-limit': {
+    label: 'Standard Normal Limit',
+    color: 'amber',
+    tip: 'As $n$ grows, the standardized mean locks onto $\\mathcal{N}(0,1)$ regardless of whether the underlying draws began binary, uniform, or sharply skewed.',
+  },
+  'margin-error': {
+    label: 'Margin of Error Curve',
+    color: 'blue',
+    tip: 'Because independent noise scales as $\\mathrm{SD}(\\sum X_i) = \\sigma\\sqrt{n}$, dividing by $n$ leaves error shrinking slowly like $1/\\sqrt{n}$.',
+  },
+  'four-x-cost': {
+    label: 'Four-Times Sample Tax',
+    color: 'teal',
+    tip: 'The square root means cutting your error bar in half requires quadrupling independent observations; correlated samples shrink effective $n$ even further.',
+  },
+};
+
+const LLN_HL_KEYS = new Set(['running-mean', 'true-mean', 'se-funnel']);
+const MIC_HL_KEYS = new Set(['zoom-window', 'normal-limit']);
+const TAX_HL_KEYS = new Set(['margin-error', 'four-x-cost']);
+
 export function mountToys(root: HTMLElement): () => void {
   const reducedMotion = prefersReducedMotion();
   let T = getThemeColors();
+  let activeHl: string | null = null;
 
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
@@ -159,6 +207,10 @@ export function mountToys(root: HTMLElement): () => void {
     const cfg = LLN_CFG[llnDist];
     const col = llnDist === 'cauchy' ? T.crimson : T.blue;
     const nShow = Math.max(1, Math.min(LLN_N, Math.floor(llnLimit)));
+    const llnDim = activeHl !== null && LLN_HL_KEYS.has(activeHl);
+    const hlMean = activeHl === 'running-mean';
+    const hlMu = activeHl === 'true-mean';
+    const hlFunnel = activeHl === 'se-funnel';
 
     const padL = 46;
     const padR = 16;
@@ -217,14 +269,63 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(toX(i), toY(cfg.mu - 2 * (cfg.sd / Math.sqrt(i))));
       }
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, 0.14);
+      ctx.fillStyle = rgba(T.teal, hlFunnel ? 0.28 : llnDim ? 0.06 : 0.14);
       ctx.fill();
+
+      if (hlFunnel) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.teal, 0.26);
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        for (let i = 1; i <= LLN_N; i += 2) {
+          const x = toX(i);
+          const y = toY(cfg.mu + 2 * (cfg.sd / Math.sqrt(i)));
+          if (i === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 1; i <= LLN_N; i += 2) {
+          const x = toX(i);
+          const y = toY(cfg.mu - 2 * (cfg.sd / Math.sqrt(i)));
+          if (i === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = rgba(T.teal, 0.96);
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        for (let i = 1; i <= LLN_N; i += 2) {
+          const x = toX(i);
+          const y = toY(cfg.mu + 2 * (cfg.sd / Math.sqrt(i)));
+          if (i === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        for (let i = 1; i <= LLN_N; i += 2) {
+          const x = toX(i);
+          const y = toY(cfg.mu - 2 * (cfg.sd / Math.sqrt(i)));
+          if (i === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     ctx.save();
+    if (hlMu) {
+      ctx.strokeStyle = rgba(T.amber, 0.24);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(padL, toY(cfg.mu));
+      ctx.lineTo(padL + plotW, toY(cfg.mu));
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = rgba(T.amber, hlMu ? 1 : llnDim ? 0.36 : 0.95);
+    ctx.lineWidth = hlMu ? 2.8 : 1.9;
     ctx.beginPath();
     ctx.moveTo(padL, toY(cfg.mu));
     ctx.lineTo(padL + plotW, toY(cfg.mu));
@@ -234,7 +335,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineWidth = 1.1;
     for (let p = 1; p < LLN_PATHS; p++) {
       const path = llnPaths[p];
-      ctx.strokeStyle = rgba(col, T.dark ? 0.28 : 0.24);
+      ctx.strokeStyle = rgba(col, llnDim ? (T.dark ? 0.1 : 0.08) : T.dark ? 0.28 : 0.24);
       ctx.beginPath();
       for (let i = 0; i < nShow; i++) {
         const px = toX(i + 1);
@@ -246,8 +347,24 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     const mainP = llnPaths[0];
-    ctx.strokeStyle = rgba(col, 0.98);
-    ctx.lineWidth = 2.3;
+    if (hlMean) {
+      ctx.save();
+      ctx.strokeStyle = rgba(col, T.dark ? 0.3 : 0.24);
+      ctx.lineWidth = 7.5;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i < nShow; i++) {
+        const px = toX(i + 1);
+        const py = toY(mainP[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(col, hlMean ? 1 : llnDim ? 0.35 : 0.98);
+    ctx.lineWidth = hlMean ? 3.1 : 2.3;
     ctx.beginPath();
     for (let i = 0; i < nShow; i++) {
       const px = toX(i + 1);
@@ -257,10 +374,18 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.stroke();
 
+    const endX = toX(nShow);
     const endY = mainP[nShow - 1];
-    ctx.fillStyle = rgba(col, 1);
+    const endPy = toY(endY);
+    if (hlMean) {
+      ctx.fillStyle = rgba(col, 0.26);
+      ctx.beginPath();
+      ctx.arc(endX, endPy, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(col, hlMean ? 1 : llnDim ? 0.45 : 1);
     ctx.beginPath();
-    ctx.arc(toX(nShow), toY(endY), 4, 0, Math.PI * 2);
+    ctx.arc(endX, endPy, hlMean ? 5.5 : 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -372,6 +497,11 @@ export function mountToys(root: HTMLElement): () => void {
     const cfg = MIC_CFG[micDist];
     const data = getMicCurve(micDist, micN);
     const se = data.se;
+    const micDim = activeHl !== null && MIC_HL_KEYS.has(activeHl);
+    const hlZoom = activeHl === 'zoom-window';
+    const hlNorm = activeHl === 'normal-limit';
+    const hlDistEcho = activeHl === 'running-mean';
+    const hlMuEcho = activeHl === 'true-mean';
 
     ctx.clearRect(0, 0, w, h);
 
@@ -399,17 +529,43 @@ export function mountToys(root: HTMLElement): () => void {
 
     const winL = Math.max(cfg.xMin, cfg.mu - 3 * se);
     const winR = Math.min(cfg.xMax, cfg.mu + 3 * se);
-    ctx.fillStyle = rgba(T.purple, 0.14);
-    ctx.fillRect(toLX(winL), padT, Math.max(3, toLX(winR) - toLX(winL)), panelH);
-    ctx.strokeStyle = rgba(T.purple, 0.72);
-    ctx.lineWidth = 1.2;
+    const wx = toLX(winL);
+    const ww = Math.max(3, toLX(winR) - toLX(winL));
+    ctx.fillStyle = rgba(T.purple, hlZoom ? 0.27 : micDim ? 0.06 : 0.14);
+    ctx.fillRect(wx, padT, ww, panelH);
+    if (hlZoom) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.purple, 0.2);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(wx, padT, ww, panelH);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = rgba(T.purple, 0.55);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(wx + ww, padT);
+      ctx.lineTo(rx0, padT);
+      ctx.moveTo(wx + ww, yBase);
+      ctx.lineTo(rx0, yBase);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.purple, hlZoom ? 1 : micDim ? 0.28 : 0.72);
+    ctx.lineWidth = hlZoom ? 2.2 : 1.2;
     ctx.setLineDash([4, 3]);
-    ctx.strokeRect(toLX(winL), padT, Math.max(3, toLX(winR) - toLX(winL)), panelH);
+    ctx.strokeRect(wx, padT, ww, panelH);
     ctx.setLineDash([]);
 
+    const distAlphaScale = micDim ? 0.42 : 1;
     if (data.discrete) {
       const bw = Math.max(1.5, Math.min(18, (panelW / (micDist === 'coin' ? micN + 1 : 5 * micN + 1)) * 0.8));
-      ctx.fillStyle = rgba(T.blue, 0.86);
+      if (hlDistEcho) {
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        data.pts.forEach((pt) => {
+          const barH = (pt.yRaw / data.maxRaw) * (panelH * 0.88);
+          ctx.fillRect(toLX(pt.x) - bw / 2 - 2, yBase - barH - 2, bw + 4, barH + 2);
+        });
+      }
+      ctx.fillStyle = rgba(T.blue, (hlDistEcho ? 0.96 : 0.86) * distAlphaScale);
       data.pts.forEach((pt) => {
         const barH = (pt.yRaw / data.maxRaw) * (panelH * 0.88);
         ctx.fillRect(toLX(pt.x) - bw / 2, yBase - barH, bw, barH);
@@ -423,25 +579,40 @@ export function mountToys(root: HTMLElement): () => void {
       });
       ctx.lineTo(toLX(cfg.xMax), yBase);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, 0.22);
+      ctx.fillStyle = rgba(T.blue, (hlDistEcho ? 0.34 : 0.22) * distAlphaScale);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.blue, 0.95);
-      ctx.lineWidth = 2.1;
+      if (hlDistEcho) {
+        ctx.strokeStyle = rgba(T.blue, 0.28);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.blue, (hlDistEcho ? 1 : 0.95) * distAlphaScale);
+      ctx.lineWidth = hlDistEcho ? 3 : 2.1;
       ctx.stroke();
     }
 
     ctx.save();
+    if (hlNorm || hlMuEcho) {
+      ctx.strokeStyle = rgba(T.amber, 0.24);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(toLX(cfg.mu), padT);
+      ctx.lineTo(toLX(cfg.mu), yBase);
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = rgba(T.amber, hlNorm || hlMuEcho ? 1 : micDim ? 0.38 : 0.95);
+    ctx.lineWidth = hlNorm || hlMuEcho ? 2.6 : 1.8;
     ctx.beginPath();
     ctx.moveTo(toLX(cfg.mu), padT);
     ctx.lineTo(toLX(cfg.mu), yBase);
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = rgba(T.purple, 0.88);
-    ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = rgba(T.purple, hlZoom ? 1 : micDim ? 0.35 : 0.88);
+    ctx.font = hlZoom
+      ? '700 15px system-ui, -apple-system, sans-serif'
+      : '700 13px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('🔍→', lx0 + panelW + gap / 2, padT + panelH / 2);
@@ -449,7 +620,7 @@ export function mountToys(root: HTMLElement): () => void {
     if (data.discrete) {
       const dz = 1 / (cfg.sd * Math.sqrt(micN));
       const bw = Math.max(2, Math.min(24, (dz / 8) * panelW * 0.84));
-      ctx.fillStyle = rgba(T.blue, 0.72);
+      ctx.fillStyle = rgba(T.blue, (hlDistEcho ? 0.88 : 0.72) * distAlphaScale);
       data.pts.forEach((pt) => {
         if (pt.z < -4.2 || pt.z > 4.2) return;
         const topY = Math.max(padT, toRY(pt.yZ));
@@ -461,7 +632,7 @@ export function mountToys(root: HTMLElement): () => void {
       data.zPts.forEach((pt) => ctx.lineTo(toRX(pt.z), Math.max(padT, toRY(pt.yZ))));
       ctx.lineTo(toRX(4), yBase);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, 0.22);
+      ctx.fillStyle = rgba(T.blue, (hlDistEcho ? 0.3 : 0.22) * distAlphaScale);
       ctx.fill();
       ctx.beginPath();
       data.zPts.forEach((pt, idx) => {
@@ -470,15 +641,28 @@ export function mountToys(root: HTMLElement): () => void {
         if (idx === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
-      ctx.strokeStyle = rgba(T.blue, 0.95);
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = rgba(T.blue, (hlDistEcho ? 1 : 0.95) * distAlphaScale);
+      ctx.lineWidth = hlDistEcho ? 2.8 : 2.2;
       ctx.stroke();
     }
 
     ctx.save();
+    if (hlNorm) {
+      ctx.strokeStyle = rgba(T.amber, 0.25);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 160; i++) {
+        const z = -4 + (i / 160) * 8;
+        const px = toRX(z);
+        const py = toRY(normalPdf(z));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = rgba(T.amber, hlNorm ? 1 : micDim ? 0.38 : 0.96);
+    ctx.lineWidth = hlNorm ? 3 : 2.1;
     ctx.beginPath();
     for (let i = 0; i <= 160; i++) {
       const z = -4 + (i / 160) * 8;
@@ -521,8 +705,8 @@ export function mountToys(root: HTMLElement): () => void {
       const muStr = cfg.mu.toFixed(2);
       const seStr = se.toFixed(3);
       micEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wide-Angle</span>${renderInlineMath(`\\bar{X}_{${micN}}`, false)} centered at ${renderInlineMath(`\\mu = ${muStr}`, false)}, spread ${renderInlineMath(`\\mathrm{SE} = \\sigma/\\sqrt{n} = \\mathbf{${seStr}}`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Microscope</span>${renderInlineMath(`\\displaystyle Z_{${micN}} = \\frac{\\bar{X}_{${micN}} - ${muStr}}{${seStr}} \\longrightarrow \\mathcal{N}(0, 1)`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wide-Angle</span>${renderInlineMath(`\\hl{running-mean}{blue}{\\bar{X}_{${micN}}}`, false)} centered at ${renderInlineMath(`\\hl{true-mean}{amber}{\\mu = ${muStr}}`, false)}, spread ${renderInlineMath(`\\hl{se-funnel}{teal}{\\mathrm{SE} = \\sigma/\\sqrt{n} = \\mathbf{${seStr}}}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Microscope</span>${renderInlineMath(`\\displaystyle Z_{${micN}} = \\frac{\\bar{X}_{${micN}} - ${muStr}}{\\hl{zoom-window}{purple}{${seStr}}} \\longrightarrow \\hl{normal-limit}{amber}{\\mathcal{N}(0, 1)}`, false)}</div>`;
     }
   }
 
@@ -559,6 +743,9 @@ export function mountToys(root: HTMLElement): () => void {
     const nMin = 16;
     const nMax = 2000;
     const yMax = 0.55;
+    const taxDim = activeHl !== null && TAX_HL_KEYS.has(activeHl);
+    const hlMe = activeHl === 'margin-error';
+    const hlFourX = activeHl === 'four-x-cost';
 
     const toX = (n: number) => padL + ((n - nMin) / (nMax - nMin)) * plotW;
     const toY = (y: number) => padT + plotH - (y / yMax) * plotH;
@@ -595,8 +782,24 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toX(nMax), toY(0));
     ctx.closePath();
-    ctx.fillStyle = rgba(T.blue, 0.12);
+    ctx.fillStyle = rgba(T.blue, hlMe ? 0.23 : taxDim ? 0.06 : 0.12);
     ctx.fill();
+
+    if (hlMe) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= 260; i++) {
+        const n = nMin + (i / 260) * (nMax - nMin);
+        const px = toX(n);
+        const py = toY(2 / Math.sqrt(n));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = rgba(T.blue, 0.24);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.beginPath();
     for (let i = 0; i <= 260; i++) {
@@ -606,15 +809,21 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(T.blue, hlMe ? 1 : taxDim ? 0.42 : 0.95);
+    ctx.lineWidth = hlMe ? 3.2 : 2.4;
     ctx.stroke();
 
     const err1 = 2 / Math.sqrt(taxN);
     const n4 = taxN * 4;
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlMe) {
+      ctx.fillStyle = rgba(T.amber, 0.26);
+      ctx.beginPath();
+      ctx.arc(toX(taxN), toY(err1), 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, hlFourX ? 0.55 : 1);
     ctx.beginPath();
-    ctx.arc(toX(taxN), toY(err1), 5.5, 0, Math.PI * 2);
+    ctx.arc(toX(taxN), toY(err1), hlMe ? 6.5 : 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'left';
@@ -628,9 +837,18 @@ export function mountToys(root: HTMLElement): () => void {
     if (n4 <= nMax) {
       const err4 = 2 / Math.sqrt(n4);
       ctx.save();
+      if (hlFourX) {
+        ctx.strokeStyle = rgba(T.teal, 0.24);
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(toX(taxN), toY(err1));
+        ctx.lineTo(toX(n4), toY(err1));
+        ctx.lineTo(toX(n4), toY(err4));
+        ctx.stroke();
+      }
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.9);
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rgba(T.teal, hlFourX ? 1 : taxDim ? 0.35 : 0.9);
+      ctx.lineWidth = hlFourX ? 2.5 : 1.6;
       ctx.beginPath();
       ctx.moveTo(toX(taxN), toY(err1));
       ctx.lineTo(toX(n4), toY(err1));
@@ -638,9 +856,15 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = rgba(T.teal, 1);
+      if (hlFourX) {
+        ctx.fillStyle = rgba(T.teal, 0.26);
+        ctx.beginPath();
+        ctx.arc(toX(n4), toY(err4), 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(T.teal, hlFourX ? 1 : taxDim ? 0.38 : 1);
       ctx.beginPath();
-      ctx.arc(toX(n4), toY(err4), 5.5, 0, Math.PI * 2);
+      ctx.arc(toX(n4), toY(err4), hlFourX ? 6.8 : 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -649,6 +873,27 @@ export function mountToys(root: HTMLElement): () => void {
         Math.min(padL + plotW - 76, toX(n4)),
         Math.max(padT + 30, toY(err4) - 8),
       );
+    } else if (hlFourX) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.26);
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(toX(taxN), toY(err1));
+      ctx.lineTo(padL + plotW, toY(err1));
+      ctx.stroke();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = rgba(T.teal, 0.96);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(toX(taxN), toY(err1));
+      ctx.lineTo(padL + plotW, toY(err1));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(`→ 4n = ${n4.toLocaleString()} (half!)`, padL + plotW - 4, toY(err1) - 6);
+      ctx.restore();
     }
 
     valTaxN.textContent = `n = ${taxN}`;
@@ -734,11 +979,19 @@ export function mountToys(root: HTMLElement): () => void {
     drawSqrtTax();
   });
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawLLN();
+    drawMicroscope();
+    drawSqrtTax();
+  });
+
   rafId = requestAnimationFrame(frame);
 
   return () => {
     disposed = true;
     cancelAnimationFrame(rafId);
+    offMathHl();
     offTheme();
     offResize();
   };

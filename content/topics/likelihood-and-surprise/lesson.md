@@ -31,23 +31,23 @@
       <canvas id="canvas-surface" class="viz-canvas" style="height: 330px;"
         aria-label="Interactive 2D Binomial probability surface over outcome k and parameter theta with draggable crosshair on the left, paired with perpendicular Probability PMF and Likelihood curve slices (or Binomial versus Negative Binomial likelihoods) on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-surf-prob"></span>Probability slice (fixed $\theta$, sums to 1)</span>
-        <span class="legend-item"><span class="swatch" id="sw-surf-lik"></span>Likelihood slice $L(\theta \mid k)$ (fixed $k$)</span>
-        <span class="legend-item" id="surf-leg-alt" hidden><span class="swatch" id="sw-surf-alt" style="height:2px;border-top:2px dashed;background:none;"></span>Rescaled NegBin (same peak &amp; shape)</span>
+        <span class="legend-item" data-hl="prob-slice"><span class="swatch" id="sw-surf-prob"></span>Probability slice (fixed $\theta$, sums to 1)</span>
+        <span class="legend-item" data-hl="likelihood-slice"><span class="swatch" id="sw-surf-lik"></span>Likelihood slice $L(\theta \mid k)$ (fixed $k$)</span>
+        <span class="legend-item" id="surf-leg-alt" data-hl="stopping-coeff" hidden><span class="swatch" id="sw-surf-alt" style="height:2px;border-top:2px dashed;background:none;"></span>Rescaled NegBin (same peak &amp; shape)</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="surf-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="prob-slice">
         <div class="control-label">
           <span>Coin bias $\theta$ (horizontal slice)</span>
           <span class="control-val" id="val-surf-th">&theta; = 0.50</span>
         </div>
         <input id="sl-surf-th" type="range" min="0.05" max="0.95" step="0.05" value="0.50" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="likelihood-slice">
         <div class="control-label">
           <span>Observed Heads $k$ (vertical slice)</span>
           <span class="control-val" id="val-surf-k">k = 9</span>
@@ -58,7 +58,7 @@
     <div class="eq-bridge" id="surf-eq"></div>
   </div>
 
-  $$L(\theta \mid k) \;=\; \mathbb{P}(X = k \mid \theta) \;=\; \binom{n}{k}\,\theta^k(1 - \theta)^{n-k}$$
+  $$\hl{likelihood-slice}{amber}{L(\theta \mid k)} \;=\; \hl{prob-slice}{blue}{\mathbb{P}(X = k \mid \theta)} \;=\; \hl{stopping-coeff}{teal}{\binom{n}{k}}\,\theta^k(1 - \theta)^{n-k}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Likelihood Is Not a Probability &mdash; &amp; Jaynes&rsquo; Likelihood Principle</span>
@@ -140,7 +140,7 @@ print(f"prob_sum={prob_sum:.3f} lik_area={lik_bin.mean():.4f} ratio=[{ratio.min(
       <canvas id="canvas-surprise" class="viz-canvas" style="height: 295px;"
         aria-label="Curve comparing negative log probability surprise penalty shooting to infinity near p equals 0 against bounded squared error Brier loss, alongside a live bankruptcy meter bar"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-surp-log"></span>Surprise / log-loss ($-\log p$ or $-\log_2 p$)</span>
+        <span class="legend-item" data-hl="surprise-penalty"><span class="swatch" id="sw-surp-log"></span>Surprise / log-loss ($-\log p$ or $-\log_2 p$)</span>
         <span class="legend-item"><span class="swatch" id="sw-surp-sq"></span>Squared error $(1 - p)^2$ (capped at 1)</span>
         <span class="legend-item"><span class="swatch" id="sw-surp-probe" style="height:2px;border-top:2px dashed;background:none;"></span>Selected probability $p$</span>
       </div>
@@ -160,7 +160,7 @@ print(f"prob_sum={prob_sum:.3f} lik_area={lik_bin.mean():.4f} ratio=[{ratio.min(
     <div class="eq-bridge" id="surp-eq"></div>
   </div>
 
-  $$\ell(\theta) \;=\; \sum_{i=1}^n \log p(x_i \mid \theta) \;=\; -\sum_{i=1}^n \mathrm{Surprise}(x_i \mid \theta)$$
+  $$\ell(\theta) \;=\; \hl{log-likelihood-sum}{blue}{\sum_{i=1}^n \log p(x_i \mid \theta)} \;=\; -\sum_{i=1}^n \hl{surprise-penalty}{crimson}{\mathrm{Surprise}(x_i \mid \theta)}$$
 
   <div class="aha-box">
     <span class="aha-label">MacKay&rsquo;s Information View &amp; Why ML Minimizes Cross-Entropy</span>
@@ -236,8 +236,8 @@ print(f"prod_1000={0.3**1000:.1e}  loglik_1000={1000 * np.log(0.3):.2f}")</code>
       <canvas id="canvas-hilltop" class="viz-canvas" style="height: 315px;"
         aria-label="Dual panel showing shifted log-likelihood compared with its quadratic Taylor parabola and Wilks minus 1.92 line on the left, and relative likelihood compared with the emergent Gaussian bell on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-hill-exact"></span>Exact Binomial log-lik / relative $L$</span>
-        <span class="legend-item"><span class="swatch" id="sw-hill-quad" style="height:2px;border-top:2px dashed;background:none;"></span>Quadratic parabola / Laplace bell</span>
+        <span class="legend-item" data-hl="relative-likelihood"><span class="swatch" id="sw-hill-exact"></span>Exact Binomial log-lik / relative $L$</span>
+        <span class="legend-item" data-hl="observed-fisher"><span class="swatch" id="sw-hill-quad" style="height:2px;border-top:2px dashed;background:none;"></span>Quadratic parabola / Laplace bell</span>
         <span class="legend-item"><span class="swatch" id="sw-hill-wilks" style="height:2px;border-top:2px dotted;background:none;"></span>Wilks $95\%$ cut ($-1.92$)</span>
       </div>
     </div>
@@ -267,7 +267,7 @@ print(f"prod_1000={0.3**1000:.1e}  loglik_1000={1000 * np.log(0.3):.2f}")</code>
     <div class="eq-bridge" id="hill-eq"></div>
   </div>
 
-  $$\ell(\theta) - \ell(\hat{\theta}) \;\approx\; -\tfrac{1}{2}\,\mathcal{I}_{\mathrm{obs}}(\hat{\theta})\,(\theta - \hat{\theta})^2 \quad\Longrightarrow\quad \frac{L(\theta)}{L(\hat{\theta})} \;\approx\; \exp\!\left(-\frac{(\theta - \hat{\theta})^2}{2\,\mathrm{SE}^2}\right), \quad \mathrm{SE} = \frac{1}{\sqrt{\mathcal{I}_{\mathrm{obs}}(\hat{\theta})}}$$
+  $$\ell(\theta) - \ell(\hat{\theta}) \;\approx\; -\tfrac{1}{2}\,\hl{observed-fisher}{amber}{\mathcal{I}_{\mathrm{obs}}(\hat{\theta})}\,(\theta - \hat{\theta})^2 \quad\Longrightarrow\quad \hl{relative-likelihood}{blue}{\frac{L(\theta)}{L(\hat{\theta})}} \;\approx\; \exp\!\left(-\frac{(\theta - \hat{\theta})^2}{2\,\mathrm{SE}^2}\right), \quad \mathrm{SE} = \frac{1}{\sqrt{\hl{observed-fisher}{amber}{\mathcal{I}_{\mathrm{obs}}(\hat{\theta})}}}$$
 
   <div class="aha-box">
     <span class="aha-label">Curvature Is Precision &mdash; &amp; Where the Parabola Breaks</span>

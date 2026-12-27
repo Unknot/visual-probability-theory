@@ -32,9 +32,9 @@
       <canvas id="canvas-latent" class="viz-canvas" style="height: 325px;"
         aria-label="Dual panel showing a sliding Logistic latent stress bell crossing a cliff at 0 on the left, tracing out the Logistic S-curve with local tangent slope and Divide-by-4 midpoint slope on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-lat-area"></span>$\mathbb{P}(Y^* > 0) = p(x)$</span>
+        <span class="legend-item" data-hl="sigmoid-prob"><span class="swatch" id="sw-lat-area"></span>$\mathbb{P}(Y^* > 0) = p(x)$</span>
         <span class="legend-item"><span class="swatch" id="sw-lat-curve"></span>Logistic S-curve $\sigma(\beta_0 + \beta_1 x)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-lat-tan" style="height:2px;border-top:2px dashed;background:none;"></span>Divide-by-4 slope ($\beta_1/4$)</span>
+        <span class="legend-item" data-hl="divide-by-four"><span class="swatch" id="sw-lat-tan" style="height:2px;border-top:2px dashed;background:none;"></span>Divide-by-4 slope ($\beta_1/4$)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -48,7 +48,7 @@
         </div>
         <input id="sl-lat-x" type="range" min="-4.0" max="4.0" step="0.2" value="0.6" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="divide-by-four">
         <div class="control-label">
           <span>Slope $\beta_1$</span>
           <span class="control-val" id="val-lat-b1">&beta;&#8321; = 1.2</span>
@@ -66,7 +66,7 @@
     <div class="eq-bridge" id="lat-eq"></div>
   </div>
 
-  $$\mathbb{P}(Y = 1 \mid x) \;=\; \frac{1}{1 + e^{-(\beta_0 + \beta_1 x)}}, \qquad \max_x \frac{dp}{dx} \;=\; \frac{\beta_1}{4}$$
+  $$\hl{sigmoid-prob}{teal}{\mathbb{P}(Y = 1 \mid x)} \;=\; \frac{1}{1 + e^{-(\beta_0 + \beta_1 x)}}, \qquad \max_x \frac{dp}{dx} \;=\; \hl{divide-by-four}{amber}{\frac{\beta_1}{4}}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Straight Lines Break &mdash; &amp; The Complete-Separation Caveat</span>
@@ -146,7 +146,7 @@ print(f"sim={np.round(sim_p,3)} exact={np.round(sig(b0+b1*xs),3)} slope={slope_m
       <canvas id="canvas-ledger" class="viz-canvas" style="height: 295px;"
         aria-label="Three synchronized horizontal bands showing additive log-odds evidence bricks, multiplicative odds factors, and the nonlinear probability shift on the 0 to 1 bar"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-led-base"></span>Base log-odds $\beta_0$</span>
+        <span class="legend-item" data-hl="base-log-odds"><span class="swatch" id="sw-led-base"></span>Base log-odds $\beta_0$</span>
         <span class="legend-item"><span class="swatch" id="sw-led-pos"></span>Positive clue ($\Delta > 0$)</span>
         <span class="legend-item"><span class="swatch" id="sw-led-neg"></span>Negative clue ($\Delta < 0$)</span>
       </div>
@@ -155,7 +155,7 @@ print(f"sim={np.round(sim_p,3)} exact={np.round(sig(b0+b1*xs),3)} slope={slope_m
       <div class="viz-readout" id="led-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="base-log-odds">
         <div class="control-label">
           <span>Base prior $\beta_0$ (log-odds)</span>
           <span class="control-val" id="val-led-b0">&beta;&#8320; = -2.2</span>
@@ -180,7 +180,7 @@ print(f"sim={np.round(sim_p,3)} exact={np.round(sig(b0+b1*xs),3)} slope={slope_m
     <div class="eq-bridge" id="led-eq"></div>
   </div>
 
-  $$\log\frac{p}{1 - p} \;=\; \beta_0 + \beta_1 x_1 + \beta_2 x_2 \quad\Longleftrightarrow\quad \frac{p}{1 - p} \;=\; e^{\beta_0}\cdot e^{\beta_1 x_1}\cdot e^{\beta_2 x_2}$$
+  $$\log\frac{p}{1 - p} \;=\; \hl{base-log-odds}{blue}{\beta_0} + \beta_1 x_1 + \beta_2 x_2 \quad\Longleftrightarrow\quad \frac{p}{1 - p} \;=\; \hl{base-log-odds}{blue}{e^{\beta_0}}\cdot \hl{odds-multipliers}{teal}{e^{\beta_1 x_1}\cdot e^{\beta_2 x_2}}$$
 
   <div class="aha-box">
     <span class="aha-label">Jaynes&rsquo; Evidence Ledger: Decibels &amp; Additive Bayes Updates</span>
@@ -254,8 +254,8 @@ print(f"odds={odds_post:.2f} db={10*math.log10(odds_post):.2f} p_odds={p_from_od
         aria-label="Dual panel showing overlapping Negative and Positive Gaussian score bells with a draggable threshold gate and confusion counts on the left, paired with either the ROC curve and AUC or the Precision-Recall curve on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-roc-neg"></span>Negatives $\mathcal{N}(0, 1)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-roc-pos"></span>Positives $\mathcal{N}(d', 1)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-roc-fp"></span>False alarms ($\mathrm{FP}$)</span>
+        <span class="legend-item" data-hl="bell-separation"><span class="swatch" id="sw-roc-pos"></span>Positives $\mathcal{N}(d', 1)$</span>
+        <span class="legend-item" data-hl="false-alarm-flood"><span class="swatch" id="sw-roc-fp"></span>False alarms ($\mathrm{FP}$)</span>
         <span class="legend-item"><span class="swatch" id="sw-roc-gate" style="height:2px;border-top:2px dashed;background:none;"></span>Threshold gate $\tau$</span>
       </div>
     </div>
@@ -270,7 +270,7 @@ print(f"odds={odds_post:.2f} db={10*math.log10(odds_post):.2f} p_odds={p_from_od
         </div>
         <input id="sl-roc-tau" type="range" min="-2.5" max="5.0" step="0.1" value="1.2" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="bell-separation">
         <div class="control-label">
           <span>Separation $d'$</span>
           <span class="control-val" id="val-roc-d">d&prime; = 2.2</span>
@@ -288,7 +288,7 @@ print(f"odds={odds_post:.2f} db={10*math.log10(odds_post):.2f} p_odds={p_from_od
     <div class="eq-bridge" id="roc-eq"></div>
   </div>
 
-  $$\mathrm{PPV} \;=\; \frac{\pi\,\mathrm{TPR}}{\pi\,\mathrm{TPR} + (1 - \pi)\,\mathrm{FPR}}, \qquad \mathrm{AUC} \;=\; \mathbb{P}(S_+ > S_-) \;=\; \Phi\!\left(\frac{d'}{\sqrt{2}}\right)$$
+  $$\mathrm{PPV} \;=\; \frac{\pi\,\mathrm{TPR}}{\pi\,\mathrm{TPR} + \hl{false-alarm-flood}{crimson}{(1 - \pi)\,\mathrm{FPR}}}, \qquad \mathrm{AUC} \;=\; \hl{auc-ranking}{blue}{\mathbb{P}(S_+ > S_-)} \;=\; \Phi\!\left(\hl{bell-separation}{amber}{\frac{d'}{\sqrt{2}}}\right)$$
 
   <div class="aha-box">
     <span class="aha-label">Why High ROC AUC Can Still Flood You With False Alarms</span>

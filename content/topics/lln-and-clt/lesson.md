@@ -13,6 +13,8 @@
     mean—one rogue mega-jump hijacks the average even after 500 draws:
   </p>
 
+  $$\hl{running-mean}{blue}{\bar{X}_n} = \frac{1}{n}\sum_{i=1}^{n} X_i \;\longrightarrow\; \hl{true-mean}{amber}{\mu}, \qquad \left|\bar{X}_n - \mu\right| \lesssim \hl{se-funnel}{teal}{\frac{2\sigma}{\sqrt{n}}}$$
+
   <div class="viz-stage">
     <div class="viz-header">
       <span class="viz-title">12 Running Averages &mdash; Funneling Toward the True Mean &mu;</span>
@@ -27,10 +29,10 @@
       <canvas id="canvas-lln-paths" class="viz-canvas" style="height: 295px;"
         aria-label="Twelve simulated running average trajectories converging inside a plus or minus 2 standard error funnel toward the true mean, except for Cauchy which jumps wildly"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-lln-hi"></span>Highlighted path</span>
+        <span class="legend-item" data-hl="running-mean"><span class="swatch" id="sw-lln-hi"></span>Highlighted path</span>
         <span class="legend-item"><span class="swatch" id="sw-lln-bg"></span>11 other universes</span>
-        <span class="legend-item"><span class="swatch" id="sw-lln-band"></span>$\pm 2\sigma/\sqrt{n}$ funnel</span>
-        <span class="legend-item"><span class="swatch" id="sw-lln-mu" style="height:2px;border-top:2px dashed;background:none;"></span>True mean $\mu$</span>
+        <span class="legend-item" data-hl="se-funnel"><span class="swatch" id="sw-lln-band"></span>$\pm 2\sigma/\sqrt{n}$ funnel</span>
+        <span class="legend-item" data-hl="true-mean"><span class="swatch" id="sw-lln-mu" style="height:2px;border-top:2px dashed;background:none;"></span>True mean $\mu$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -107,6 +109,8 @@ plt.ylim(0, 1); plt.xlabel("Sample size (n)"); plt.ylabel("Running mean")</code>
     <li><strong>Right &mdash; $\sqrt{n}\times$ Microscope (CLT):</strong> Zoom straight into the tiny highlighted box $\mu \pm 4\sigma/\sqrt{n}$. Magnify by $\sqrt{n}$, and that shrinking spike expands into the exact <strong>Standard Normal bell $\mathcal{N}(0, 1)$</strong>!</li>
   </ul>
 
+  $$Z_n = \frac{\bar{X}_n - \mu}{\hl{zoom-window}{purple}{\sigma/\sqrt{n}}} \;\xrightarrow{\;d\;}\; \hl{normal-limit}{amber}{\mathcal{N}(0, 1)}$$
+
   <div class="viz-stage">
     <div class="viz-header">
       <span class="viz-title">Exact Sampling Distribution &mdash; Wide-Angle (LLN) vs. &radic;n Microscope (CLT)</span>
@@ -120,16 +124,16 @@ plt.ylim(0, 1); plt.xlabel("Sample size (n)"); plt.ylabel("Running mean")</code>
       <canvas id="canvas-microscope" class="viz-canvas" style="height: 305px;"
         aria-label="Side-by-side panels showing the exact sampling distribution of the sample mean collapsing to a spike at mu on the left, while the zoomed-in standardized version locks onto the Standard Normal bell on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-mic-dist"></span>Exact distribution of $\bar{X}_n / Z_n$</span>
-        <span class="legend-item"><span class="swatch" id="sw-mic-win"></span>Microscope zoom window</span>
-        <span class="legend-item"><span class="swatch" id="sw-mic-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal $\mathcal{N}(0,1)$</span>
+        <span class="legend-item" data-hl="running-mean"><span class="swatch" id="sw-mic-dist"></span>Exact distribution of $\bar{X}_n / Z_n$</span>
+        <span class="legend-item" data-hl="zoom-window"><span class="swatch" id="sw-mic-win"></span>Microscope zoom window</span>
+        <span class="legend-item" data-hl="normal-limit"><span class="swatch" id="sw-mic-norm" style="height:2px;border-top:2px dashed;background:none;"></span>Normal $\mathcal{N}(0,1)$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="action-group">
         <button type="button" class="btn-secondary" id="mic-play-btn" aria-pressed="true">Pause</button>
       </div>
-      <div class="control-item" style="min-width: 190px; max-width: 280px; flex: 1;">
+      <div class="control-item" data-hl="zoom-window" style="min-width: 190px; max-width: 280px; flex: 1;">
         <div class="control-label">
           <span>Sample Size n</span>
           <span class="control-val" id="val-mic-n">n = 1</span>
@@ -198,6 +202,8 @@ ax[1].plot(xs, np.exp(-0.5 * xs**2) / np.sqrt(2 * np.pi), "--", color="#D95F02")
     data.</strong> Drag the slider or click the milestone buttons below:
   </p>
 
+  $$\hl{margin-error}{blue}{\mathrm{ME}(n) = \frac{2\sigma}{\sqrt{n}}} \;\implies\; \hl{four-x-cost}{teal}{\mathrm{ME}(4n) = \frac{1}{2}\,\mathrm{ME}(n)}$$
+
   <div class="viz-stage">
     <div class="viz-header">
       <span class="viz-title">Diminishing Returns of Sample Size &mdash; Margin of Error ($2\sigma/\sqrt{n}$)</span>
@@ -213,7 +219,7 @@ ax[1].plot(xs, np.exp(-0.5 * xs**2) / np.sqrt(2 * np.pi), "--", color="#D95F02")
         aria-label="Curve showing margin of error 2 over square root of n falling sharply at small n and flattening at large n, comparing n and 4n"></canvas>
     </div>
     <div class="viz-actions">
-      <div class="control-item" style="min-width: 210px; max-width: 340px; flex: 1;">
+      <div class="control-item" data-hl="margin-error" style="min-width: 210px; max-width: 340px; flex: 1;">
         <div class="control-label">
           <span>Sample Size n (standardized &sigma; = 1)</span>
           <span class="control-val" id="val-tax-n">n = 100</span>

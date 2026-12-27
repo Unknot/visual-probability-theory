@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, normalCdf, normalPdf } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 function sigmoid(z: number): number {
   if (z >= 0) {
@@ -30,12 +35,55 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   c: 'ROC plots $\\mathrm{TPR}$ vs. $\\mathrm{FPR}$, both conditioned on true class—so it ignores base rate $\\pi$. Precision ($\\mathrm{PPV}$) depends directly on $\\pi$ via Bayes rule, so moving to a 1% clinic lets false alarms from the 99% healthy majority overwhelm true positives.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'sigmoid-prob': {
+    label: 'Event Probability',
+    tip: 'Right-tail area of the sliding latent stress bell past 0, which naturally traps predicted probabilities strictly inside $(0, 1)$.',
+    color: 'teal',
+  },
+  'divide-by-four': {
+    label: 'Divide-by-4 Ceiling',
+    tip: 'Since $dp/dx = \\beta_1 p(1-p)$ peaks at $p = 0.5$ where $p(1-p) = 1/4$, dividing $\\beta_1$ by 4 bounds the steepest jump.',
+    color: 'amber',
+  },
+  'base-log-odds': {
+    label: 'Prior Base Log-Odds',
+    tip: 'Your starting balance before any clues arrive; rare base rates push $\\beta_0$ far below 0, pulling posterior odds down.',
+    color: 'blue',
+  },
+  'odds-multipliers': {
+    label: 'Odds-Ratio Multipliers',
+    tip: 'Exponentiating each additive clue brick turns it into a likelihood ratio that multiplies prior odds without clipping past 1.',
+    color: 'teal',
+  },
+  'false-alarm-flood': {
+    label: 'False-Alarm Flood',
+    tip: 'When prevalence $\\pi$ is tiny, $1-\\pi$ dominates—so even a small $\\mathrm{FPR}$ fills the denominator with false alarms.',
+    color: 'crimson',
+  },
+  'auc-ranking': {
+    label: 'Pairwise Ranking Probability',
+    tip: 'The area under the ROC curve equals the chance a random positive outranks a random negative, ignoring prevalence $\\pi$.',
+    color: 'blue',
+  },
+  'bell-separation': {
+    label: 'Standardized Bell Separation',
+    tip: 'Dividing separation $d\'$ by $\\sqrt{2}$ normalizes the difference between two unit-variance score bells, fixing the entire ROC curve.',
+    color: 'amber',
+  },
+};
+
+const LAT_HL_KEYS = new Set(['sigmoid-prob', 'divide-by-four']);
+const LED_HL_KEYS = new Set(['base-log-odds', 'odds-multipliers']);
+const ROC_HL_KEYS = new Set(['false-alarm-flood', 'auc-ranking', 'bell-separation']);
+
 // Fixed synthetic rug points illustrating binary 0/1 outcomes along x
 const RUG_POS = [0.3, 0.7, 1.0, 1.3, 1.6, 1.9, 2.3, 2.8, 3.2, -0.2];
 const RUG_NEG = [-3.1, -2.5, -2.0, -1.5, -1.1, -0.7, -0.3, 0.1, 0.5];
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -74,6 +122,9 @@ export function mountToys(root: HTMLElement): () => void {
     const slopeCur = latB1 * pCur * (1 - pCur);
     const slopeMax = latB1 / 4;
     const isSep = latB1 >= 6.0;
+    const latFocus = activeHl !== null && LAT_HL_KEYS.has(activeHl);
+    const hlProb = activeHl === 'sigmoid-prob';
+    const hlDiv4 = activeHl === 'divide-by-four';
 
     const padL = 36;
     const padR = 16;
@@ -113,11 +164,33 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(yStarHi), lBox.y + lBox.h);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, T.dark ? 0.32 : 0.24);
+    ctx.fillStyle = rgba(
+      T.teal,
+      hlProb ? (T.dark ? 0.5 : 0.4) : latFocus ? (T.dark ? 0.16 : 0.1) : T.dark ? 0.32 : 0.24,
+    );
     ctx.fill();
+    if (hlProb) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.42);
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const yv = (i / 140) * yStarHi;
+        const px = toLX(yv);
+        const py = toLY(logisticPdf(yv - eta));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.teal, 1);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Full bell curve
-    ctx.strokeStyle = rgba(T.blue, 0.96);
+    ctx.strokeStyle = rgba(T.blue, latFocus ? 0.38 : 0.96);
     ctx.lineWidth = 2.3;
     ctx.beginPath();
     for (let i = 0; i <= 160; i++) {
@@ -132,8 +205,8 @@ export function mountToys(root: HTMLElement): () => void {
     // Cliff wall at Y* = 0
     ctx.save();
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = rgba(T.amber, hlProb ? 0.95 : latFocus ? 0.42 : 0.96);
+    ctx.lineWidth = hlProb ? 2.4 : 1.9;
     ctx.beginPath();
     ctx.moveTo(toLX(0), lBox.y);
     ctx.lineTo(toLX(0), lBox.y + lBox.h);
@@ -219,18 +292,41 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.beginPath();
       ctx.rect(rBox.x, rBox.y, rBox.w, rBox.h);
       ctx.clip();
+      if (hlDiv4) {
+        ctx.strokeStyle = rgba(T.amber, 0.34);
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(toRX(xMid - 0.5 / slopeMax), toRY(0));
+        ctx.lineTo(toRX(xMid + 0.5 / slopeMax), toRY(1));
+        ctx.stroke();
+      }
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.92);
-      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = rgba(T.amber, hlDiv4 ? 1 : latFocus ? 0.36 : 0.92);
+      ctx.lineWidth = hlDiv4 ? 3 : 1.7;
       ctx.beginPath();
       ctx.moveTo(toRX(xMid - 0.5 / slopeMax), toRY(0));
       ctx.lineTo(toRX(xMid + 0.5 / slopeMax), toRY(1));
       ctx.stroke();
+      if (hlDiv4 && xMid >= xLo && xMid <= xHi) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgba(T.amber, 0.28);
+        ctx.beginPath();
+        ctx.arc(toRX(xMid), toRY(0.5), 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.strokeStyle = rgba(T.card, 1);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(toRX(xMid), toRY(0.5), 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
     // S-curve
-    ctx.strokeStyle = rgba(isSep ? T.crimson : T.blue, 0.98);
+    ctx.strokeStyle = rgba(isSep ? T.crimson : T.blue, latFocus ? 0.36 : 0.98);
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     for (let i = 0; i <= 160; i++) {
@@ -243,11 +339,27 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Active point (latX, pCur)
-    ctx.fillStyle = rgba(T.teal, 1);
+    if (hlProb) {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.teal, 0.72);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(rBox.x, toRY(pCur));
+      ctx.lineTo(toRX(latX), toRY(pCur));
+      ctx.lineTo(toRX(latX), rBox.y + rBox.h);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = rgba(T.teal, 0.32);
+      ctx.beginPath();
+      ctx.arc(toRX(latX), toRY(pCur), 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.teal, latFocus && !hlProb ? 0.45 : 1);
     ctx.strokeStyle = rgba(T.card, 1);
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(toRX(latX), toRY(pCur), 5.5, 0, Math.PI * 2);
+    ctx.arc(toRX(latX), toRY(pCur), hlProb ? 6.6 : 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
@@ -266,8 +378,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== latEqKey) {
       latEqKey = eqKey;
       latEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Sigmoid</span>${renderInlineMath(`\\eta = ${latB0.toFixed(1)} + ${latB1.toFixed(1)}(${latX.toFixed(1)}) = ${eta.toFixed(2)} \\implies p = \\mathbf{${pCur.toFixed(3)}}`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Divide-by-4</span>${renderInlineMath(`\\left.\\frac{dp}{dx}\\right|_{x=${latX.toFixed(1)}} = ${slopeCur.toFixed(2)} \\le \\frac{\\beta_1}{4} = \\mathbf{${slopeMax.toFixed(2)}}`, false)}${isSep ? ' &nbsp;(needs regularization to stop $\\beta_1 \\to \\infty$!)'.replace('$\\beta_1 \\to \\infty$', renderInlineMath('\\beta_1 \\to \\infty', false)) : ''}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Sigmoid</span>${renderInlineMath(`\\eta = ${latB0.toFixed(1)} + ${latB1.toFixed(1)}(${latX.toFixed(1)}) = ${eta.toFixed(2)} \\implies \\hl{sigmoid-prob}{teal}{p = \\mathbf{${pCur.toFixed(3)}}}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Divide-by-4</span>${renderInlineMath(`\\left.\\frac{dp}{dx}\\right|_{x=${latX.toFixed(1)}} = ${slopeCur.toFixed(2)} \\le \\hl{divide-by-four}{amber}{\\frac{\\beta_1}{4} = \\mathbf{${slopeMax.toFixed(2)}}}`, false)}${isSep ? ' &nbsp;(needs regularization to stop $\\beta_1 \\to \\infty$!)'.replace('$\\beta_1 \\to \\infty$', renderInlineMath('\\beta_1 \\to \\infty', false)) : ''}</div>`;
     }
   }
 
@@ -332,6 +444,9 @@ export function mountToys(root: HTMLElement): () => void {
     const odds0 = Math.exp(eta0);
     const odds2 = Math.exp(eta2);
     const db = (10 * eta2) / Math.LN10;
+    const ledFocus = activeHl !== null && LED_HL_KEYS.has(activeHl);
+    const hlBase = activeHl === 'base-log-odds';
+    const hlMult = activeHl === 'odds-multipliers';
 
     const padL = 22;
     const padR = 22;
@@ -358,31 +473,54 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    const drawBrick = (rowIdx: number, start: number, end: number, col: [number, number, number], label: string) => {
+    const drawBrick = (
+      rowIdx: number,
+      start: number,
+      end: number,
+      col: [number, number, number],
+      label: string,
+      isHl: boolean,
+    ) => {
       const x1 = toWX(start);
       const x2 = toWX(end);
+      const bx = Math.min(x1, x2);
+      const bw = Math.max(3, Math.abs(x2 - x1));
       const ry = b1Y + rowIdx * 26;
-      ctx.fillStyle = rgba(col, T.dark ? 0.8 : 0.72);
-      ctx.fillRect(Math.min(x1, x2), ry, Math.max(3, Math.abs(x2 - x1)), 19);
+      const alpha = isHl ? 0.96 : ledFocus ? 0.28 : T.dark ? 0.8 : 0.72;
+      if (isHl) {
+        ctx.save();
+        ctx.strokeStyle = rgba(col, 0.36);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.roundRect(bx - 1, ry - 1, bw + 2, 21, 3);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = rgba(col, alpha);
+      ctx.fillRect(bx, ry, bw, 19);
+      if (isHl) {
+        ctx.strokeStyle = rgba(col, 1);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(bx, ry, bw, 19);
+      }
       ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
       const rightEdge = Math.max(x1, x2);
       const leftEdge = Math.min(x1, x2);
+      ctx.fillStyle = rgba(T.fg, isHl ? 1 : ledFocus ? 0.42 : 0.92);
       if (rightEdge < padL + pw - 92) {
-        ctx.fillStyle = rgba(T.fg, 0.92);
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, rightEdge + 6, ry + 9.5);
       } else {
-        ctx.fillStyle = rgba(T.fg, 0.92);
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillText(label, leftEdge - 6, ry + 9.5);
       }
     };
 
-    drawBrick(0, 0, eta0, T.blue, `β₀ ${fmtSigned(ledB0)}`);
-    drawBrick(1, eta0, eta1, ledD1 >= 0 ? T.teal : T.crimson, `Δ₁ ${fmtSigned(ledD1)}`);
-    drawBrick(2, eta1, eta2, ledD2 >= 0 ? T.teal : T.crimson, `Δ₂ ${fmtSigned(ledD2)}`);
+    drawBrick(0, 0, eta0, T.blue, `β₀ ${fmtSigned(ledB0)}`, hlBase);
+    drawBrick(1, eta0, eta1, ledD1 >= 0 ? T.teal : T.crimson, `Δ₁ ${fmtSigned(ledD1)}`, hlMult);
+    drawBrick(2, eta1, eta2, ledD2 >= 0 ? T.teal : T.crimson, `Δ₂ ${fmtSigned(ledD2)}`, hlMult);
 
     ctx.font = '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = rgba(T.muted, 0.9);
@@ -407,9 +545,36 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText('2. Odds =', padL + 12, b2Y + 21);
 
     ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(T.fg, 0.96);
-    const oddsLine = `${odds0.toFixed(2)}  ×  ${Math.exp(ledD1).toFixed(2)}  ×  ${Math.exp(ledD2).toFixed(2)}  =  ${odds2 >= 100 ? odds2.toFixed(0) : odds2.toFixed(2)} : 1   (${db >= 0 ? '+' : ''}${db.toFixed(1)} dB)`;
-    ctx.fillText(oddsLine, padL + 78, b2Y + 21);
+    const oddsX = padL + 78;
+    const seg0 = odds0.toFixed(2);
+    const segMul = `  ×  ${Math.exp(ledD1).toFixed(2)}  ×  ${Math.exp(ledD2).toFixed(2)}`;
+    const segRest = `  =  ${odds2 >= 100 ? odds2.toFixed(0) : odds2.toFixed(2)} : 1   (${db >= 0 ? '+' : ''}${db.toFixed(1)} dB)`;
+    const w0 = ctx.measureText(seg0).width;
+    const wMul = ctx.measureText(segMul).width;
+    if (hlBase) {
+      ctx.fillStyle = rgba(T.blue, T.dark ? 0.3 : 0.2);
+      ctx.strokeStyle = rgba(T.blue, 0.85);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(oddsX - 5, b2Y + 8, w0 + 10, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (hlMult) {
+      ctx.fillStyle = rgba(T.teal, T.dark ? 0.3 : 0.2);
+      ctx.strokeStyle = rgba(T.teal, 0.85);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(oddsX + w0 + 3, b2Y + 8, wMul - 2, 26, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba(hlBase ? T.blue : T.fg, hlBase ? 1 : ledFocus ? 0.48 : 0.96);
+    ctx.fillText(seg0, oddsX, b2Y + 21);
+    ctx.fillStyle = rgba(hlMult ? T.teal : T.fg, hlMult ? 1 : ledFocus ? 0.48 : 0.96);
+    ctx.fillText(segMul, oddsX + w0, b2Y + 21);
+    ctx.fillStyle = rgba(T.fg, ledFocus ? 0.48 : 0.96);
+    ctx.fillText(segRest, oddsX + w0 + wMul, b2Y + 21);
 
     // Band 3: Nonlinear Probability Bar [0, 1]
     const b3Y = 228;
@@ -433,20 +598,36 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Markers for p0, p1, p2
     const markers = [
-      { p: p0, label: `p₀ ${(p0 * 100).toFixed(0)}%`, col: T.blue },
-      { p: p1, label: `p₁ ${(p1 * 100).toFixed(0)}%`, col: T.teal },
-      { p: p2, label: `final ${(p2 * 100).toFixed(1)}%`, col: T.amber },
+      { p: p0, label: `p₀ ${(p0 * 100).toFixed(0)}%`, col: T.blue, isHl: hlBase },
+      { p: p1, label: `p₁ ${(p1 * 100).toFixed(0)}%`, col: T.teal, isHl: hlMult },
+      { p: p2, label: `final ${(p2 * 100).toFixed(1)}%`, col: T.amber, isHl: false },
     ];
     markers.forEach((m, idx) => {
       const mx = toPX(m.p);
-      ctx.strokeStyle = rgba(T.card, 0.98);
-      ctx.lineWidth = 2.4;
+      if (m.isHl) {
+        ctx.save();
+        ctx.strokeStyle = rgba(m.col, 0.45);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(mx, b3Y - 2);
+        ctx.lineTo(mx, b3Y + barH + 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(m.isHl ? m.col : T.card, m.isHl ? 1 : 0.98);
+      ctx.lineWidth = m.isHl ? 3.2 : 2.4;
       ctx.beginPath();
       ctx.moveTo(mx, b3Y);
       ctx.lineTo(mx, b3Y + barH);
       ctx.stroke();
-      ctx.font = idx === 2 ? '700 11px ui-monospace, SFMono-Regular, Menlo, monospace' : '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = rgba(idx === 2 ? T.amber : m.col, 0.98);
+      ctx.font =
+        idx === 2 || m.isHl
+          ? '700 11px ui-monospace, SFMono-Regular, Menlo, monospace'
+          : '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(
+        idx === 2 ? T.amber : m.col,
+        m.isHl ? 1 : ledFocus ? 0.4 : 0.98,
+      );
       ctx.textAlign = mx > padL + pw - 60 ? 'right' : mx < padL + 50 ? 'left' : 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(m.label, mx, b3Y + barH + 5);
@@ -460,8 +641,10 @@ export function mountToys(root: HTMLElement): () => void {
     const eqKey = `${ledB0.toFixed(1)}|${ledD1.toFixed(1)}|${ledD2.toFixed(1)}`;
     if (eqKey !== ledEqKey) {
       ledEqKey = eqKey;
+      const odds2Str = odds2 >= 100 ? odds2.toFixed(0) : odds2.toFixed(2);
       ledEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Log-odds</span>${renderInlineMath(`\\eta = ${ledB0.toFixed(1)} ${ledD1 >= 0 ? '+' : '-'} ${Math.abs(ledD1).toFixed(1)} ${ledD2 >= 0 ? '+' : '-'} ${Math.abs(ledD2).toFixed(1)} = \\mathbf{${eta2.toFixed(2)}}`, false)} &nbsp;(${renderInlineMath(`${db.toFixed(1)}\\,\\mathrm{dB}`, false)})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Log-odds</span>${renderInlineMath(`\\eta = \\hl{base-log-odds}{blue}{${ledB0.toFixed(1)}} ${ledD1 >= 0 ? '+' : '-'} ${Math.abs(ledD1).toFixed(1)} ${ledD2 >= 0 ? '+' : '-'} ${Math.abs(ledD2).toFixed(1)} = \\mathbf{${eta2.toFixed(2)}}`, false)} &nbsp;(${renderInlineMath(`${db.toFixed(1)}\\,\\mathrm{dB}`, false)})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Odds</span>${renderInlineMath(`\\frac{p}{1-p} = \\hl{base-log-odds}{blue}{${odds0.toFixed(2)}} \\cdot \\hl{odds-multipliers}{teal}{${Math.exp(ledD1).toFixed(2)} \\cdot ${Math.exp(ledD2).toFixed(2)}} = \\mathbf{${odds2Str}}`, false)}</div>` +
         `<div class="eq-bridge-row"><span class="eq-bridge-tag">Probability</span>${renderInlineMath(`p_0 = ${p0.toFixed(3)} \\to p_1 = ${p1.toFixed(3)} \\to p_{\\mathrm{final}} = \\mathbf{${p2.toFixed(3)}}`, false)}</div>`;
     }
   }
@@ -532,6 +715,10 @@ export function mountToys(root: HTMLElement): () => void {
     const fn = nPos - tp;
     const fp = Math.round(nNeg * fpr);
     const tn = nNeg - fp;
+    const rocFocus = activeHl !== null && ROC_HL_KEYS.has(activeHl);
+    const hlFp = activeHl === 'false-alarm-flood';
+    const hlAuc = activeHl === 'auc-ranking';
+    const hlSep = activeHl === 'bell-separation';
 
     const padL = 34;
     const padR = 16;
@@ -571,7 +758,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(xHi), lBox.y + lBox.h);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, T.dark ? 0.28 : 0.2);
+    ctx.fillStyle = rgba(T.teal, rocFocus ? (T.dark ? 0.14 : 0.08) : T.dark ? 0.28 : 0.2);
     ctx.fill();
 
     // FP shading under Negative bell right of tau
@@ -583,12 +770,34 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(xHi), lBox.y + lBox.h);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.crimson, T.dark ? 0.34 : 0.24);
+    ctx.fillStyle = rgba(
+      T.crimson,
+      hlFp ? (T.dark ? 0.56 : 0.44) : rocFocus ? (T.dark ? 0.14 : 0.09) : T.dark ? 0.34 : 0.24,
+    );
     ctx.fill();
+    if (hlFp) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.42);
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= 80; i++) {
+        const sv = rocTau + (i / 80) * (xHi - rocTau);
+        const px = toLX(sv);
+        const py = toLY(normalPdf(sv, 0, 1));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.crimson, 1);
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Negative bell
-    ctx.strokeStyle = rgba(T.blue, 0.96);
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = rgba(T.blue, hlAuc ? 1 : hlFp ? 0.72 : rocFocus ? 0.42 : 0.96);
+    ctx.lineWidth = hlAuc ? 2.8 : 2.2;
     ctx.beginPath();
     for (let i = 0; i <= 140; i++) {
       const sv = xLo + (i / 140) * (xHi - xLo);
@@ -600,8 +809,23 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Positive bell
-    ctx.strokeStyle = rgba(T.amber, 0.98);
-    ctx.lineWidth = 2.3;
+    if (hlSep) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, 0.34);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const sv = xLo + (i / 140) * (xHi - xLo);
+        const px = toLX(sv);
+        const py = toLY(normalPdf(sv, rocD, 1));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlSep || hlAuc ? 1 : rocFocus ? 0.38 : 0.98);
+    ctx.lineWidth = hlSep ? 3.2 : 2.3;
     ctx.beginPath();
     for (let i = 0; i <= 140; i++) {
       const sv = xLo + (i / 140) * (xHi - xLo);
@@ -612,11 +836,56 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.stroke();
 
+    // Separation double-headed arrow between peak 0 and peak d' when highlighted
+    if (hlSep) {
+      const ax0 = toLX(0);
+      const ax1 = toLX(rocD);
+      const ay = toLY(0.415);
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, 0.98);
+      ctx.fillStyle = rgba(T.amber, 0.98);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay);
+      ctx.lineTo(ax1, ay);
+      ctx.stroke();
+      const head = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay);
+      ctx.lineTo(ax0 + head, ay - 3.5);
+      ctx.lineTo(ax0 + head, ay + 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ax1, ay);
+      ctx.lineTo(ax1 - head, ay - 3.5);
+      ctx.lineTo(ax1 - head, ay + 3.5);
+      ctx.closePath();
+      ctx.fill();
+
+      const lbl = `d′ = ${rocD.toFixed(1)}`;
+      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const lw = ctx.measureText(lbl).width + 8;
+      const mx = (ax0 + ax1) / 2;
+      ctx.fillStyle = rgba(T.card, 0.94);
+      ctx.strokeStyle = rgba(T.amber, 0.85);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(mx - lw / 2, ay - 19, lw, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, mx, ay - 11);
+      ctx.restore();
+    }
+
     // Draggable threshold gate tau
     const gx = toLX(rocTau);
     ctx.save();
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.purple, 0.98);
+    ctx.strokeStyle = rgba(T.purple, rocFocus && !hlFp ? 0.5 : 0.98);
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(gx, lBox.y);
@@ -624,7 +893,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = rgba(T.purple, 1);
+    ctx.fillStyle = rgba(T.purple, rocFocus && !hlFp ? 0.5 : 1);
     ctx.beginPath();
     ctx.arc(gx, lBox.y + 16, 6, 0, Math.PI * 2);
     ctx.fill();
@@ -655,20 +924,33 @@ export function mountToys(root: HTMLElement): () => void {
     conf.forEach((c, idx) => {
       const bx = lBox.x + idx * cellW + (idx === 0 ? 0 : 2);
       const bw = cellW - 2;
-      ctx.fillStyle = rgba(c.col, T.dark ? 0.2 : 0.12);
-      ctx.strokeStyle = rgba(c.col, 0.65);
-      ctx.lineWidth = 1;
+      const isFpCard = hlFp && c.k === 'FP';
+      if (isFpCard) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.crimson, 0.38);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(bx, cy, bw, 34, 5);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = rgba(
+        c.col,
+        isFpCard ? (T.dark ? 0.36 : 0.24) : rocFocus ? (T.dark ? 0.1 : 0.06) : T.dark ? 0.2 : 0.12,
+      );
+      ctx.strokeStyle = rgba(c.col, isFpCard ? 1 : rocFocus ? 0.32 : 0.65);
+      ctx.lineWidth = isFpCard ? 2 : 1;
       ctx.beginPath();
       ctx.roundRect(bx, cy, bw, 34, 5);
       ctx.fill();
       ctx.stroke();
       ctx.font = '700 10px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = rgba(c.col, 0.98);
+      ctx.fillStyle = rgba(c.col, isFpCard ? 1 : rocFocus ? 0.45 : 0.98);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(c.k, bx + bw / 2, cy + 4);
       ctx.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = rgba(T.fg, 0.95);
+      ctx.fillStyle = rgba(T.fg, isFpCard ? 1 : rocFocus ? 0.48 : 0.95);
       ctx.fillText(String(c.v), bx + bw / 2, cy + 17);
     });
 
@@ -708,11 +990,29 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toRX(1), toRY(1));
       ctx.lineTo(toRX(1), toRY(0));
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, T.dark ? 0.2 : 0.14);
+      ctx.fillStyle = rgba(
+        T.blue,
+        hlAuc ? (T.dark ? 0.38 : 0.28) : rocFocus ? (T.dark ? 0.1 : 0.07) : T.dark ? 0.2 : 0.14,
+      );
       ctx.fill();
 
-      ctx.strokeStyle = rgba(T.blue, 0.98);
-      ctx.lineWidth = 2.5;
+      if (hlAuc) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.blue, 0.36);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const tVal = 6 - (i / 100) * 10;
+          const px = toRX(1 - normalCdf(tVal));
+          const py = toRY(1 - normalCdf(tVal - rocD));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(T.blue, hlAuc ? 1 : hlSep ? 0.85 : rocFocus ? 0.45 : 0.98);
+      ctx.lineWidth = hlAuc ? 3.2 : 2.5;
       ctx.beginPath();
       for (let i = 0; i <= 100; i++) {
         const tVal = 6 - (i / 100) * 10;
@@ -722,6 +1022,13 @@ export function mountToys(root: HTMLElement): () => void {
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
+      if (hlAuc) {
+        ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = rgba(T.blue, 1);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`AUC = ${auc.toFixed(3)}`, toRX(0.58), toRY(0.32));
+      }
 
       // Operating point
       ctx.fillStyle = rgba(T.purple, 1);
@@ -756,8 +1063,33 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
       ctx.restore();
 
-      ctx.strokeStyle = rgba(T.crimson, 0.98);
-      ctx.lineWidth = 2.5;
+      if (hlFp) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.crimson, 0.34);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        let haloStarted = false;
+        for (let i = 0; i <= 110; i++) {
+          const tVal = 5.6 - (i / 110) * 9.6;
+          const r = 1 - normalCdf(tVal - rocD);
+          const f = 1 - normalCdf(tVal);
+          const denom = rocPi * r + (1 - rocPi) * f;
+          if (denom < 1e-6) continue;
+          const p = (rocPi * r) / denom;
+          const px = toRX(r);
+          const py = toRY(p);
+          if (!haloStarted) {
+            ctx.moveTo(px, py);
+            haloStarted = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlFp ? 1 : rocFocus ? 0.45 : 0.98);
+      ctx.lineWidth = hlFp ? 3.2 : 2.5;
       ctx.beginPath();
       let started = false;
       for (let i = 0; i <= 110; i++) {
@@ -803,8 +1135,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== rocEqKey) {
       rocEqKey = eqKey;
       rocEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rates</span>${renderInlineMath(`\\mathrm{TPR} = ${(tpr * 100).toFixed(1)}\\%`, false)}, &nbsp;${renderInlineMath(`\\mathrm{FPR} = ${(fpr * 100).toFixed(1)}\\%`, false)}, &nbsp;${renderInlineMath(`\\mathrm{AUC} = \\Phi(${rocD.toFixed(1)}/\\sqrt{2}) = \\mathbf{${auc.toFixed(3)}}`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Precision</span>${renderInlineMath(`\\mathrm{PPV} = \\frac{${tp}}{${tp} + ${fp}} = \\mathbf{${(ppv * 100).toFixed(1)}\\%}`, false)} &nbsp;(out of 1,000 cases with ${renderInlineMath(`\\pi = ${(rocPi * 100).toFixed(0)}\\%`, false)})</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Rates</span>${renderInlineMath(`\\mathrm{TPR} = ${(tpr * 100).toFixed(1)}\\%`, false)}, &nbsp;${renderInlineMath(`\\mathrm{FPR} = ${(fpr * 100).toFixed(1)}\\%`, false)}, &nbsp;${renderInlineMath(`\\hl{auc-ranking}{blue}{\\mathrm{AUC}} = \\Phi\\!\\left(\\hl{bell-separation}{amber}{${rocD.toFixed(1)}/\\sqrt{2}}\\right) = \\hl{auc-ranking}{blue}{\\mathbf{${auc.toFixed(3)}}}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Precision</span>${renderInlineMath(`\\mathrm{PPV} = \\frac{${tp}}{${tp} + \\hl{false-alarm-flood}{crimson}{${fp}}} = \\mathbf{${(ppv * 100).toFixed(1)}\\%}`, false)} &nbsp;(out of 1,000 cases with ${renderInlineMath(`\\pi = ${(rocPi * 100).toFixed(0)}\\%`, false)})</div>`;
     }
   }
 
@@ -894,6 +1226,11 @@ export function mountToys(root: HTMLElement): () => void {
     drawRoc();
   }
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
+
   redrawAll();
   let lastW = Math.max(260, Math.floor(latCanvas.getBoundingClientRect().width));
   const offTheme = onThemeChange(() => {
@@ -913,6 +1250,7 @@ export function mountToys(root: HTMLElement): () => void {
     rocCanvas.removeEventListener('pointermove', onRocMove);
     rocCanvas.removeEventListener('pointerup', onRocUp);
     rocCanvas.removeEventListener('pointercancel', onRocUp);
+    offMathHl();
     offTheme();
     offResize();
   };

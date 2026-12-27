@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createLogFactorialTable, createSeededRng, normalCdf, normalPdf } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 const LOG_FACT = createLogFactorialTable(260);
 const LOG_SCALE_MATCH = Math.sqrt(3) / Math.PI;
@@ -78,8 +83,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   c: 'Matching $\\mathrm{SD} = 1$ sets $s = \\sqrt{3}/\\pi \\approx 0.551$. Because Logistic log-density drops linearly ($-|z|/s$) instead of quadratically ($-\\tfrac{1}{2}z^2$), its tail at $z = 4$ is more than $22\\times$ heavier than $\\mathcal{N}(0, 1)$!',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'per-slot-prob': {
+    label: 'Per-Slot Hit Chance',
+    tip: 'Shrinking $p = \\lambda/n$ as $n$ grows keeps $\\mathbb{E}[X] = np = \\lambda$ pinned; if $p$ stays large, slots crowd and the Poisson approximation fails.',
+    color: 'teal',
+  },
+  'silent-slots': {
+    label: 'Silent-Slot Factor',
+    tip: 'Weights the $n - k$ empty slots; it approaches $e^{-\\lambda}$ as $n \\to \\infty$, while finite $(1 - p)$ shrinks $\\mathrm{Var}(X)$ below $\\lambda$.',
+    color: 'blue',
+  },
+  'poisson-limit': {
+    label: 'Poisson Limit Mass',
+    tip: 'Limiting count probability after slicing time infinitely fine; its balance point and spread lock together at $\\mathrm{Var}(X) = \\mathbb{E}[X] = \\lambda$.',
+    color: 'amber',
+  },
+  'count-wait-duality': {
+    label: 'Count-Wait Duality',
+    tip: 'Waiting past $t$ for click $k$ is identical to seeing fewer than $k$ arrivals before $t$, linking continuous clocks to $\\mathrm{Pois}(\\lambda t)$.',
+    color: 'teal',
+  },
+  'memoryless-reset': {
+    label: 'Memoryless Reset',
+    tip: 'Only $k = 1$ stays memoryless, leaving remaining wait $\\mathrm{Exp}(\\lambda)$ unchanged after silent time; for $k \\ge 2$, partial clicks build a bell.',
+    color: 'amber',
+  },
+  'normal-quad-tail': {
+    label: 'Quadratic Tail Decay',
+    tip: 'Squaring $z$ bends $\\log p_{\\mathcal{N}}(z)$ into a downward parabola, crushing extreme outliers far faster than any linear log-tail.',
+    color: 'blue',
+  },
+  'logistic-lin-tail': {
+    label: 'Linear Log-Tail Decay',
+    tip: 'Dropping linearly as $-|z|/s$ keeps rare outliers heavier than Normal—at $z = 4$ with matched $\\mathrm{SD} = 1$, tails run over $22\\times$ thicker.',
+    color: 'amber',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -152,6 +196,14 @@ export function mountToys(root: HTMLElement): () => void {
 
     ctx.clearRect(0, 0, w, h);
 
+    const s1Hl =
+      activeHl === 'per-slot-prob' ||
+      activeHl === 'silent-slots' ||
+      activeHl === 'poisson-limit';
+    const hlProb = activeHl === 'per-slot-prob';
+    const hlSilent = activeHl === 'silent-slots';
+    const hlPois = activeHl === 'poisson-limit';
+
     // Top timeline strip
     const stripY = 44;
     const stripH = 26;
@@ -164,9 +216,23 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillStyle = tv < 0.03 ? rgba(T.teal, 1) : tv < 0.12 ? rgba(T.amber, 1) : rgba(T.crimson, 1);
     ctx.fillText(`TV gap = ${(tv * 100).toFixed(1)}%`, w - padR, 26);
 
-    ctx.fillStyle = rgba(T.surface, 1);
-    ctx.strokeStyle = rgba(T.border, 1);
-    ctx.lineWidth = 1.2;
+    if (hlProb) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.24);
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.roundRect(padL, stripY, plotW, stripH, 5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = hlSilent ? rgba(T.blue, T.dark ? 0.18 : 0.11) : rgba(T.surface, 1);
+    ctx.strokeStyle = hlProb
+      ? rgba(T.teal, 0.96)
+      : hlSilent
+        ? rgba(T.blue, 0.8)
+        : rgba(T.border, 1);
+    ctx.lineWidth = hlProb || hlSilent ? 1.8 : 1.2;
     ctx.beginPath();
     ctx.roundRect(padL, stripY, plotW, stripH, 5);
     ctx.fill();
@@ -174,7 +240,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Slot dividers when n <= 60
     if (bpN <= 60) {
-      ctx.strokeStyle = rgba(T.border, 0.75);
+      ctx.strokeStyle = hlSilent ? rgba(T.blue, 0.35) : rgba(T.border, 0.75);
       ctx.lineWidth = 1;
       for (let i = 1; i < bpN; i++) {
         const sx = padL + (i / bpN) * plotW;
@@ -187,12 +253,20 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Highlight arrival slots
     const slotW = plotW / bpN;
-    ctx.fillStyle = rgba(T.teal, 0.9);
+    ctx.save();
+    if (s1Hl && !hlProb) ctx.globalAlpha = 0.48;
     for (const i of hits) {
       const sx = padL + i * slotW;
       const drawW = Math.max(2.5, slotW - (bpN <= 60 ? 1.5 : 0));
-      ctx.fillRect(sx + (bpN <= 60 ? 0.75 : 0), stripY + 2, drawW, stripH - 4);
+      const drawX = sx + (bpN <= 60 ? 0.75 : 0);
+      if (hlProb) {
+        ctx.fillStyle = rgba(T.teal, 0.32);
+        ctx.fillRect(drawX - 1.5, stripY, drawW + 3, stripH);
+      }
+      ctx.fillStyle = rgba(T.teal, hlProb ? 1 : 0.9);
+      ctx.fillRect(drawX, stripY + 2, drawW, stripH - 4);
     }
+    ctx.restore();
 
     // Bottom PMF chart
     const chartTop = 104;
@@ -223,32 +297,57 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Binomial bars (blue)
-    ctx.fillStyle = rgba(T.blue, 0.55);
-    ctx.strokeStyle = rgba(T.blue, 0.92);
-    ctx.lineWidth = 1.1;
+    ctx.save();
+    if (s1Hl && !hlSilent) ctx.globalAlpha = hlProb ? 0.45 : 0.32;
     for (let k = 0; k <= kMax; k++) {
       if (k > bpN) continue;
       const x = kToX(k) - barW / 2;
       const y = pToY(binVals[k]);
-      ctx.fillRect(x, y, barW, chartBot - y);
-      ctx.strokeRect(x, y, barW, chartBot - y);
+      const bh = chartBot - y;
+      if (hlSilent && bh > 0.5) {
+        ctx.strokeStyle = rgba(T.blue, 0.24);
+        ctx.lineWidth = 5;
+        ctx.strokeRect(x, y, barW, bh);
+      }
+      ctx.fillStyle = rgba(T.blue, hlSilent ? 0.7 : 0.55);
+      ctx.strokeStyle = rgba(T.blue, hlSilent ? 1 : 0.92);
+      ctx.lineWidth = hlSilent ? 1.85 : 1.1;
+      ctx.fillRect(x, y, barW, bh);
+      ctx.strokeRect(x, y, barW, bh);
     }
+    ctx.restore();
 
     // Poisson lollipops (amber)
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.fillStyle = rgba(T.amber, 1);
-    ctx.lineWidth = 2;
+    ctx.save();
+    if (s1Hl && !hlPois) ctx.globalAlpha = hlProb ? 0.45 : 0.34;
+    const headR = (stepX < 18 ? 3 : 4) + (hlPois ? 1.2 : 0);
     for (let k = 0; k <= kMax; k++) {
       const cx = kToX(k);
       const y = pToY(poisVals[k]);
+      if (hlPois) {
+        ctx.strokeStyle = rgba(T.amber, 0.22);
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, chartBot);
+        ctx.lineTo(cx, y);
+        ctx.stroke();
+        ctx.fillStyle = rgba(T.amber, 0.25);
+        ctx.beginPath();
+        ctx.arc(cx, y, headR + 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = rgba(T.amber, hlPois ? 1 : 0.95);
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.lineWidth = hlPois ? 2.8 : 2;
       ctx.beginPath();
       ctx.moveTo(cx, chartBot);
       ctx.lineTo(cx, y);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(cx, y, stepX < 18 ? 3 : 4, 0, Math.PI * 2);
+      ctx.arc(cx, y, headR, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
 
     // Highlight ceiling x = n when n < kMax (Crowded Slots!)
     if (bpN < kMax) {
@@ -295,8 +394,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const binVar = bpLam * (1 - p);
     bpEq.innerHTML =
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Binomial</span>${renderInlineMath(`\\mathbb{E}[X] = ${bpLam.toFixed(1)}, \\quad \\mathrm{Var}(X) = np(1 - p) = \\mathbf{${binVar.toFixed(2)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Poisson</span>${renderInlineMath(`\\mathbb{E}[X] = \\mathrm{Var}(X) = \\mathbf{${bpLam.toFixed(1)}}, \\quad p = \\lambda/n = \\mathbf{${p.toFixed(3)}}`, false)}</div>`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Binomial</span>${renderInlineMath(`\\mathbb{E}[X] = ${bpLam.toFixed(1)}, \\quad \\mathrm{Var}(X) = np\\hl{silent-slots}{blue}{(1 - p)} = \\mathbf{${binVar.toFixed(2)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Poisson</span>${renderInlineMath(`\\hl{poisson-limit}{amber}{\\mathbb{E}[X] = \\mathrm{Var}(X) = \\mathbf{${bpLam.toFixed(1)}}}, \\quad \\hl{per-slot-prob}{teal}{p = \\lambda/n = \\mathbf{${p.toFixed(3)}}}`, false)}</div>`;
   }
 
   bpPresetBtns.forEach((btn) =>
@@ -385,6 +484,10 @@ export function mountToys(root: HTMLElement): () => void {
       if (i < 6) previewStreams.push({ arrivals, tk: waits[i] });
     }
 
+    const s2Hl = activeHl === 'count-wait-duality' || activeHl === 'memoryless-reset';
+    const hlDuality = activeHl === 'count-wait-duality';
+    const hlMem = activeHl === 'memoryless-reset';
+
     ctx.clearRect(0, 0, w, h);
 
     const leftBox = stacked
@@ -418,21 +521,43 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.stroke();
 
         // Wait highlight bar from 0 to T_k
-        ctx.strokeStyle = rgba(T.teal, 0.85);
-        ctx.lineWidth = 4.5;
+        ctx.save();
+        if (s2Hl && !hlDuality) ctx.globalAlpha = 0.42;
+        if (hlDuality) {
+          ctx.strokeStyle = rgba(T.teal, 0.24);
+          ctx.lineWidth = 9.5;
+          ctx.beginPath();
+          ctx.moveTo(lx, y);
+          ctx.lineTo(toX(st.tk), y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(T.teal, hlDuality ? 1 : 0.85);
+        ctx.lineWidth = hlDuality ? 5.2 : 4.5;
         ctx.beginPath();
         ctx.moveTo(lx, y);
         ctx.lineTo(toX(st.tk), y);
         ctx.stroke();
+        ctx.restore();
 
         // Arrival dots
         st.arrivals.forEach((at, aIdx) => {
           if (at > tMax) return;
           const isTarget = aIdx + 1 === clkK;
+          const dx = toX(at);
+          ctx.save();
+          if (isTarget && hlMem) {
+            ctx.fillStyle = rgba(T.amber, 0.26);
+            ctx.beginPath();
+            ctx.arc(dx, y, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (s2Hl && !isTarget) {
+            ctx.globalAlpha = 0.4;
+          }
           ctx.fillStyle = isTarget ? rgba(T.amber, 1) : rgba(T.blue, 0.72);
           ctx.beginPath();
-          ctx.arc(toX(at), y, isTarget ? 5 : 3, 0, Math.PI * 2);
+          ctx.arc(dx, y, isTarget ? (hlMem ? 5.8 : 5) : 3, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         });
       });
 
@@ -489,6 +614,8 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Histogram bars
       const barPx = rw / bins;
+      ctx.save();
+      if (s2Hl) ctx.globalAlpha = 0.42;
       ctx.fillStyle = rgba(T.blue, 0.36);
       ctx.strokeStyle = rgba(T.blue, 0.6);
       ctx.lineWidth = 0.8;
@@ -497,10 +624,40 @@ export function mountToys(root: HTMLElement): () => void {
         const y = toY(d);
         ctx.fillRect(rx + i * barPx, y, barPx - 0.5, ry + rh - y);
       }
+      ctx.restore();
+
+      // Duality tail shading beyond mean wait μ
+      if (hlDuality) {
+        ctx.fillStyle = rgba(T.teal, 0.22);
+        ctx.beginPath();
+        ctx.moveTo(toX(mu), ry + rh);
+        for (let i = 0; i <= 70; i++) {
+          const t = mu + (i / 70) * (tMax - mu);
+          ctx.lineTo(toX(t), toY(gammaPdf(t, clkK, clkRate)));
+        }
+        ctx.lineTo(toX(tMax), ry + rh);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       // Exact Gamma PDF curve
-      ctx.strokeStyle = rgba(T.amber, 0.98);
-      ctx.lineWidth = 2.4;
+      ctx.save();
+      if (s2Hl && !hlMem) ctx.globalAlpha = 0.55;
+      if (hlMem) {
+        ctx.strokeStyle = rgba(T.amber, 0.24);
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 140; i++) {
+          const t = (i / 140) * tMax;
+          const px = toX(t);
+          const py = toY(gammaPdf(t, clkK, clkRate));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.amber, hlMem ? 1 : 0.98);
+      ctx.lineWidth = hlMem ? 3.3 : 2.4;
       ctx.beginPath();
       for (let i = 0; i <= 140; i++) {
         const t = (i / 140) * tMax;
@@ -510,13 +667,33 @@ export function mountToys(root: HTMLElement): () => void {
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
+      if (hlMem && clkK === 1) {
+        const y0 = toY(gammaPdf(0, clkK, clkRate));
+        ctx.fillStyle = rgba(T.amber, 0.26);
+        ctx.beginPath();
+        ctx.arc(rx, y0, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.beginPath();
+        ctx.arc(rx, y0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
 
       // Mean dashed marker
       const muX = toX(mu);
       ctx.save();
+      if (hlDuality) {
+        ctx.strokeStyle = rgba(T.teal, 0.2);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(muX, ry + 6);
+        ctx.lineTo(muX, ry + rh);
+        ctx.stroke();
+      }
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.95);
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = rgba(T.teal, hlDuality ? 1 : 0.95);
+      ctx.lineWidth = hlDuality ? 2.6 : 1.8;
       ctx.beginPath();
       ctx.moveTo(muX, ry + 6);
       ctx.lineTo(muX, ry + rh);
@@ -551,8 +728,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const distTex = clkK === 1 ? `\\mathrm{Exp}(${clkRate.toFixed(2)})` : `\\mathrm{Gamma}(${clkK},\\,${clkRate.toFixed(2)})`;
     clkEq.innerHTML =
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Distribution</span>${renderInlineMath(`T_{${clkK}} \\sim ${distTex}, \\quad \\mathbb{E}[T_{${clkK}}] = \\mathbf{${mu.toFixed(2)}}, \\quad \\mathrm{SD}(T_{${clkK}}) = \\mathbf{${sd.toFixed(2)}}`, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Duality</span>${renderInlineMath(`\\mathbb{P}(T_{${clkK}} > t) = \\mathbb{P}\\!\\left(\\mathrm{Pois}(${clkRate.toFixed(2)}\\,t) < ${clkK}\\right)`, false)}</div>`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Distribution</span>${renderInlineMath(`T_{${clkK}} \\sim \\hl{memoryless-reset}{amber}{${distTex}}, \\quad \\mathbb{E}[T_{${clkK}}] = \\mathbf{${mu.toFixed(2)}}, \\quad \\mathrm{SD}(T_{${clkK}}) = \\mathbf{${sd.toFixed(2)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Duality</span>${renderInlineMath(`\\mathbb{P}(T_{${clkK}} > t) = \\hl{count-wait-duality}{teal}{\\mathbb{P}\\!\\left(\\mathrm{Pois}(${clkRate.toFixed(2)}\\,t) < ${clkK}\\right)}`, false)}</div>`;
   }
 
   clkPresetBtns.forEach((btn) =>
@@ -667,9 +844,13 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(bellMode === 'logpdf' ? val.toFixed(0) : val.toFixed(2), padL - 7, y + 4);
     }
 
+    const s3Hl = activeHl === 'normal-quad-tail' || activeHl === 'logistic-lin-tail';
+    const hlNorm = activeHl === 'normal-quad-tail';
+    const hlLog = activeHl === 'logistic-lin-tail';
+
     // Shade right tail Z > probeZ in PDF mode
     if (bellMode === 'pdf') {
-      ctx.fillStyle = rgba(T.amber, 0.22);
+      ctx.fillStyle = rgba(T.amber, hlLog ? 0.36 : hlNorm ? 0.1 : 0.22);
       ctx.beginPath();
       ctx.moveTo(toX(probeZ), toY(0));
       for (let i = 0; i <= 60; i++) {
@@ -680,7 +861,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = rgba(T.blue, 0.22);
+      ctx.fillStyle = rgba(T.blue, hlNorm ? 0.36 : hlLog ? 0.1 : 0.22);
       ctx.beginPath();
       ctx.moveTo(toX(probeZ), toY(0));
       for (let i = 0; i <= 60; i++) {
@@ -693,8 +874,23 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Plot Normal curve (blue)
-    ctx.strokeStyle = rgba(T.blue, 0.96);
-    ctx.lineWidth = 2.5;
+    ctx.save();
+    if (s3Hl && !hlNorm) ctx.globalAlpha = 0.34;
+    if (hlNorm) {
+      ctx.strokeStyle = rgba(T.blue, 0.24);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const z = zMin + (i / 200) * (zMax - zMin);
+        const px = toX(z);
+        const py = toY(evalNorm(z));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlNorm ? 1 : 0.96);
+    ctx.lineWidth = hlNorm ? 3.4 : 2.5;
     ctx.beginPath();
     for (let i = 0; i <= 200; i++) {
       const z = zMin + (i / 200) * (zMax - zMin);
@@ -704,10 +900,26 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+    ctx.restore();
 
     // Plot Logistic curve (amber)
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.5;
+    ctx.save();
+    if (s3Hl && !hlLog) ctx.globalAlpha = 0.34;
+    if (hlLog) {
+      ctx.strokeStyle = rgba(T.amber, 0.24);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const z = zMin + (i / 200) * (zMax - zMin);
+        const px = toX(z);
+        const py = toY(evalLog(z));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlLog ? 1 : 0.96);
+    ctx.lineWidth = hlLog ? 3.4 : 2.5;
     ctx.beginPath();
     for (let i = 0; i <= 200; i++) {
       const z = zMin + (i / 200) * (zMax - zMin);
@@ -717,6 +929,7 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+    ctx.restore();
 
     // Tail probe line at +z
     const pzX = toX(probeZ);
@@ -733,14 +946,33 @@ export function mountToys(root: HTMLElement): () => void {
     // Marker dots at probeZ
     const nVal = evalNorm(probeZ);
     const lVal = evalLog(probeZ);
+    ctx.save();
+    if (s3Hl && !hlNorm) ctx.globalAlpha = 0.35;
+    if (hlNorm) {
+      ctx.fillStyle = rgba(T.blue, 0.28);
+      ctx.beginPath();
+      ctx.arc(pzX, toY(nVal), 9.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = rgba(T.blue, 1);
     ctx.beginPath();
-    ctx.arc(pzX, toY(nVal), 4.5, 0, Math.PI * 2);
+    ctx.arc(pzX, toY(nVal), hlNorm ? 5.5 : 4.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    if (s3Hl && !hlLog) ctx.globalAlpha = 0.35;
+    if (hlLog) {
+      ctx.fillStyle = rgba(T.amber, 0.28);
+      ctx.beginPath();
+      ctx.arc(pzX, toY(lVal), 9.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = rgba(T.amber, 1);
     ctx.beginPath();
-    ctx.arc(pzX, toY(lVal), 4.5, 0, Math.PI * 2);
+    ctx.arc(pzX, toY(lVal), hlLog ? 5.5 : 4.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     // Axes & X labels
     ctx.strokeStyle = rgba(T.fg, 0.45);
@@ -771,13 +1003,13 @@ export function mountToys(root: HTMLElement): () => void {
     const scaleTex = matchSd ? '\\sqrt{3}/\\pi' : '1';
     const formulaTex =
       bellMode === 'logpdf'
-        ? `\\log p_{\\mathcal{N}}(z) = -\\tfrac{1}{2}z^2 + C \\quad\\text{vs.}\\quad \\log p_{\\mathrm{Log}}(z) \\sim -\\frac{|z|}{${scaleTex}}`
+        ? `\\log p_{\\mathcal{N}}(z) = \\hl{normal-quad-tail}{blue}{-\\tfrac{1}{2}z^2} + C \\quad\\text{vs.}\\quad \\log p_{\\mathrm{Log}}(z) \\sim \\hl{logistic-lin-tail}{amber}{-\\frac{|z|}{${scaleTex}}}`
         : bellMode === 'cdf'
           ? `F_{\\mathrm{Log}}(z) = \\frac{1}{1 + e^{-z/(${scaleTex})}}`
           : `\\text{Logistic scale } s = ${scaleTex} \\approx ${s.toFixed(3)} \\quad (${matchSd ? '\\mathrm{SD} = 1' : '\\mathrm{SD} \\approx 1.81'})`;
 
     bellEq.innerHTML =
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Tail &gt; ${probeZ.toFixed(1)}</span>${renderInlineMath(`\\mathbb{P}_{\\mathcal{N}}(Z > ${probeZ.toFixed(1)}) = \\mathbf{${fmtTail(normTail)}} \\quad\\text{vs.}\\quad \\mathbb{P}_{\\mathrm{Log}}(Z > ${probeZ.toFixed(1)}) = \\mathbf{${fmtTail(logTail)}}`, false)}</div>` +
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Tail &gt; ${probeZ.toFixed(1)}</span>${renderInlineMath(`\\hl{normal-quad-tail}{blue}{\\mathbb{P}_{\\mathcal{N}}(Z > ${probeZ.toFixed(1)}) = \\mathbf{${fmtTail(normTail)}}} \\quad\\text{vs.}\\quad \\hl{logistic-lin-tail}{amber}{\\mathbb{P}_{\\mathrm{Log}}(Z > ${probeZ.toFixed(1)}) = \\mathbf{${fmtTail(logTail)}}}`, false)}</div>` +
       `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shape</span>${renderInlineMath(formulaTex, false)}</div>`;
   }
 
@@ -814,6 +1046,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   renderAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawBinPois();
+    drawClock();
+    drawBells();
+  });
   const stopTheme = onThemeChange(() => renderAll());
   const stopResize = observeResize([bpCanvas, clkCanvas, bellCanvas], () => {
     drawBinPois();
@@ -822,6 +1060,7 @@ export function mountToys(root: HTMLElement): () => void {
   });
 
   return () => {
+    offMathHl();
     stopTheme();
     stopResize();
   };
