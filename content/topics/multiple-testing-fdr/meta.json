@@ -3,7 +3,7 @@
   "title": "Multiple Testing, p-Hacking & False Discovery Rate",
   "shortTitle": "Multiple Testing & FDR",
   "category": "statistical-inference",
-  "status": "planned",
+  "status": "live",
   "metaphor": "20 simultaneous dart throws & rising ramp",
   "summary": "Run 20 tests on pure noise to watch false alarms light up automatically, sweep the Benjamini–Hochberg line to control the share of false discoveries, and contrast frequentist peeking / optional-stopping inflation against invariant Bayes factors (Jaynes & MacKay).",
   "signatureVisual": "Sorted p-value dot ramp vs. Bonferroni wall and Benjamini–Hochberg slope",
