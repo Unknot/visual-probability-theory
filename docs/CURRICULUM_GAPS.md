@@ -24,7 +24,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 
 - [x] **Joint, Marginal & Conditional 2D Landscapes** (`joint-marginal-landscapes`) — Turn the discrete unit square into a continuous 2D density surface; shine flashlights along axes to project marginals and slice ribbons to condition.
 - [x] **Covariance & Correlation as Shadow Geometry** (`covariance-and-correlation`) — Tilt a 2D point cloud and watch signed corner rectangles sum to covariance; contrast `r = 0` on a circle against MacKay's nonlinear Mutual Information `I(X; Y) > 0`.
-- [ ] **Transformations & Jacobians** (`transformations-and-jacobians`) — Stretch and warp rubber probability paper (`Y = g(X)`) so density height divides by `|g'(x)|`, plus Jaynes' Bertrand Paradox (`1/3` vs. `1/2` vs. `1/4`) resolved by invariance.
+- [x] **Transformations & Jacobians** (`transformations-and-jacobians`) — Stretch and warp rubber probability paper (`Y = g(X)`) so density height divides by `|g'(x)|`, plus Jaynes' Bertrand Paradox (`1/3` vs. `1/2` vs. `1/4`) resolved by invariance.
 - [x] **Continuous Bayes Updating** (`continuous-bayes-updating`) — Watch a prior density physically multiply pointwise by a likelihood curve and re-normalize as observations stream in (Beta–Binomial & Normal–Normal conjugate updates).
 - [x] **Markov Chains & Mixing** (`markov-chains-and-mixing`) — Pour glowing probability sand across state nodes until the stationary equilibrium stops changing; contrast ergodic chains with absorbing/periodic traps, spectral gap mixing, and MacKay's RWM vs. HMC ridge sampling.
 - [ ] **Random Walks to Brownian Motion** (`random-walks-brownian-motion`) — Zoom out on coin-flip walks with diffusive `√t` rescaling to birth continuous Brownian paths.

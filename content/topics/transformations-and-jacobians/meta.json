@@ -3,7 +3,7 @@
   "title": "Transformations & Jacobians: Stretching Probability Paper",
   "shortTitle": "Jacobians",
   "category": "probability-foundations",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Rubber probability sheet",
   "summary": "Warp an elastic sheet with Y = g(X) and watch probability height shrink wherever the sheet stretches, keeping total area strictly equal to 1—then resolve Jaynes’ Bertrand Paradox (random circle chords giving 1/3 vs. 1/2 vs. 1/4) using scale, translation, and rotation invariance.",
   "signatureVisual": "Elastic coordinate warper showing local stretch factor |g′(x)| vs. density height, alongside Jaynes’ 3 Bertrand random-chord constructions compared under transformation invariance",
