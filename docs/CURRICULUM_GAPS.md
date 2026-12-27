@@ -28,7 +28,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Continuous Bayes Updating** (`continuous-bayes-updating`) — Watch a prior density physically multiply pointwise by a likelihood curve and re-normalize as observations stream in (Beta–Binomial & Normal–Normal conjugate updates).
 - [x] **Markov Chains & Mixing** (`markov-chains-and-mixing`) — Pour glowing probability sand across state nodes until the stationary equilibrium stops changing; contrast ergodic chains with absorbing/periodic traps, spectral gap mixing, and MacKay's RWM vs. HMC ridge sampling.
 - [x] **Random Walks to Brownian Motion** (`random-walks-brownian-motion`) — Zoom out on coin-flip walks with diffusive `√t` rescaling to birth continuous Brownian paths.
-- [ ] **MGFs & Characteristic Functions** (`mgfs-and-characteristic-functions`) — Show why convolution turns into effortless multiplication in frequency space (bridge to CLT proof without measure theory).
+- [x] **MGFs & Characteristic Functions** (`mgfs-and-characteristic-functions`) — Show why convolution turns into effortless multiplication in frequency space (bridge to CLT proof without measure theory).
 
 ---
 

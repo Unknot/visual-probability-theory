@@ -3,7 +3,7 @@
   "title": "MGFs & Characteristic Functions: Probability’s Fourier Lens",
   "shortTitle": "MGFs & Char. Functions",
   "category": "limit-laws-and-processes",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Spinning phasor compasses",
   "summary": "Watch convolution turn into simple multiplication in frequency space, and see why wrapping a distribution around the unit circle always exists even when moments explode.",
   "signatureVisual": "Unit-circle winding curve multiplying frequencies to prove the CLT visually",
