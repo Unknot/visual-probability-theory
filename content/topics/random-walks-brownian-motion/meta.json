@@ -3,7 +3,7 @@
   "title": "Random Walks to Brownian Motion",
   "shortTitle": "Brownian Motion",
   "category": "limit-laws-and-processes",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Diffusing pollen & fractal staircase",
   "summary": "Shrink coin-flip steps in time and space by √dt simultaneously until a jagged staircase transforms into continuous, nowhere-differentiable Brownian motion.",
   "signatureVisual": "Continuous zoom-out scaling Δx = √Δt with live variance envelope ±√t",
