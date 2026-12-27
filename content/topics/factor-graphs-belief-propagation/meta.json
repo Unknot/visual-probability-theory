@@ -3,7 +3,7 @@
   "title": "Factor Graphs & Belief Propagation: Passing Probability Messages",
   "shortTitle": "Factor Graphs & BP",
   "category": "ml-and-optimization",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Passing belief envelopes across a graph",
   "summary": "Factor a high-dimensional joint distribution into local compatibility tiles and watch MacKay’s sum-product messages propagate exact marginals on trees (generalizing Bayes scissors, HMM forward–backward, and Kalman filters)—then close a loop to see loopy belief propagation oscillate or converge.",
   "signatureVisual": "Interactive bipartite variable/factor graph animating sum-product message packets along trees vs. loopy cycles",
