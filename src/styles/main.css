@@ -2226,6 +2226,11 @@ dialog.cmd-palette::backdrop {
 }
 
 /* Interactive KaTeX Hover-Highlight Cross-Links */
+.katex [data-hl] {
+  position: relative;
+  z-index: 2;
+}
+
 .math-hl {
   --hl-color: var(--accent);
   --hl-soft: var(--accent-soft);

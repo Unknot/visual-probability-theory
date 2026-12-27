@@ -275,7 +275,9 @@ async function main(): Promise<void> {
         }
         const hlEl = page.locator('#view-lesson .math-display [data-hl]').first();
         if (await hlEl.count()) {
-          await hlEl.scrollIntoViewIfNeeded();
+          await page.mouse.move(0, 0);
+          await hlEl.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await page.waitForTimeout(80);
           await hlEl.hover();
           await page.waitForTimeout(80);
           const tipCheck = await page.evaluate(() => {
