@@ -3,7 +3,7 @@
   "title": "Simpson's Paradox: Hidden Walls & Lurking Slabs",
   "shortTitle": "Simpson's Paradox",
   "category": "data-science-and-causality",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Collapsing two tilted bars into one average",
   "summary": "Watch a winning trend inside every subgroup flip completely backwards when pooled across unequally sized unit-square slabs—and see why geometry alone cannot pick the right number without causality.",
