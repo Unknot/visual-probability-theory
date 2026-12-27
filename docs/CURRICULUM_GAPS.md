@@ -39,7 +39,9 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Multivariate Normal & Precision Ellipses** (`multivariate-normal-ellipses`) — Slice a 3D Gaussian hill in any direction; watch covariance vs. inverse-covariance (precision) control marginal vs. conditional ellipses, plus MacKay's high-D Gaussian soap bubble at radius `√D`.
 - [x] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as exponential tilting of a base measure, paired with Jaynes' MaxEnt ↔ Exponential Family duality.
 - [x] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
+- [x] **Symbol Codes & Continuous Compression: Huffman Trees, Dasher & Kraft’s Budget** (`compression-huffman-arithmetic`) — Live Huffman tree vs. arithmetic coding on skewed sources, MacKay's Dasher predictive interval zoom linked to cross-entropy, and Kraft's budget ruler `Σ 2^(−ℓ) ≤ 1` with integer-rounding redundancy.
 - [x] **Noisy Channels, Mutual Information & Error-Correcting Codes** (`noisy-channels-mutual-info`) — MacKay's 3-circle Hamming `(7,4)` Venn parity bit-flipper, Binary Symmetric Channel capacity `C = 1 − H_2(f)`, and Mutual Information `I(X; Y)`.
+- [x] **Sphere Packing, Channel Capacity & Entropy Concentration** (`channel-capacity-sphere-packing`) — Hamming noise spheres colliding past `C = 1 − H_2(f)`, exact 4-sided die Jaynes Entropy Concentration Theorem (`2N ΔH → χ²₂`), and typical-set fans paired with binary rate–distortion `R(D) = 1 − H_2(D)`.
 - [x] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance, and defines Jeffreys' invariant prior `√I(θ)` (`Beta(1/2, 1/2)` for coins, generalizing `1/σ`).
 
 ---
@@ -64,6 +66,8 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Softmax & Cross-Entropy in Classifiers** (`cross-entropy-softmax`) — Generalize logistic log-odds into multi-class competing springs normalized through `exp` and penalized by surprise.
 - [x] **Expectation–Maximization (EM)** (`expectation-maximization`) — Alternate responsibility shading (E-step) and balance-beam center updates (M-step) on overlapping unlabeled clusters, plus MacKay's variational free-energy (ELBO) bound.
 - [x] **Factor Graphs & Belief Propagation** (`factor-graphs-belief-propagation`) — MacKay's sum-product message passing on trees (exact marginals, HMMs, Kalman) vs. loopy cycles.
+- [x] **Gaussian Processes: Distributions Over Functions & Occam Kernels** (`gaussian-processes`) — Click-to-pin function-space curves across RBF / Matérn 3/2 / Periodic kernels, live covariance matrix heatmap, and marginal-likelihood length-scale tuning (MacKay Ch. 45).
+- [x] **Hopfield Networks & Boltzmann Machines: Energy Landscapes & Phase Transitions** (`hopfield-and-boltzmann`) — Click-to-corrupt `7×7` recall rolling down Lyapunov energy, `~0.14N` storage capacity cliff into spurious ghost attractors, and temperature-controlled Gibbs sampling in a 4-unit Boltzmann machine (MacKay Ch. 42–43).
 - [x] **CNNs & Spatial Convolution** (`cnns-and-convolution`) — Carry Chapter 4's Stamp & Stack intuition straight onto 2D image pixels, blurs, and edge-detection kernels.
 
 ---

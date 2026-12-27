@@ -1,0 +1,48 @@
+{
+  "id": "gaussian-processes",
+  "title": "Gaussian Processes: Distributions Over Functions & Occam Kernels",
+  "shortTitle": "Gaussian Processes",
+  "category": "ml-and-optimization",
+  "status": "live",
+  "metaphor": "Infinite-dimensional rubber-band ribbons pinned at observed dots",
+  "summary": "Extend multivariate Gaussian ellipses (MacKay Ch. 45) into distributions over entire functions: click anywhere to pin observations, watch RBF, Matérn 3/2, and Periodic kernels reshape the covariance matrix and posterior ribbon, and tune length-scale $\\ell$ using marginal likelihood’s automatic Occam tradeoff.",
+  "signatureVisual": "Click-to-pin GP posterior mean & ±2σ ribbon with live function draws across RBF / Matérn / Periodic kernels; synchronized covariance matrix heatmap; log marginal likelihood curve decomposing data fit vs. log-determinant complexity penalty",
+  "keyFormula": "\\log p(\\mathbf{y} \\mid \\mathbf{x}, \\ell) = -\\tfrac{1}{2}\\mathbf{y}^\\top K_y^{-1}\\mathbf{y} - \\tfrac{1}{2}\\log |K_y| - \\tfrac{n}{2}\\log(2\\pi)",
+  "tags": [
+    "gaussian-processes",
+    "kernels",
+    "rbf",
+    "matern",
+    "marginal-likelihood",
+    "occam-factor",
+    "nonparametric",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "multivariate-normal-ellipses",
+      "type": "prereq",
+      "label": "GP generalizes finite ellipses to infinite functions"
+    },
+    {
+      "to": "bayesian-model-comparison",
+      "type": "prereq",
+      "label": "marginal likelihood tunes ℓ via Occam’s razor"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "bridge",
+      "label": "conditioning pins function heights pointwise"
+    },
+    {
+      "to": "bias-variance-tradeoff",
+      "type": "bridge",
+      "label": "length-scale ℓ governs smoothness vs. flexibility"
+    },
+    {
+      "to": "linear-regression-geometry",
+      "type": "generalizes",
+      "label": "kernel covariance replaces finite basis weights"
+    }
+  ]
+}

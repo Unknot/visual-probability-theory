@@ -1,0 +1,43 @@
+{
+  "id": "compression-huffman-arithmetic",
+  "title": "Symbol Codes & Continuous Compression: Huffman Trees, Dasher & Kraft’s Budget",
+  "shortTitle": "Huffman & Arithmetic",
+  "category": "information-and-likelihood",
+  "status": "live",
+  "metaphor": "Integer-step binary trees vs. infinitely zoomable [0, 1] probability rulers",
+  "summary": "Compare discrete Huffman prefix trees side-by-side against continuous arithmetic coding on skewed sources, navigate MacKay’s Dasher-inspired predictive interval zoom (ITILA Ch. 5–6 & 25), and inspect Kraft’s budget $\\sum_i 2^{-\\ell_i} \\le 1$ and the integer-bit rounding tax above Shannon entropy $H(p)$.",
+  "signatureVisual": "Live Huffman binary tree vs. continuous arithmetic coding [0, 1] interval stack; interactive Dasher zooming-alphabet stream tied to cross-entropy; exact Kraft-budget ruler and per-symbol redundancy bars",
+  "keyFormula": "H(p) \\le \\sum_i p_i \\ell_i < H(p) + 1, \\qquad \\sum_i 2^{-\\ell_i} \\le 1",
+  "tags": [
+    "huffman-coding",
+    "arithmetic-coding",
+    "dasher",
+    "kraft-inequality",
+    "prefix-codes",
+    "source-coding",
+    "compression",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "entropy-kl-divergence",
+      "type": "prereq",
+      "label": "turns entropy & [0, 1] splits into practical codes"
+    },
+    {
+      "to": "noisy-channels-mutual-info",
+      "type": "bridge",
+      "label": "source coding pairs with channel coding"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "bridge",
+      "label": "ideal code length equals −log₂ p(x)"
+    },
+    {
+      "to": "cross-entropy-softmax",
+      "type": "bridge",
+      "label": "predictive probabilities drive Dasher bits/char"
+    }
+  ]
+}

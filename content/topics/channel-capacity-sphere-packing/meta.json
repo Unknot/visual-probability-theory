@@ -1,0 +1,43 @@
+{
+  "id": "channel-capacity-sphere-packing",
+  "title": "Sphere Packing, Channel Capacity & Entropy Concentration",
+  "shortTitle": "Capacity & Concentration",
+  "category": "information-and-likelihood",
+  "status": "live",
+  "metaphor": "Expanding noise bubbles in Hamming space & razor-thin MaxEnt cliffs",
+  "summary": "Watch Hamming noise spheres around valid codewords abruptly collide as message rate $R$ crosses Shannon capacity $C = 1 - H_2(f)$, explore Jaynes’ Entropy Concentration Theorem on a constrained 4-sided die as $N$ grows, and inspect typical-set output overlap alongside binary rate–distortion $R(D) = 1 - H_2(D)$ (MacKay Ch. 9–11; Jaynes Ch. 11).",
+  "signatureVisual": "Packed Hamming noise spheres colliding past $C = 1 - H_2(f)$; Jaynes’ Entropy Concentration histogram sharpening against the MaxEnt ceiling; typical-set decoding fan overlap and binary rate–distortion frontier",
+  "keyFormula": "C = 1 - H_2(f), \\qquad 2N\\,\\bigl(H_{\\mathrm{nat,max}} - H_{\\mathrm{nat}}(\\hat{\\mathbf{p}})\\bigr) \\;\\sim\\; \\chi^2_{m - k - 1}",
+  "tags": [
+    "sphere-packing",
+    "channel-capacity",
+    "shannon",
+    "entropy-concentration",
+    "jaynes",
+    "rate-distortion",
+    "typical-set",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "noisy-channels-mutual-info",
+      "type": "prereq",
+      "label": "geometric sphere-packing proof of BSC capacity"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "prereq",
+      "label": "extends MaxEnt die to finite-N concentration"
+    },
+    {
+      "to": "sampling-high-dimensions",
+      "type": "bridge",
+      "label": "thin high-D shells drive both spheres & MCMC"
+    },
+    {
+      "to": "factor-graphs-belief-propagation",
+      "type": "unlocks",
+      "label": "LDPC codes pack right up to the Shannon cliff"
+    }
+  ]
+}

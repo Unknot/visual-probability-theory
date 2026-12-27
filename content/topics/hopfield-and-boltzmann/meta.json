@@ -1,0 +1,48 @@
+{
+  "id": "hopfield-and-boltzmann",
+  "title": "Hopfield Networks & Boltzmann Machines: Energy Landscapes & Phase Transitions",
+  "shortTitle": "Hopfield & Boltzmann",
+  "category": "ml-and-optimization",
+  "status": "live",
+  "metaphor": "Rolling marbles into etched magnetic memory valleys & thermal jitter",
+  "summary": "Click pixels to corrupt stored binary patterns and watch a Hopfield network roll strictly downhill on its Lyapunov energy curve into the nearest attractor (MacKay Ch. 42–43). Pile up memories to witness the $\\sim 0.14N$ capacity cliff melt them into spurious ghost states, then dial temperature $T$ in a 4-unit Boltzmann machine to sample states via $e^{-E/T}$.",
+  "signatureVisual": "Click-to-corrupt 7×7 binary pixel recall synced with a monotonic Lyapunov energy curve; ~0.14N storage capacity phase transition showing ghost attractors; temperature-controlled Gibbs sampler comparing exact Boltzmann bars e^(−E/T)/Z against live frequencies",
+  "keyFormula": "E(\\mathbf{x}) = -\\tfrac{1}{2}\\mathbf{x}^\\top W \\mathbf{x}, \\qquad \\mathbb{P}(\\mathbf{x}) = \\frac{1}{Z(T)}\\exp\\!\\left(-\\frac{E(\\mathbf{x})}{T}\\right)",
+  "tags": [
+    "hopfield-network",
+    "boltzmann-machine",
+    "energy-based-models",
+    "lyapunov-energy",
+    "gibbs-sampling",
+    "phase-transition",
+    "attractors",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "entropy-kl-divergence",
+      "type": "prereq",
+      "label": "Boltzmann distribution IS MaxEnt under fixed energy"
+    },
+    {
+      "to": "markov-chains-and-mixing",
+      "type": "prereq",
+      "label": "Gibbs sampling runs a Markov chain over binary states"
+    },
+    {
+      "to": "factor-graphs-belief-propagation",
+      "type": "bridge",
+      "label": "pairwise undirected energy graphical model"
+    },
+    {
+      "to": "gradient-descent-and-sgd",
+      "type": "dual",
+      "label": "asynchronous flips step monotonically downhill"
+    },
+    {
+      "to": "sampling-high-dimensions",
+      "type": "bridge",
+      "label": "thermal noise helps Markov chains cross energy barriers"
+    }
+  ]
+}

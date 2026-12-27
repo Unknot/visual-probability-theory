@@ -7,20 +7,20 @@ Inspired by Tristan Needham's *Visual Complex Analysis*, Daniel Kunin's *Seeing 
 ## Key Features
 
 - **Dual Navigation, Single Source of Truth:** Switch smoothly between the linear **Sequential Roadmap** (default) and an Obsidian-style **3D Knowledge Graph** (`3d-force-graph` + Three.js) driven by the same `content/` manifests.
-- **8 Domain Constellations & 41/41 Live Interactive Essays:** All **41** mapped topics are live — **123** high-DPI Canvas 2D interactive stages, **179** typed knowledge-graph edges, **246** verified `R | Python` code twins across **123** accessible drawers, and **4,240** KaTeX expressions spanning Probability, Distributions, Limit Laws & Processes, Information & Likelihood, Statistical Inference, Regression & GLMs, ML & Optimization, and Data Science & Causality.
-- **5 Complete Learning Tracks:** Core Probability & Inference (**9/9**), From Probability to Machine Learning (**10/10**), Causal Reasoning & Honest Data Science (**8/8**), Bayesian Thinking & Stochastic Worlds (**13/13**), and Applied Regression & Regularization (**8/8**) — overlaid on the 3D graph as smooth, animated dotted curved arcs with forward arrowheads, dynamic per-path step ordinals (`#4` on *Core Path* vs. `#2` on *ML Track*), and a floating **Path Stepper Rail**.
-- **Interactive KaTeX Hover-Highlight Cross-Links (288 Curated Concepts):** Hovering, tab-focusing, or tapping dotted-underlined symbols links display equations ↔ live `.eq-bridge` readouts ↔ legend swatches and sliders ↔ bespoke Canvas 2D region spotlights, paired with concise editorial tooltips (`Esc` or click-outside dismiss, viewport-clamped down to `360px`).
+- **8 Domain Constellations & 45/45 Live Interactive Essays:** All **45** mapped topics are live — **135** high-DPI Canvas 2D interactive stages, **197** typed knowledge-graph edges, **270** verified `R | Python` code twins across **135** accessible drawers, and **4,586** KaTeX expressions spanning Probability, Distributions, Limit Laws & Processes, Information & Likelihood, Statistical Inference, Regression & GLMs, ML & Optimization, and Data Science & Causality.
+- **5 Complete Learning Tracks:** Core Probability & Inference (**9/9**), From Probability to Machine Learning (**14/14**), Causal Reasoning & Honest Data Science (**8/8**), Bayesian Thinking & Stochastic Worlds (**15/15**), and Applied Regression & Regularization (**8/8**) — overlaid on the 3D graph as smooth, animated dotted curved arcs with forward arrowheads, dynamic per-path step ordinals (`#4` on *Core Path* vs. `#2` on *ML Track*), and a floating **Path Stepper Rail**.
+- **Interactive KaTeX Hover-Highlight Cross-Links (318 Curated Concepts):** Hovering, tab-focusing, or tapping dotted-underlined symbols links display equations ↔ live `.eq-bridge` readouts ↔ legend swatches and sliders ↔ bespoke Canvas 2D region spotlights, paired with concise editorial tooltips (`Esc` or click-outside dismiss, viewport-clamped down to `360px`).
 - **Light & Dark Editorial Themes:** Warm-paper Light and deep-slate Dark palettes synced live across DOM, KaTeX, Canvas 2D toys, and WebGL 3D.
 - **Accessible & Motion-Respectful:** Native `<dialog>` `Cmd+K` / `Ctrl+K` search palette, 2D outline fallback, `hidden="until-found"` code-drawer tabs, keyboard navigation, and full `prefers-reduced-motion` support.
 
-## 5 Learning Tracks (41/41 Live)
+## 5 Learning Tracks (45/45 Live)
 
 | Track | Essays | Highlights |
 | :--- | :---: | :--- |
 | **Core Probability & Inference** | **9 / 9** | Unit square & Bayes scissors, balance beam, distribution stories, convolutions, LLN & CLT microscope, stable limit laws, likelihood/surprise, CI rainstorms & permutation shuffles, logistic regression & ROC |
-| **From Probability to Machine Learning** | **10 / 10** | Entropy & KL divergence, Hamming `(7,4)` & BSC channel capacity, softmax & cross-entropy springs, bias–variance tradeoff, gradient descent & SGD, CNN spatial stencils & unflipped vs. flipped convolution audit |
+| **From Probability to Machine Learning** | **14 / 14** | Entropy & KL divergence, Huffman vs. arithmetic coding & Dasher/Kraft, Hamming `(7,4)` & BSC channel capacity, sphere packing, Jaynes concentration & rate–distortion, softmax & cross-entropy springs, bias–variance tradeoff, gradient descent & SGD, CNN spatial stencils, Gaussian Processes & Occam kernels, Hopfield networks & Boltzmann machines |
 | **Causal Reasoning & Honest Data Science** | **8 / 8** | Joint/marginal contour landscapes, Simpson's paradox & Baker–Kramer vector slopes, causal DAG traffic valves & `do(X)` graph surgery, Berkson/Wald selection bias & MCAR/MAR/MNAR, A/B power & optional stopping, Bonferroni vs. BH/BY FDR |
-| **Bayesian Thinking & Stochastic Worlds** | **13 / 13** | Probability as extended logic (Cox, decibels & exchangeability), continuous conjugate Bayes updating, nuisance marginalization & Student-`t`, bent-coin Occam factors & Laplace's method, Bayesian decision theory (`L2`/`L1`/`0–1`/asymmetric loss cradles & James–Stein risk), Brownian motion & Arcsine law, rejection/importance/slice sampling & ESS collapse, Markov spectral gaps & HMC, EM & ELBO, factor graphs & loopy belief propagation |
+| **Bayesian Thinking & Stochastic Worlds** | **15 / 15** | Probability as extended logic (Cox, decibels & exchangeability), continuous conjugate Bayes updating, nuisance marginalization & Student-`t`, bent-coin Occam factors & Laplace's method, Bayesian decision theory (`L2`/`L1`/`0–1`/asymmetric loss cradles & James–Stein risk), Brownian motion & Arcsine law, rejection/importance/slice sampling & ESS collapse, Markov spectral gaps & HMC, EM & ELBO, factor graphs & loopy belief propagation, Gaussian Processes, Hopfield & Boltzmann Gibbs sampling |
 | **Applied Regression & Regularization** | **8 / 8** | Signed-rectangle covariance & `r = 0` MI circle trap, multivariate normal precision ellipses & high-D Gaussian shells, orthogonal regression projection, robust outlier inference (Student-`t`, mixture split & Huber IRLS), Ridge vs. Lasso geometry & ARD, nonparametric bootstrap & failure modes |
 
 ## Core References & Inspirations
@@ -56,9 +56,9 @@ visual-probability-stats/
 ├── content/
 │   ├── categories.json          # 8 domains: colors, descriptions, 3D cluster anchors
 │   ├── paths.json               # 5 color-coded sequential learning tracks
-│   └── topics/                  # 36 live essays — stable slug IDs (NO numeric prefixes)
+│   └── topics/                  # 45 live essays — stable slug IDs (NO numeric prefixes)
 │       ├── area-and-scissors/   # meta.json + lesson.md + toys.ts
-│       ├── ...                  # (36 complete interactive essays, 3 stages each)
+│       ├── ...                  # (45 complete interactive essays, 3 stages each)
 │       └── transformations-and-jacobians/ # meta.json + lesson.md + toys.ts
 ├── src/
 │   ├── styles/main.css          # Editorial design tokens, views, HUD, dialogs
