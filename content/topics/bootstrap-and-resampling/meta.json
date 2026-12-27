@@ -3,7 +3,7 @@
   "title": "The Bootstrap: Resampling the Only World You Saw",
   "shortTitle": "The Bootstrap",
   "category": "statistical-inference",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Cloning your sample into an urn",
   "summary": "When formulas break on medians, ratios, or skewed small samples, turn the observed dataset into a stand-in universe and draw thousands of resamples with replacement.",
   "signatureVisual": "Observed sample urn pouring animated resamples into a live bootstrap histogram",
