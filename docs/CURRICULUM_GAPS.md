@@ -38,7 +38,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [ ] **Exponential Families** (`exponential-families`) — Unify Normal, Bernoulli, Binomial, Poisson, and Gamma as exponential tilting of a base measure, paired with Jaynes' MaxEnt ↔ Exponential Family duality.
 - [x] **Entropy, Cross-Entropy & KL Divergence** (`entropy-kl-divergence`) — Prefix-free tree coding meets mismatch penalty; visualize `D_KL(P ‖ Q)` as wasted average surprise.
 - [x] **Noisy Channels, Mutual Information & Error-Correcting Codes** (`noisy-channels-mutual-info`) — MacKay's 3-circle Hamming `(7,4)` Venn parity bit-flipper, Binary Symmetric Channel capacity `C = 1 − H_2(f)`, and Mutual Information `I(X; Y)`.
-- [ ] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance, and defines Jeffreys' invariant prior `√I(θ)` (`Beta(1/2, 1/2)` for coins, generalizing `1/σ`).
+- [x] **Fisher Information & Cramér–Rao Bound** (`fisher-information-cramer-rao`) — Curvature of the log-likelihood hilltop sets the universal speed limit on estimator variance, and defines Jeffreys' invariant prior `√I(θ)` (`Beta(1/2, 1/2)` for coins, generalizing `1/σ`).
 
 ---
 

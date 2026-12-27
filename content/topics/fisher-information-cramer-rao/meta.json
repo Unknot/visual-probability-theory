@@ -3,7 +3,7 @@
   "title": "Fisher Information & the Cramér–Rao Speed Limit",
   "shortTitle": "Fisher Information",
   "category": "information-and-likelihood",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Sharpness of the hilltop",
   "summary": "A needle-sharp log-likelihood peak pins θ tightly while a flat plateau leaves uncertainty wide—curvature sets the universal floor on any unbiased estimator’s variance, and defines Jeffreys’ invariant prior $p(\\theta) \\propto \\sqrt{\\mathcal{I}(\\theta)}$ (giving $\\mathrm{Beta}(\\tfrac{1}{2}, \\tfrac{1}{2})$ for coins and generalizing Jaynes’ $1/\\sigma$).",
   "signatureVisual": "Osculating parabola fitting the log-likelihood crest with live $1/\\sqrt{\\mathcal{I}(\\theta)}$ band, paired with Jeffreys’ reparameterization-invariant arcsine prior $\\mathrm{Beta}(\\tfrac{1}{2}, \\tfrac{1}{2})$",
