@@ -3,7 +3,7 @@
   "title": "Causal DAGs, Backdoors & do-Calculus",
   "shortTitle": "Causal DAGs",
   "category": "data-science-and-causality",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Traffic valves: forks, chains & colliders",
   "summary": "Distinguish the three fundamental causal triads interactively: conditioning blocks forks (confounders) and chains (mediators), yet blasts open colliders to invent fake correlations.",
