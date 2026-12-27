@@ -68,7 +68,7 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Simpson's Paradox** (`simpsons-paradox`) — Split one pooled unit square or scatter cloud across a lurking wall and watch every trend reverse inside every subgroup.
 - [x] **Causal DAGs & Confounding** (`causal-dags-confounding`) — Distinguish forks (confounders), chains (mediators), and colliders interactively; animate blocking backdoor paths.
 - [ ] **A/B Testing & Statistical Power** (`ab-testing-and-power`) — Drag effect size, variance, and `n` across two overlapping sampling bells to see Type I (`α`), Type II (`β`), and power (`1−β`) breathe together; compare optional-stopping `p`-values vs. invariant Bayes factors.
-- [ ] **Missing Data & Selection Bias** (`missing-data-and-selection-bias`) — Apply Bayes scissors to an entire dataset by accident (survivorship & collider bias) and watch spurious correlations materialize out of thin air.
+- [x] **Missing Data & Selection Bias** (`missing-data-and-selection-bias`) — Apply Bayes scissors to an entire dataset by accident (survivorship & collider bias) and watch spurious correlations materialize out of thin air.
 
 ---
 

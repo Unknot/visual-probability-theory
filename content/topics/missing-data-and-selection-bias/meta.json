@@ -3,7 +3,7 @@
   "title": "Missing Data & Collider Selection Bias",
   "shortTitle": "Selection & Collider Bias",
   "category": "data-science-and-causality",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Cropping the corner off a scatter square",
   "summary": "Take two completely independent traits (talent and luck) and apply Bayes scissors to keep only the top corner—instant phantom negative correlation appears out of thin air.",
   "signatureVisual": "Live unit-square/scatter cropper showing negative slope emerge under survivorship filtering",
