@@ -3,7 +3,7 @@
   "title": "CNNs & Feature Maps: Spatial Stamp & Stack",
   "shortTitle": "CNNs & Convolution",
   "category": "ml-and-optimization",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Sliding stencil across a pixel mosaic",
   "summary": "Carry the exact Stamp & Stack mental model from Convolution & the CLT into 2D images (noting CNN layers compute unflipped cross-correlation): swap blur kernels for edge detectors and watch activation maps light up where local patterns match.",
   "signatureVisual": "Interactive 2D pixel grid with draggable 3×3 blur, sharpen, and Sobel edge kernels",
