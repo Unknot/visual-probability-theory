@@ -3,7 +3,7 @@
   "title": "Softmax & Cross-Entropy in Classifiers",
   "shortTitle": "Softmax & Cross-Entropy",
   "category": "ml-and-optimization",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Competing springs & surprise penalty",
   "summary": "Generalize two-class log-odds into K competing logits stretched through exp() and scored by bankruptcy surprise—and see why gradients simplify cleanly to (p − y).",
   "signatureVisual": "Interactive logit sliders shifting softmax bars and real-time surprise gradient vector",
