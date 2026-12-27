@@ -2,7 +2,50 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath, renderTextWithMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, lerp, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'pooled-rate': {
+    label: 'Pooled Success Rate',
+    tip: 'The collapsed diagonal slope after erasing the wall between strata; unequal subgroup weights can drag it below a rival even when every slab wins.',
+    color: 'crimson',
+  },
+  'stratum-rate': {
+    label: 'Within-Stratum Rate',
+    tip: 'True success probability inside one subgroup slab, drawn as each arrow\u2019s tilt; Treatment A stays steeper than B in both strata.',
+    color: 'teal',
+  },
+  'slab-weight': {
+    label: 'Subgroup Slab Weight',
+    tip: 'Share of each group assigned to a difficulty slab, $\\mathbb{P}(Z = z \\mid X = x)$; heavy weight on the harder slab bends the pooled diagonal downward.',
+    color: 'gold',
+  },
+  'within-slope': {
+    label: 'Within-Group Term',
+    tip: 'Cluster-internal slope $\\beta_W$ scaled by its share of total $X$-spread; even a steep climb loses when cluster centers sit far apart.',
+    color: 'blue',
+  },
+  'between-slope': {
+    label: 'Between-Group Lever',
+    tip: 'Trend across cluster centers $\\beta_B$ weighted by between-group $X$-variance share; wide spacing lets a negative step overpower every cluster.',
+    color: 'amber',
+  },
+  'do-effect': {
+    label: 'Interventional Effect',
+    tip: 'Outcome rate when you force treatment $X$ for everyone, $\\mathbb{P}(Y = 1 \\mid \\mathrm{do}(X))$; deciding which estimator matches it requires the causal arrow direction.',
+    color: 'teal',
+  },
+  'backdoor-adj': {
+    label: 'Backdoor Adjustment',
+    tip: 'Reweighting stratified rates by the shared population mix $\\mathbb{P}(Z = z)$; valid for a confounder fork, yet destructive when $Z$ is a mediator.',
+    color: 'gold',
+  },
+};
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -202,6 +245,7 @@ const SLAB_PRESETS: Record<string, SlabPreset> = {
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -304,6 +348,9 @@ export function mountToys(root: HTMLElement): () => void {
 
     const colA = T.teal;
     const colB = T.amber;
+    const hlPool = activeHl === 'pooled-rate';
+    const hlStratum = activeHl === 'stratum-rate';
+    const hlWeight = activeHl === 'slab-weight';
     const innerPadX = 36;
     const barGap = 24;
     const plotW = lBox.w - innerPadX - 18;
@@ -351,11 +398,13 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillRect(g.x0, plotTop, unitW, plotH);
 
       // Slab 1 (easier)
-      ctx.fillStyle = rgba(g.col, lerp(0.86, 0.72, mix));
+      const s1Alpha = hlPool ? lerp(0.50, 0.42, mix) : hlWeight ? lerp(0.58, 0.50, mix) : lerp(0.86, 0.72, mix);
+      ctx.fillStyle = rgba(g.col, s1Alpha);
       ctx.fillRect(sx1, toY(h1), sw1, plotBot - toY(h1));
 
       // Slab 2 (harder — slightly deeper/muted shade via hatch tint)
-      ctx.fillStyle = rgba(g.col, lerp(0.46, 0.72, mix));
+      const s2Alpha = hlPool ? lerp(0.28, 0.42, mix) : hlWeight ? lerp(0.62, 0.74, mix) : lerp(0.46, 0.72, mix);
+      ctx.fillStyle = rgba(g.col, s2Alpha);
       ctx.fillRect(sx2, toY(h2), sw2, plotBot - toY(h2));
 
       // Subtle diagonal stripe on harder slab when wall exists
@@ -364,7 +413,7 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.beginPath();
         ctx.rect(sx2, toY(h2), sw2, plotBot - toY(h2));
         ctx.clip();
-        ctx.strokeStyle = rgba(T.bg, 0.28 * (1 - mix));
+        ctx.strokeStyle = rgba(hlWeight ? T.gold : T.bg, (hlWeight ? 0.36 : 0.28) * (1 - mix));
         ctx.lineWidth = 2;
         for (let d = -plotH; d < sw2 + plotH; d += 9) {
           ctx.beginPath();
@@ -376,16 +425,44 @@ export function mountToys(root: HTMLElement): () => void {
       }
 
       // Outer border
-      ctx.strokeStyle = rgba(g.col, 0.96);
+      ctx.strokeStyle = rgba(g.col, hlPool ? 0.55 : 0.96);
       ctx.lineWidth = 1.6;
       ctx.strokeRect(g.x0, plotTop, unitW, plotH);
+
+      // Spotlight: slab-weight outlines harder slab & dividing wall + width bracket
+      if (hlWeight && sw2 > 2) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.gold, 0.36);
+        ctx.lineWidth = 7;
+        ctx.strokeRect(sx2, toY(h2), sw2, plotBot - toY(h2));
+        ctx.strokeStyle = rgba(T.gold, 0.98);
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(sx2, toY(h2), sw2, plotBot - toY(h2));
+        // Width bracket just above bar spanning hard slab share w_x
+        const brY = plotTop - 5;
+        ctx.beginPath();
+        ctx.moveTo(sx2, brY + 3.5);
+        ctx.lineTo(sx2, brY);
+        ctx.lineTo(sx2 + sw2, brY);
+        ctx.lineTo(sx2 + sw2, brY + 3.5);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Hidden dividing wall between sub1 and sub2
       if (mix < 0.96) {
         ctx.save();
+        if (hlWeight) {
+          ctx.strokeStyle = rgba(T.gold, 0.35);
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(sx2, plotTop);
+          ctx.lineTo(sx2, plotBot);
+          ctx.stroke();
+        }
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = rgba(T.fg, 0.65 * (1 - mix));
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = rgba(hlWeight ? T.gold : T.fg, (hlWeight ? 0.98 : 0.65) * (1 - mix));
+        ctx.lineWidth = hlWeight ? 2.6 : 1.6;
         ctx.beginPath();
         ctx.moveTo(sx2, plotTop);
         ctx.lineTo(sx2, plotBot);
@@ -393,15 +470,55 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.restore();
       }
 
+      // Spotlight: stratum-rate caps both slab roofs with teal glow
+      if (hlStratum) {
+        ctx.save();
+        const capSegs: Array<[number, number, number]> = [];
+        if (sw1 > 2) capSegs.push([sx1, sx1 + sw1, toY(h1)]);
+        if (sw2 > 2) capSegs.push([sx2, sx2 + sw2, toY(h2)]);
+        for (const [xa, xb, yy] of capSegs) {
+          ctx.strokeStyle = rgba(T.teal, 0.36);
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(xa, yy);
+          ctx.lineTo(xb, yy);
+          ctx.stroke();
+          ctx.strokeStyle = rgba(T.teal, 1);
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(xa, yy);
+          ctx.lineTo(xb, yy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Pooled horizontal dashed line
       ctx.save();
+      if (hlPool) {
+        ctx.strokeStyle = rgba(T.crimson, 0.32);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(g.x0 - 4, toY(g.pool));
+        ctx.lineTo(g.x0 + unitW + 4, toY(g.pool));
+        ctx.stroke();
+      }
       ctx.setLineDash([5, 3]);
-      ctx.strokeStyle = rgba(T.crimson, 0.9);
-      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = rgba(T.crimson, hlStratum || hlWeight ? 0.36 : hlPool ? 1 : 0.9);
+      ctx.lineWidth = hlPool ? 3.2 : 2.0;
       ctx.beginPath();
       ctx.moveTo(g.x0 - 3, toY(g.pool));
       ctx.lineTo(g.x0 + unitW + 3, toY(g.pool));
       ctx.stroke();
+      if (hlPool) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgba(T.crimson, 1);
+        for (const cxCap of [g.x0 - 3, g.x0 + unitW + 3]) {
+          ctx.beginPath();
+          ctx.arc(cxCap, toY(g.pool), 3.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
 
       // Rate labels inside slabs if wide enough
@@ -530,25 +647,76 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.restore();
 
       // Primary tip-to-tail path (easy -> hard)
-      ctx.strokeStyle = rgba(v.col, 0.92);
-      ctx.lineWidth = 2.2;
+      const vecAlpha1 = hlPool ? 0.34 : hlWeight ? 0.36 : 0.92;
+      const vecAlpha2 = hlPool ? 0.34 : 0.92;
+      if (hlStratum) {
+        ctx.save();
+        ctx.strokeStyle = rgba(v.col, 0.34);
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(toVX(0), toVY(0));
+        ctx.lineTo(toVX(e1x), toVY(e1y));
+        ctx.lineTo(toVX(1), toVY(v.pool));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(v.col, vecAlpha1);
+      ctx.lineWidth = hlStratum ? 3.4 : 2.2;
       ctx.beginPath();
       ctx.moveTo(toVX(0), toVY(0));
       ctx.lineTo(toVX(e1x), toVY(e1y));
       ctx.stroke();
-      drawArrowHead(ctx, toVX(e1x), toVY(e1y), toVX(e1x) - toVX(0), toVY(e1y) - toVY(0), 7, rgba(v.col, 0.92));
+      drawArrowHead(ctx, toVX(e1x), toVY(e1y), toVX(e1x) - toVX(0), toVY(e1y) - toVY(0), hlStratum ? 9 : 7, rgba(v.col, vecAlpha1));
 
+      if (hlWeight) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.gold, 0.38);
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(toVX(e1x), toVY(e1y));
+        ctx.lineTo(toVX(1), toVY(v.pool));
+        ctx.stroke();
+        // Horizontal run projection for hard-slab weight w_x
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = rgba(T.gold, 0.72);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(toVX(e1x), toVY(e1y));
+        ctx.lineTo(toVX(e1x), vy0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = rgba(T.gold, 0.96);
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(toVX(e1x), vy0 - (v.name === 'A' ? 3 : 8));
+        ctx.lineTo(toVX(1), vy0 - (v.name === 'A' ? 3 : 8));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.strokeStyle = rgba(hlWeight ? T.gold : v.col, hlWeight ? 0.98 : vecAlpha2);
+      ctx.lineWidth = hlStratum || hlWeight ? 3.4 : 2.2;
       ctx.beginPath();
       ctx.moveTo(toVX(e1x), toVY(e1y));
       ctx.lineTo(toVX(1), toVY(v.pool));
       ctx.stroke();
-      drawArrowHead(ctx, toVX(1), toVY(v.pool), toVX(1) - toVX(e1x), toVY(v.pool) - toVY(e1y), 7, rgba(v.col, 0.92));
+      drawArrowHead(ctx, toVX(1), toVY(v.pool), toVX(1) - toVX(e1x), toVY(v.pool) - toVY(e1y), hlStratum || hlWeight ? 9 : 7, rgba(hlWeight ? T.gold : v.col, hlWeight ? 0.98 : vecAlpha2));
 
       // Pooled sum diagonal from (0,0) to (1, pool)
       ctx.save();
+      if (hlPool) {
+        ctx.strokeStyle = rgba(T.crimson, 0.30);
+        ctx.lineWidth = 9.5;
+        ctx.beginPath();
+        ctx.moveTo(toVX(0), toVY(0));
+        ctx.lineTo(toVX(1), toVY(v.pool));
+        ctx.stroke();
+      }
       ctx.setLineDash([5, 3]);
-      ctx.strokeStyle = rgba(v.col, 0.85);
-      ctx.lineWidth = 1.9;
+      ctx.strokeStyle = rgba(hlPool ? T.crimson : v.col, hlStratum || hlWeight ? 0.30 : hlPool ? 1 : 0.85);
+      ctx.lineWidth = hlPool ? 3.1 : 1.9;
       ctx.beginPath();
       ctx.moveTo(toVX(0), toVY(0));
       ctx.lineTo(toVX(1), toVY(v.pool));
@@ -556,9 +724,15 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.restore();
 
       // Endpoint dot & pooled percentage tag
-      ctx.fillStyle = rgba(v.col, 1);
+      if (hlPool) {
+        ctx.fillStyle = rgba(T.crimson, 0.28);
+        ctx.beginPath();
+        ctx.arc(toVX(1), toVY(v.pool), 9.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(hlPool ? T.crimson : v.col, 1);
       ctx.beginPath();
-      ctx.arc(toVX(1), toVY(v.pool), 4.6, 0, Math.PI * 2);
+      ctx.arc(toVX(1), toVY(v.pool), hlPool ? 5.6 : 4.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.3;
@@ -618,7 +792,7 @@ export function mountToys(root: HTMLElement): () => void {
     const gapPts = (pA - pB) * 100;
     sp1Readout.textContent = `${p.name} · ${p.sub1}: A ${(p.rA1 * 100).toFixed(1)}% vs B ${(p.rB1 * 100).toFixed(1)}% · ${p.sub2}: A ${(p.rA2 * 100).toFixed(1)}% vs B ${(p.rB2 * 100).toFixed(1)}% · Pooled: A ${(pA * 100).toFixed(1)}% vs B ${(pB * 100).toFixed(1)}% (${gapPts >= 0 ? '+' : ''}${gapPts.toFixed(1)} pp) · ${paradox ? 'REVERSAL!' : 'Aligned'}`;
     sp1Eq.innerHTML = renderInlineMath(
-      `\\widehat{\\mathbb{P}}(Y=1\\mid A) = ${(1 - wA).toFixed(2)}(${p.rA1.toFixed(3)}) + ${wA.toFixed(2)}(${p.rA2.toFixed(3)}) = ${pA.toFixed(3)}, \\qquad \\widehat{\\mathbb{P}}(Y=1\\mid B) = ${pB.toFixed(3)}`,
+      `\\hl{pooled-rate}{crimson}{\\widehat{\\mathbb{P}}(Y=1\\mid A)} = ${(1 - wA).toFixed(2)}(\\hl{stratum-rate}{teal}{${p.rA1.toFixed(3)}}) + \\hl{slab-weight}{gold}{${wA.toFixed(2)}}(\\hl{stratum-rate}{teal}{${p.rA2.toFixed(3)}}) = ${pA.toFixed(3)}, \\qquad \\hl{pooled-rate}{crimson}{\\widehat{\\mathbb{P}}(Y=1\\mid B)} = ${pB.toFixed(3)}`,
     );
   }
 
@@ -721,6 +895,8 @@ export function mountToys(root: HTMLElement): () => void {
     const gCentersX = [-dx, 0, dx];
     const gCentersY = [-dy, 0, dy]; // dy < 0 => left cluster high, right cluster low
     const gCols: RGB[] = [T.blue, T.teal, T.amber];
+    const hlWithin = activeHl === 'within-slope';
+    const hlBetween = activeHl === 'between-slope';
 
     // Exact variance decomposition
     const sxxW = 3 * N_PER_G * X_SD * X_SD;
@@ -784,9 +960,19 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Dotted between-group trendline connecting cluster centroids
     ctx.save();
-    ctx.setLineDash([2, 4]);
-    ctx.strokeStyle = rgba(T.muted, 0.6);
-    ctx.lineWidth = 1.5;
+    if (hlBetween) {
+      ctx.strokeStyle = rgba(T.amber, 0.34);
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(toX(gCentersX[0]), toY(gCentersY[0]));
+      ctx.lineTo(toX(gCentersX[2]), toY(gCentersY[2]));
+      ctx.stroke();
+    } else {
+      ctx.setLineDash([2, 4]);
+    }
+    ctx.strokeStyle = rgba(hlBetween ? T.amber : T.muted, hlBetween ? 0.98 : hlWithin ? 0.25 : 0.6);
+    ctx.lineWidth = hlBetween ? 3.2 : 1.5;
     ctx.beginPath();
     ctx.moveTo(toX(gCentersX[0]), toY(gCentersY[0]));
     ctx.lineTo(toX(gCentersX[2]), toY(gCentersY[2]));
@@ -797,7 +983,7 @@ export function mountToys(root: HTMLElement): () => void {
     const poolCol = reversal ? T.crimson : T.teal;
     ctx.save();
     ctx.setLineDash([7, 4]);
-    ctx.strokeStyle = rgba(poolCol, 0.96);
+    ctx.strokeStyle = rgba(poolCol, hlWithin || hlBetween ? 0.34 : 0.96);
     ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.moveTo(toX(-xSpan), toY(betaPool * -xSpan));
@@ -810,7 +996,7 @@ export function mountToys(root: HTMLElement): () => void {
       const col = gCols[posMod(g, gCols.length)];
       const cx = gCentersX[g];
       const cy = gCentersY[g];
-      ctx.fillStyle = rgba(col, 0.72);
+      ctx.fillStyle = rgba(col, hlBetween ? 0.32 : hlWithin ? 0.84 : 0.72);
       for (const pt of baseClusters[g]) {
         const px = toX(cx + pt.x0);
         const py = toY(cy + BETA_W * pt.x0 + pt.e0);
@@ -819,20 +1005,37 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.fill();
       }
       // Solid within-group OLS line
-      ctx.strokeStyle = rgba(col, 0.98);
-      ctx.lineWidth = 2.2;
+      if (hlWithin) {
+        ctx.save();
+        ctx.strokeStyle = rgba(col, 0.34);
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(toX(cx - 1.55), toY(cy - BETA_W * 1.55));
+        ctx.lineTo(toX(cx + 1.55), toY(cy + BETA_W * 1.55));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(col, hlBetween ? 0.34 : 0.98);
+      ctx.lineWidth = hlWithin ? 3.6 : 2.2;
       ctx.beginPath();
       ctx.moveTo(toX(cx - 1.55), toY(cy - BETA_W * 1.55));
       ctx.lineTo(toX(cx + 1.55), toY(cy + BETA_W * 1.55));
       ctx.stroke();
 
       // Centroid ring
+      if (hlBetween) {
+        ctx.fillStyle = rgba(T.amber, 0.28);
+        ctx.beginPath();
+        ctx.arc(toX(cx), toY(cy), 9.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = rgba(T.bg, 1);
       ctx.beginPath();
-      ctx.arc(toX(cx), toY(cy), 4.6, 0, Math.PI * 2);
+      ctx.arc(toX(cx), toY(cy), hlBetween ? 5.6 : 4.6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = rgba(col, 1);
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(hlBetween ? T.amber : col, 1);
+      ctx.lineWidth = hlBetween ? 2.8 : 2;
       ctx.stroke();
     }
 
@@ -911,19 +1114,41 @@ export function mountToys(root: HTMLElement): () => void {
     // Weight mass for Within-group slope (radius reflects sqrt weight)
     const rW = 9 + Math.sqrt(wW) * 14;
     const rB = 9 + Math.sqrt(wB) * 14;
-    ctx.fillStyle = rgba(T.blue, 0.9);
+    if (hlWithin) {
+      ctx.fillStyle = rgba(T.blue, 0.30);
+      ctx.beginPath();
+      ctx.arc(xW, beamY - rW - 4, rW + 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.blue, hlBetween ? 0.34 : 0.92);
     ctx.beginPath();
     ctx.arc(xW, beamY - rW - 4, rW, 0, Math.PI * 2);
     ctx.fill();
+    if (hlWithin) {
+      ctx.strokeStyle = rgba(T.fg, 0.92);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'center';
     ctx.fillText('W', xW, beamY - rW - 1);
 
-    ctx.fillStyle = rgba(T.amber, 0.92);
+    if (hlBetween) {
+      ctx.fillStyle = rgba(T.amber, 0.30);
+      ctx.beginPath();
+      ctx.arc(xB, beamY - rB - 4, rB + 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, hlWithin ? 0.34 : 0.92);
     ctx.beginPath();
     ctx.arc(xB, beamY - rB - 4, rB, 0, Math.PI * 2);
     ctx.fill();
+    if (hlBetween) {
+      ctx.strokeStyle = rgba(T.fg, 0.92);
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
     ctx.fillStyle = '#ffffff';
     ctx.fillText('B', xB, beamY - rB - 1);
 
@@ -951,13 +1176,28 @@ export function mountToys(root: HTMLElement): () => void {
     const barW = rBox.w - 44;
     const barH = 16;
     const wPx = barW * wW;
-    ctx.fillStyle = rgba(T.blue, 0.85);
+    ctx.fillStyle = rgba(T.blue, hlBetween ? 0.34 : 0.88);
     ctx.fillRect(bxL, barY, wPx, barH);
-    ctx.fillStyle = rgba(T.amber, 0.88);
+    ctx.fillStyle = rgba(T.amber, hlWithin ? 0.34 : 0.88);
     ctx.fillRect(bxL + wPx, barY, barW - wPx, barH);
     ctx.strokeStyle = rgba(T.bg, 0.8);
     ctx.lineWidth = 1.5;
     ctx.strokeRect(bxL, barY, barW, barH);
+    if (hlWithin) {
+      ctx.strokeStyle = rgba(T.blue, 0.35);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(bxL, barY, wPx, barH);
+      ctx.strokeStyle = rgba(T.fg, 0.9);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bxL, barY, wPx, barH);
+    } else if (hlBetween) {
+      ctx.strokeStyle = rgba(T.amber, 0.35);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(bxL + wPx, barY, barW - wPx, barH);
+      ctx.strokeStyle = rgba(T.fg, 0.9);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bxL + wPx, barY, barW - wPx, barH);
+    }
 
     ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = rgba(T.muted, 1);
@@ -976,7 +1216,7 @@ export function mountToys(root: HTMLElement): () => void {
     valSp2Dx.textContent = dx.toFixed(2);
     sp2Readout.textContent = `β_within = +${BETA_W.toFixed(3)} · β_between = ${betaB >= 0 ? '+' : ''}${betaB.toFixed(3)} · β_pool = ${betaPool >= 0 ? '+' : ''}${betaPool.toFixed(3)} · shares: within ${(wW * 100).toFixed(1)}% / between ${(wB * 100).toFixed(1)}% · ${reversal ? 'SIGN REVERSED!' : 'Same sign'}`;
     sp2Eq.innerHTML = renderInlineMath(
-      `\\beta_{\\mathrm{pool}} = ${wW.toFixed(3)}(${BETA_W.toFixed(2)}) + ${wB.toFixed(3)}(${betaB.toFixed(2)}) = ${betaPool.toFixed(3)}`,
+      `\\beta_{\\mathrm{pool}} = \\hl{within-slope}{blue}{${wW.toFixed(3)}(${BETA_W.toFixed(2)})} + \\hl{between-slope}{amber}{${wB.toFixed(3)}(${betaB.toFixed(2)})} = ${betaPool.toFixed(3)}`,
     );
   }
 
@@ -1115,42 +1355,67 @@ export function mountToys(root: HTMLElement): () => void {
     const colOk = T.teal;
     const colBad = T.crimson;
     const colStatus = isValid ? colOk : colBad;
+    const hlDo = activeHl === 'do-effect';
+    const hlAdj = activeHl === 'backdoor-adj';
 
     // Edges
     if (isConf) {
       // Backdoor: Z -> X and Z -> Y
-      const backCol = isStrat ? rgba(T.subtle, 0.45) : rgba(colBad, 0.92);
-      drawDagArrow(ctx, zNode.x, zNode.y, xNode.x, xNode.y, rNode, backCol, isStrat ? 1.8 : 2.8, isStrat);
-      drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, backCol, isStrat ? 1.8 : 2.8, isStrat);
+      if (hlAdj) {
+        drawDagArrow(ctx, zNode.x, zNode.y, xNode.x, xNode.y, rNode, rgba(T.gold, 0.34), 9, false);
+        drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, rgba(T.gold, 0.34), 9, false);
+      }
+      const backCol = hlAdj ? rgba(T.gold, 0.96) : isStrat ? rgba(T.subtle, 0.45) : rgba(colBad, 0.92);
+      drawDagArrow(ctx, zNode.x, zNode.y, xNode.x, xNode.y, rNode, backCol, hlAdj ? 3.0 : isStrat ? 1.8 : 2.8, isStrat && !hlAdj);
+      drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, backCol, hlAdj ? 3.0 : isStrat ? 1.8 : 2.8, isStrat && !hlAdj);
     } else {
       // Mediator chain: X -> Z -> Y
-      const medCol = isStrat ? rgba(colBad, 0.45) : rgba(T.blue, 0.92);
-      drawDagArrow(ctx, xNode.x, xNode.y, zNode.x, zNode.y, rNode, medCol, isStrat ? 1.8 : 2.8, isStrat);
-      drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, medCol, isStrat ? 1.8 : 2.8, isStrat);
+      if (hlDo) {
+        drawDagArrow(ctx, xNode.x, xNode.y, zNode.x, zNode.y, rNode, rgba(T.teal, 0.30), 9.5, false);
+        drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, rgba(T.teal, 0.30), 9.5, false);
+      } else if (hlAdj) {
+        drawDagArrow(ctx, xNode.x, xNode.y, zNode.x, zNode.y, rNode, rgba(T.gold, 0.34), 9, false);
+        drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, rgba(T.gold, 0.34), 9, false);
+      }
+      const medCol = hlDo ? rgba(T.teal, 0.96) : hlAdj ? rgba(T.gold, 0.96) : isStrat ? rgba(colBad, 0.45) : rgba(T.blue, 0.92);
+      drawDagArrow(ctx, xNode.x, xNode.y, zNode.x, zNode.y, rNode, medCol, hlDo || hlAdj ? 3.0 : isStrat ? 1.8 : 2.8, isStrat && !hlAdj && !hlDo);
+      drawDagArrow(ctx, zNode.x, zNode.y, yNode.x, yNode.y, rNode, medCol, hlDo || hlAdj ? 3.0 : isStrat ? 1.8 : 2.8, isStrat && !hlAdj && !hlDo);
     }
     // Direct causal edge X -> Y
-    drawDagArrow(ctx, xNode.x, xNode.y, yNode.x, yNode.y, rNode, rgba(T.teal, 0.95), 2.8, false);
+    if (hlDo) {
+      drawDagArrow(ctx, xNode.x, xNode.y, yNode.x, yNode.y, rNode, rgba(T.teal, 0.34), 10, false);
+    }
+    drawDagArrow(ctx, xNode.x, xNode.y, yNode.x, yNode.y, rNode, rgba(T.teal, hlAdj ? 0.38 : 0.95), hlDo ? 3.6 : 2.8, false);
 
     // Draw nodes
     const nodes = [
-      { pos: zNode, title: 'Z', sub: isConf ? 'Severity' : 'BP Drop', ring: isStrat ? T.gold : T.muted, conditioned: isStrat },
-      { pos: xNode, title: 'X', sub: 'Treatment', ring: T.teal, conditioned: false },
-      { pos: yNode, title: 'Y', sub: 'Recovery', ring: T.blue, conditioned: false },
+      { pos: zNode, title: 'Z', sub: isConf ? 'Severity' : 'BP Drop', ring: isStrat || hlAdj ? T.gold : T.muted, conditioned: isStrat, glow: hlAdj ? T.gold : null },
+      { pos: xNode, title: 'X', sub: 'Treatment', ring: T.teal, conditioned: false, glow: hlDo ? T.teal : null },
+      { pos: yNode, title: 'Y', sub: 'Recovery', ring: T.blue, conditioned: false, glow: hlDo ? T.teal : null },
     ];
     for (const nd of nodes) {
+      if (nd.glow) {
+        ctx.fillStyle = rgba(nd.glow, 0.24);
+        ctx.beginPath();
+        ctx.arc(nd.pos.x, nd.pos.y, rNode + 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.beginPath();
       ctx.arc(nd.pos.x, nd.pos.y, rNode, 0, Math.PI * 2);
-      ctx.fillStyle = nd.conditioned ? rgba(T.gold, 0.22) : rgba(T.card, 0.96);
+      ctx.fillStyle = nd.conditioned || (hlAdj && nd.title === 'Z') ? rgba(T.gold, 0.24) : rgba(T.card, 0.96);
       ctx.fill();
       ctx.strokeStyle = rgba(nd.ring, 0.96);
-      ctx.lineWidth = nd.conditioned ? 3.2 : 2.2;
+      ctx.lineWidth = nd.conditioned || nd.glow ? 3.2 : 2.2;
       ctx.stroke();
 
-      if (nd.conditioned) {
+      if (nd.conditioned || (hlAdj && nd.title === 'Z')) {
         // Outer double ring signifying conditioning / stratification on Z
-        ctx.strokeStyle = rgba(T.gold, 0.65);
-        ctx.lineWidth = 1.6;
+        ctx.save();
+        if (hlAdj && !nd.conditioned) ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = rgba(T.gold, hlAdj ? 0.96 : 0.65);
+        ctx.lineWidth = hlAdj ? 2.2 : 1.6;
         ctx.strokeRect(nd.pos.x - rNode - 5, nd.pos.y - rNode - 5, (rNode + 5) * 2, (rNode + 5) * 2);
+        ctx.restore();
       }
 
       ctx.fillStyle = rgba(T.fg, 0.96);
@@ -1232,26 +1497,46 @@ export function mountToys(root: HTMLElement): () => void {
 
     tableRows.forEach((row, idx) => {
       const ry = tTop + rowH * (idx + 1);
-      ctx.fillStyle = row.active ? rgba(colStatus, 0.12) : rgba(T.bg, 0.35);
+      const isStratRow = idx < 2;
+      const goldRow = hlAdj && isStratRow;
+      ctx.fillStyle = goldRow ? rgba(T.gold, 0.16) : row.active ? rgba(colStatus, 0.12) : rgba(T.bg, 0.35);
       ctx.fillRect(tx, ry, tw, rowH);
-      ctx.strokeStyle = row.active ? rgba(colStatus, 0.55) : rgba(T.border, 0.7);
-      ctx.lineWidth = row.active ? 1.5 : 0.8;
+      ctx.strokeStyle = goldRow ? rgba(T.gold, 0.88) : row.active ? rgba(colStatus, 0.55) : rgba(T.border, 0.7);
+      ctx.lineWidth = goldRow ? 2.1 : row.active ? 1.5 : 0.8;
       ctx.strokeRect(tx, ry, tw, rowH);
 
-      ctx.font = row.active ? '700 10.5px system-ui, -apple-system, sans-serif' : '500 10.5px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = rgba(T.fg, row.active ? 0.98 : 0.78);
+      const dimRow = hlAdj && !isStratRow;
+      ctx.font = row.active || goldRow ? '700 10.5px system-ui, -apple-system, sans-serif' : '500 10.5px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.fg, dimRow ? 0.42 : row.active || goldRow ? 0.98 : 0.78);
       ctx.textAlign = 'left';
       ctx.fillText(row.label, colXs[0], ry + 17);
 
-      ctx.font = row.active ? '700 10px ui-monospace, SFMono-Regular, monospace' : '500 10px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = rgba(T.teal, row.active ? 1 : 0.78);
+      ctx.font = row.active || goldRow ? '700 10px ui-monospace, SFMono-Regular, monospace' : '500 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillStyle = rgba(T.teal, dimRow ? 0.40 : row.active || goldRow ? 1 : 0.78);
       ctx.fillText(row.a, colXs[1], ry + 17);
-      ctx.fillStyle = rgba(T.amber, row.active ? 1 : 0.78);
+      ctx.fillStyle = rgba(T.amber, dimRow ? 0.40 : row.active || goldRow ? 1 : 0.78);
       ctx.fillText(row.b, colXs[2], ry + 17);
     });
+    if (hlAdj) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.gold, 0.32);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(tx, tTop + rowH, tw, rowH * 2);
+      ctx.restore();
+    }
 
     // Verdict bar chart
     const bTop = tTop + rowH * 4 + 28;
+    if (hlDo) {
+      ctx.save();
+      drawRoundedRect(ctx, tx - 6, bTop - 22, tw + 12, 134, 8);
+      ctx.fillStyle = rgba(T.teal, 0.08);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.teal, 0.72);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = rgba(T.muted, 1);
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
@@ -1303,11 +1588,11 @@ export function mountToys(root: HTMLElement): () => void {
     sp3Eq.innerHTML = renderTextWithMath(
       isValid
         ? isConf
-          ? `Confounder backdoor closed: $\\mathbb{P}(Y=1 \\mid \\mathrm{do}(A)) = ${estA.toFixed(3)} > \\mathbb{P}(Y=1 \\mid \\mathrm{do}(B)) = ${estB.toFixed(3)}$ — choose A.`
-          : `Mediator pathway kept intact: $\\mathbb{P}(Y=1 \\mid \\mathrm{do}(B)) = ${estB.toFixed(3)} > \\mathbb{P}(Y=1 \\mid \\mathrm{do}(A)) = ${estA.toFixed(3)}$ — choose B.`
+          ? `Confounder backdoor closed via $\\hl{backdoor-adj}{gold}{\\sum_z \\mathbb{P}(Y=1\\mid X,Z=z)\\mathbb{P}(Z=z)}$: $\\hl{do-effect}{teal}{\\mathbb{P}(Y=1 \\mid \\mathrm{do}(A))} = ${estA.toFixed(3)} > \\hl{do-effect}{teal}{\\mathbb{P}(Y=1 \\mid \\mathrm{do}(B))} = ${estB.toFixed(3)}$ — choose A.`
+          : `Mediator pathway kept intact: $\\hl{do-effect}{teal}{\\mathbb{P}(Y=1 \\mid \\mathrm{do}(B))} = ${estB.toFixed(3)} > \\hl{do-effect}{teal}{\\mathbb{P}(Y=1 \\mid \\mathrm{do}(A))} = ${estA.toFixed(3)}$ — choose B.`
         : isConf
           ? `Ignoring confounder $Z$ leaves the backdoor open: pooled rate wrongly favors B (${estB.toFixed(3)} vs. ${estA.toFixed(3)}).`
-          : `Stratifying on mediator $Z$ blocks the side-effect harm: adjusted rate wrongly favors A (${estA.toFixed(3)} vs. ${estB.toFixed(3)}).`,
+          : `Stratifying on mediator $Z$ via $\\hl{backdoor-adj}{gold}{\\sum_z \\mathbb{P}(Y=1\\mid X,Z=z)\\mathbb{P}(Z=z)}$ blocks the side-effect harm and wrongly favors A (${estA.toFixed(3)} vs. ${estB.toFixed(3)}).`,
     );
   }
 
@@ -1352,6 +1637,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1369,6 +1658,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   return () => {
     stopS1Anim();
+    offMathHl();
     offTheme();
     offResize();
   };

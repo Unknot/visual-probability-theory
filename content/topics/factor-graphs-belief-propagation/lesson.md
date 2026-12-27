@@ -40,7 +40,7 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-fg1-bp"></span>BP belief $\hat{p}(X_i = 1)$</span>
         <span class="legend-item"><span class="swatch" id="sw-fg1-ex"></span>Exact brute-force tick</span>
-        <span class="legend-item"><span class="swatch" id="sw-fg1-msg"></span>Active envelope ($\mu_{x \to f} \to \mu_{f \to x}$)</span>
+        <span class="legend-item" data-hl="cavity-exclude"><span class="swatch" id="sw-fg1-msg"></span>Active envelope ($\mu_{x \to f} \to \mu_{f \to x}$)</span>
         <span class="legend-item"><span class="swatch" id="sw-fg1-obs"></span>Observed evidence ($0$ or $1$)</span>
       </div>
     </div>
@@ -48,7 +48,7 @@
       <div class="viz-readout" id="fg1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="compat-tile">
         <div class="control-label">
           <span>Pairwise coupling $J$ (positive = agree, negative = oppose)</span>
           <span class="control-val" id="val-fg1-j">0.85</span>
@@ -59,7 +59,7 @@
     <div class="eq-bridge" id="fg1-eq"></div>
   </div>
 
-  $$\mu_{x \to f}(x) = \prod_{h \in \mathcal{N}(x) \setminus \{f\}} \mu_{h \to x}(x), \qquad \mu_{f \to x}(x) = \sum_{\mathbf{x}_{\sim x}} f(x, \mathbf{x}_{\sim x}) \prod_{y \in \mathcal{N}(f) \setminus \{x\}} \mu_{y \to f}(y)$$
+  $$\mu_{x \to f}(x) = \hl{cavity-exclude}{blue}{\prod_{h \in \mathcal{N}(x) \setminus \{f\}} \mu_{h \to x}(x)}, \qquad \mu_{f \to x}(x) = \sum_{\mathbf{x}_{\sim x}} \hl{compat-tile}{amber}{f(x, \mathbf{x}_{\sim x})} \prod_{y \in \mathcal{N}(f) \setminus \{x\}} \mu_{y \to f}(y)$$
 
   <div class="aha-box">
     <span class="aha-label">Exact Marginals from Purely Local Envelopes</span>
@@ -153,9 +153,9 @@ print(f"BP={np.round(bp, 4)} max_err={np.max(np.abs(bp - ex)):.1e}")</code></pre
       <canvas id="canvas-fg-complexity" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel complexity comparison showing log-scale curves of brute-force K^N joint table size versus 2(N-1)K^2 sum-product message operations across chain lengths N=3 to 20 on the left, paired with log-scale bar comparison and Bayes, HMM, and Kalman unification cards on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-fg2-bf"></span>Brute-force joint table ($K^N$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-fg2-bp"></span>Sum&ndash;product ops ($2(N-1)K^2$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-fg2-gap"></span>Speedup gap (orders of magnitude)</span>
+        <span class="legend-item" data-hl="joint-wall"><span class="swatch" id="sw-fg2-bf"></span>Brute-force joint table ($K^N$)</span>
+        <span class="legend-item" data-hl="local-ops"><span class="swatch" id="sw-fg2-bp"></span>Sum&ndash;product ops ($2(N-1)K^2$)</span>
+        <span class="legend-item" data-hl="speedup-gap"><span class="swatch" id="sw-fg2-gap"></span>Speedup gap (orders of magnitude)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -173,8 +173,8 @@ print(f"BP={np.round(bp, 4)} max_err={np.max(np.abs(bp - ex)):.1e}")</code></pre
     <div class="eq-bridge" id="fg2-eq"></div>
   </div>
 
-  $$\text{Brute force: } K^N \quad\text{vs.}\quad \text{Sum–product: } 2(N - 1)K^2 = O(N K^2)$$
-  $$\text{Speedup} = \frac{K^N}{2(N - 1)K^2}$$
+  $$\text{Brute force: } \hl{joint-wall}{crimson}{K^N} \quad\text{vs.}\quad \text{Sum–product: } \hl{local-ops}{teal}{2(N - 1)K^2} = O(N K^2)$$
+  $$\text{Speedup} = \hl{speedup-gap}{amber}{\frac{K^N}{2(N - 1)K^2}}$$
 
   <div class="aha-box">
     <span class="aha-label">One Algorithm, Three Famous Disguises</span>
@@ -260,7 +260,7 @@ for N, K in [(4, 2), (10, 2), (12, 4), (20, 3), (20, 4)]:
       <canvas id="canvas-fg-loopy" class="viz-canvas" style="height: 360px;"
         aria-label="Two-panel loopy belief propagation visualization showing the 4-node square factor graph with toggleable loop edge f41 and marginal comparisons on the left, paired with X1 belief trajectory versus dashed exact marginal and max marginal error over 40 iterations on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-fg3-bp"></span>Loopy BP $\hat{p}^{(t)}(X_1 = 1)$</span>
+        <span class="legend-item" data-hl="fresh-update"><span class="swatch" id="sw-fg3-bp"></span>Loopy BP $\hat{p}^{(t)}(X_1 = 1)$</span>
         <span class="legend-item"><span class="swatch" id="sw-fg3-ex" style="height:2px;border-top:2px dashed;background:none;"></span>Exact brute-force $p(X_1 = 1)$</span>
         <span class="legend-item"><span class="swatch" id="sw-fg3-err"></span>Max error $\max_i |\hat{p}_i - p_i|$</span>
         <span class="legend-item"><span class="swatch" id="sw-fg3-frust"></span>Frustrated negative bond ($-J$)</span>
@@ -277,7 +277,7 @@ for N, K in [(4, 2), (10, 2), (12, 4), (20, 3), (20, 4)]:
         </div>
         <input id="sl-fg3-j" type="range" min="0.00" max="1.80" step="0.05" value="1.15" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="msg-inertia">
         <div class="control-label">
           <span>Damping $\alpha$ (geometric blend)</span>
           <span class="control-val" id="val-fg3-alpha">1.00</span>
@@ -288,7 +288,7 @@ for N, K in [(4, 2), (10, 2), (12, 4), (20, 3), (20, 4)]:
     <div class="eq-bridge" id="fg3-eq"></div>
   </div>
 
-  $$\mu^{(t+1)}_{f \to x}(x) \;\propto\; \Bigl(\mu^{\mathrm{new}}_{f \to x}(x)\Bigr)^{\alpha}\,\Bigl(\mu^{(t)}_{f \to x}(x)\Bigr)^{1 - \alpha}, \qquad \alpha \in (0, 1]$$
+  $$\mu^{(t+1)}_{f \to x}(x) \;\propto\; \hl{fresh-update}{amber}{\Bigl(\mu^{\mathrm{new}}_{f \to x}(x)\Bigr)^{\alpha}}\,\hl{msg-inertia}{purple}{\Bigl(\mu^{(t)}_{f \to x}(x)\Bigr)^{1 - \alpha}}, \qquad \alpha \in (0, 1]$$
 
   <div class="aha-box">
     <span class="aha-label">Echoes Make Loops Overconfident&mdash;and Damping Only Calms the Ringing</span>

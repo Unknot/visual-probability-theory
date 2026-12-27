@@ -40,8 +40,8 @@
         aria-label="Two-panel characteristic function visualization showing weighted phasor arrows around the complex unit circle and their crimson vector average phi_X(t) on the left, paired with the real part, imaginary part, and osculating curvature parabola at t equals 0 on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-cf1-phi"></span>Centroid $\varphi_X(t)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cf1-re"></span>$\mathrm{Re}\,\varphi_X(t)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cf1-im"></span>$\mathrm{Im}\,\varphi_X(t)$</span>
+        <span class="legend-item" data-hl="cf-re-part"><span class="swatch" id="sw-cf1-re"></span>$\mathrm{Re}\,\varphi_X(t)$</span>
+        <span class="legend-item" data-hl="cf-im-part"><span class="swatch" id="sw-cf1-im"></span>$\mathrm{Im}\,\varphi_X(t)$</span>
         <span class="legend-item"><span class="swatch" id="sw-cf1-curv" style="height:2px;border-top:2px dashed;background:none;"></span>Parabola $1 - \tfrac{1}{2}\mathbb{E}[X^2]t^2$</span>
       </div>
     </div>
@@ -60,7 +60,7 @@
     <div class="eq-bridge" id="cf1-eq"></div>
   </div>
 
-  $$\varphi_X(t) = \mathbb{E}\!\left[e^{itX}\right] = \mathbb{E}[\cos(tX)] + i\,\mathbb{E}[\sin(tX)], \qquad \varphi_X(0) = 1, \qquad |\varphi_X(t)| \le 1$$
+  $$\varphi_X(t) = \mathbb{E}\!\left[e^{itX}\right] = \hl{cf-re-part}{teal}{\mathbb{E}[\cos(tX)]} + \hl{cf-im-part}{amber}{i\,\mathbb{E}[\sin(tX)]}, \qquad \varphi_X(0) = 1, \qquad |\varphi_X(t)| \le 1$$
 
   <div class="aha-box">
     <span class="aha-label">Symmetry Kills the Imaginary Part; Curvature Reads Variance</span>
@@ -147,8 +147,8 @@ print(f"die=({phi_die.real:.4f}{phi_die.imag:+.4f}i) bern=({phi_bern.real:.4f}{p
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-cf2-re"></span>$\mathrm{Re}\,\varphi_{Z_n}(t)$ / density</span>
         <span class="legend-item"><span class="swatch" id="sw-cf2-im" style="height:2px;border-top:2px dashed;background:none;"></span>$\mathrm{Im}\,\varphi_{Z_n}(t)$ (skew)</span>
-        <span class="legend-item"><span class="swatch" id="sw-cf2-gauss" style="height:2px;border-top:2px dashed;background:none;"></span>Target $\mathcal{N}(0,1)$ / $e^{-t^2/2}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cf2-single"></span>Single factor $\mathrm{Re}\,\varphi_X(t/\sqrt{n})$</span>
+        <span class="legend-item" data-hl="gaussian-attractor"><span class="swatch" id="sw-cf2-gauss" style="height:2px;border-top:2px dashed;background:none;"></span>Target $\mathcal{N}(0,1)$ / $e^{-t^2/2}$</span>
+        <span class="legend-item" data-hl="zoomed-factor"><span class="swatch" id="sw-cf2-single"></span>Single factor $\mathrm{Re}\,\varphi_X(t/\sqrt{n})$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -167,9 +167,9 @@ print(f"die=({phi_die.real:.4f}{phi_die.imag:+.4f}i) bern=({phi_bern.real:.4f}{p
   </div>
 
   $$\begin{aligned}
-  \varphi_{Z_n}(t) &= \left[\varphi_X\!\left(\frac{t}{\sqrt{n}}\right)\right]^n
+  \varphi_{Z_n}(t) &= \left[\hl{zoomed-factor}{blue}{\varphi_X\!\left(\frac{t}{\sqrt{n}}\right)}\right]^n
   = \left(1 - \frac{t^2}{2n} + o\!\left(\frac{1}{n}\right)\right)^{\!n} \\
-  &\xrightarrow{\;n \to \infty\;} e^{-t^2/2} = \varphi_{\mathcal{N}(0,1)}(t)
+  &\xrightarrow{\;n \to \infty\;} \hl{gaussian-attractor}{crimson}{e^{-t^2/2}} = \varphi_{\mathcal{N}(0,1)}(t)
   \end{aligned}$$
 
   <div class="aha-box">
@@ -259,9 +259,9 @@ for n in (1, 3, 4, 8, 16):
       <canvas id="canvas-cf-mgf" class="viz-canvas" style="height: 350px;"
         aria-label="Side-by-side comparison of the real-axis Moment Generating Function M_X(t) showing poles and divergence walls on the left versus the bounded characteristic function magnitude |phi_X(t)| <= 1 on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-cf3-mgf"></span>Real MGF $M_X(t) = \mathbb{E}[e^{tX}]$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cf3-cf"></span>Unit-circle $|\varphi_X(t)| \le 1$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cf3-div"></span>MGF diverges ($M_X(t) = +\infty$)</span>
+        <span class="legend-item" data-hl="mgf-real-exp"><span class="swatch" id="sw-cf3-mgf"></span>Real MGF $M_X(t) = \mathbb{E}[e^{tX}]$</span>
+        <span class="legend-item" data-hl="unit-circle-leash"><span class="swatch" id="sw-cf3-cf"></span>Unit-circle $|\varphi_X(t)| \le 1$</span>
+        <span class="legend-item" data-hl="mgf-divergence"><span class="swatch" id="sw-cf3-div"></span>MGF diverges ($M_X(t) = +\infty$)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -279,7 +279,7 @@ for n in (1, 3, 4, 8, 16):
     <div class="eq-bridge" id="cf3-eq"></div>
   </div>
 
-  $$M_X(t) = \mathbb{E}\!\left[e^{tX}\right] \quad (\text{may be } +\infty), \qquad \varphi_X(t) = \mathbb{E}\!\left[e^{itX}\right] \implies |\varphi_X(t)| \le \mathbb{E}\!\left[|e^{itX}|\right] = 1$$
+  $$M_X(t) = \hl{mgf-real-exp}{amber}{\mathbb{E}\!\left[e^{tX}\right]} \quad (\text{may be } \hl{mgf-divergence}{crimson}{+\infty}), \qquad \varphi_X(t) = \mathbb{E}\!\left[e^{itX}\right] \implies \hl{unit-circle-leash}{teal}{|\varphi_X(t)| \le \mathbb{E}\!\left[|e^{itX}|\right] = 1}$$
 
   <div class="aha-box">
     <span class="aha-label">Zero Lies: Finite Moments Do NOT Guarantee an MGF</span>

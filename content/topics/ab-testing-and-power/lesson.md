@@ -36,16 +36,16 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-ab1-h0"></span>Null bell $H_0$ ($\delta = 0$)</span>
         <span class="legend-item"><span class="swatch" id="sw-ab1-h1"></span>Alt bell $H_1$ ($\delta > 0$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab1-alpha"></span>Type I error $\alpha$</span>
+        <span class="legend-item" data-hl="decision-gate"><span class="swatch" id="sw-ab1-alpha"></span>Type I error $\alpha$</span>
         <span class="legend-item"><span class="swatch" id="sw-ab1-beta"></span>Type II error $\beta$</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab1-power"></span>Power $1 - \beta$</span>
+        <span class="legend-item" data-hl="stat-power"><span class="swatch" id="sw-ab1-power"></span>Power $1 - \beta$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="ab1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="mde-tax">
         <div class="control-label">
           <span>Effect size / MDE $\delta$ (in $\sigma$ units)</span>
           <span class="control-val" id="val-ab1-delta">0.20</span>
@@ -59,7 +59,7 @@
         </div>
         <input id="sl-ab1-n" type="range" min="20" max="2000" step="1" value="393" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="decision-gate">
         <div class="control-label">
           <span>Significance threshold $\alpha$ (two-sided)</span>
           <span class="control-val" id="val-ab1-alpha">0.050</span>
@@ -71,9 +71,9 @@
   </div>
 
   $$\begin{aligned}
-    \mathrm{SE} &= \sigma\sqrt{\frac{2}{n}}, \qquad c = z_{1-\alpha/2}\,\mathrm{SE}, \\
-    1 - \beta &= 1 - \Phi\!\left(z_{1-\alpha/2} - \frac{\delta}{\mathrm{SE}}\right) + \Phi\!\left(-z_{1-\alpha/2} - \frac{\delta}{\mathrm{SE}}\right), \\
-    n &\approx \frac{2\sigma^2\left(z_{1-\alpha/2} + z_{1-\beta}\right)^2}{\delta^2}
+    \mathrm{SE} &= \sigma\sqrt{\frac{2}{n}}, \qquad c = \hl{decision-gate}{crimson}{z_{1-\alpha/2}\,\mathrm{SE}}, \\
+    \hl{stat-power}{teal}{1 - \beta} &= 1 - \Phi\!\left(z_{1-\alpha/2} - \frac{\delta}{\mathrm{SE}}\right) + \Phi\!\left(-z_{1-\alpha/2} - \frac{\delta}{\mathrm{SE}}\right), \\
+    n &\approx \frac{2\sigma^2\left(z_{1-\alpha/2} + z_{1-\beta}\right)^2}{\hl{mde-tax}{blue}{\delta^2}}
   \end{aligned}$$
 
   <div class="aha-box">
@@ -161,8 +161,8 @@ print(dict(n_d20=n80(0.20), n_d10=n80(0.10), ratio=round(n80(0.10) / n80(0.20), 
         aria-label="Two-panel Winner's Curse simulation showing 1000 A/B test estimates with right-sign significant wins in amber and wrong-sign Type-S flips in crimson on the left, paired with analytic Type-M magnitude exaggeration and Type-S sign-flip curves against statistical power on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-ab2-all"></span>All 1,000 runs (filtered out)</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab2-win"></span>Significant right-sign win</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab2-flip"></span>Type-S wrong-sign flip</span>
+        <span class="legend-item" data-hl="type-m-ratio"><span class="swatch" id="sw-ab2-win"></span>Significant right-sign win</span>
+        <span class="legend-item" data-hl="type-s-error"><span class="swatch" id="sw-ab2-flip"></span>Type-S wrong-sign flip</span>
         <span class="legend-item"><span class="swatch" id="sw-ab2-true"></span>True lift $\delta$</span>
       </div>
     </div>
@@ -195,7 +195,7 @@ print(dict(n_d20=n80(0.20), n_d10=n80(0.10), ratio=round(n80(0.10) / n80(0.20), 
     <div class="eq-bridge" id="ab2-eq"></div>
   </div>
 
-  $$\mathrm{Type\text{-}M} = \frac{\mathbb{E}\!\left[|\widehat{\Delta}| \;\middle|\; |\widehat{\Delta}| \ge c\right]}{|\delta|}, \qquad \mathrm{Type\text{-}S} = \mathbb{P}\!\left(\widehat{\Delta} < 0 \;\middle|\; |\widehat{\Delta}| \ge c,\; \delta > 0\right)$$
+  $$\mathrm{Type\text{-}M} = \hl{type-m-ratio}{amber}{\frac{\mathbb{E}\!\left[|\widehat{\Delta}| \;\middle|\; |\widehat{\Delta}| \ge c\right]}{|\delta|}}, \qquad \mathrm{Type\text{-}S} = \hl{type-s-error}{crimson}{\mathbb{P}\!\left(\widehat{\Delta} < 0 \;\middle|\; |\widehat{\Delta}| \ge c,\; \delta > 0\right)}$$
 
   <div class="aha-box">
     <span class="aha-label">Clearing a High Gate Rewards Extreme Noise</span>
@@ -292,7 +292,7 @@ print(dict(power=round(float(sig.mean()), 3),
         <span class="legend-item"><span class="swatch" id="sw-ab3-p"></span>Running $p$-value</span>
         <span class="legend-item"><span class="swatch" id="sw-ab3-alpha"></span>$\alpha = 0.05$ gate</span>
         <span class="legend-item"><span class="swatch" id="sw-ab3-hit"></span>False-alarm crossing</span>
-        <span class="legend-item"><span class="swatch" id="sw-ab3-bf"></span>Evidence $10\log_{10}\mathrm{BF}_{10}$ (dB)</span>
+        <span class="legend-item" data-hl="ville-bound"><span class="swatch" id="sw-ab3-bf"></span>Evidence $10\log_{10}\mathrm{BF}_{10}$ (dB)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -306,7 +306,7 @@ print(dict(power=round(float(sig.mean()), 3),
         </div>
         <input id="sl-ab3-n" type="range" min="5" max="200" step="1" value="200" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="occam-penalty">
         <div class="control-label">
           <span>Alternative prior scale $\tau$ (Occam penalty!)</span>
           <span class="control-val" id="val-ab3-tau">0.50</span>
@@ -318,8 +318,8 @@ print(dict(power=round(float(sig.mean()), 3),
   </div>
 
   $$\begin{aligned}
-    \mathrm{BF}_{10}(n) &= \sqrt{\frac{s_n^2}{s_n^2 + \tau^2}}\,\exp\!\left(\frac{\bar{D}_n^2}{2 s_n^2}\cdot\frac{\tau^2}{s_n^2 + \tau^2}\right), \qquad s_n^2 = \frac{2}{n}, \\
-    e_n &= 10\log_{10}\mathrm{BF}_{10}(n), \qquad \mathbb{P}_{H_0}\!\left(\sup_{n \ge 1} \mathrm{BF}_{10}(n) \ge K\right) \le \frac{1}{K}
+    \mathrm{BF}_{10}(n) &= \hl{occam-penalty}{purple}{\sqrt{\frac{s_n^2}{s_n^2 + \tau^2}}}\,\exp\!\left(\frac{\bar{D}_n^2}{2 s_n^2}\cdot\frac{\tau^2}{s_n^2 + \tau^2}\right), \qquad s_n^2 = \frac{2}{n}, \\
+    e_n &= 10\log_{10}\mathrm{BF}_{10}(n), \qquad \hl{ville-bound}{teal}{\mathbb{P}_{H_0}\!\left(\sup_{n \ge 1} \mathrm{BF}_{10}(n) \ge K\right) \le \frac{1}{K}}
   \end{aligned}$$
 
   <div class="aha-box">

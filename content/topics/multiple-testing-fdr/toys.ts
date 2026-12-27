@@ -2,7 +2,54 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, erf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'false-alarm-gate': {
+    label: 'Per-Test False-Alarm Gate',
+    tip: 'Any pure-null $p$-value landing below $\\alpha$ fires a false alarm; repeating this narrow trap across $m$ tests quickly makes mirages the majority outcome.',
+    color: 'crimson',
+  },
+  'all-null-survival': {
+    label: 'All-Null Survival Probability',
+    tip: 'Chance that all $m$ independent nulls dodge false alarms together; as $m$ grows, this product collapses exponentially and pushes $\\mathrm{FWER}(m)$ toward $1$.',
+    color: 'amber',
+  },
+  'bh-ramp': {
+    label: 'Adaptive BH Ramp',
+    tip: 'Threshold climbs linearly with rank $k$; real signals clustering near zero lift the cutoff $k^*$ rightward, rescuing modest discoveries that miss Bonferroni.',
+    color: 'blue',
+  },
+  'bh-ceiling': {
+    label: 'Null-Weighted FDR Ceiling',
+    tip: 'Tighter than $q$ because only the null fraction $\\pi_0$ can trigger false alarms; when signals vanish ($\\pi_0 = 1$), BH tightens back to $\\mathrm{FWER}$ control.',
+    color: 'teal',
+  },
+  'by-harmonic': {
+    label: 'Harmonic Correlation Penalty',
+    tip: 'Dividing the BH slope by $H_m \\approx \\log m + 0.577$ protects $\\mathbb{E}[\\mathrm{FDP}] \\le q$ under arbitrary dependence, though it slashes power dramatically.',
+    color: 'purple',
+  },
+  'false-alarm-slab': {
+    label: 'Prior-Weighted False-Alarm Slab',
+    tip: 'The large null pool $\\pi_0$ multiplied by peeking-inflated $\\alpha_{\\mathrm{eff}}$ feeds the crimson slab that swamps rare true signals inside Bayes scissors.',
+    color: 'crimson',
+  },
+  'ville-ceiling': {
+    label: 'Ville Anytime-Valid Ceiling',
+    tip: 'Supermartingale bound keeping $\\mathbb{P}_{H_0}(\\mathrm{BF}_{10} \\ge B) \\le 1/B$ forever across arbitrary optional stopping, though prior odds still govern posterior false discoveries.',
+    color: 'purple',
+  },
+};
+
+const S1_HL_KEYS = new Set(['false-alarm-gate', 'all-null-survival']);
+const S2_HL_KEYS = new Set(['bh-ramp', 'bh-ceiling', 'by-harmonic']);
+const S3_HL_KEYS = new Set(['false-alarm-slab', 'ville-ceiling']);
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -139,6 +186,7 @@ function layoutTwoPanels(w: number, pad = 12, gap = 14, sideH = 355, stackTopH =
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -299,10 +347,18 @@ export function mountToys(root: HTMLElement): () => void {
     const ph = lBox.h - pPadT - pPadB;
 
     const toX = (p: number) => px + clamp(p, 0, 1) * pw;
+    const s1Hl = activeHl && S1_HL_KEYS.has(activeHl) ? activeHl : null;
     // Danger zone shaded strip [0, alpha]
     const ax = toX(alpha);
-    ctx.fillStyle = rgba(T.crimson, 0.12 + 0.12 * s1.flashT);
+    const zoneAlpha =
+      s1Hl === 'false-alarm-gate' ? 0.24 + 0.1 * s1.flashT : s1Hl === 'all-null-survival' ? 0.06 : 0.12 + 0.12 * s1.flashT;
+    ctx.fillStyle = rgba(T.crimson, zoneAlpha);
     ctx.fillRect(px, py, Math.max(2, ax - px), ph);
+    if (s1Hl === 'false-alarm-gate') {
+      ctx.strokeStyle = rgba(T.crimson, 0.55);
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px, py, Math.max(2, ax - px), ph);
+    }
 
     // Light vertical grid
     ctx.strokeStyle = rgba(T.border, 0.5);
@@ -316,8 +372,16 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Alpha gate line
-    ctx.strokeStyle = rgba(T.crimson, 0.95);
-    ctx.lineWidth = 2;
+    if (s1Hl === 'false-alarm-gate') {
+      ctx.strokeStyle = rgba(T.crimson, 0.26);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(ax, py);
+      ctx.lineTo(ax, py + ph);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.crimson, s1Hl === 'all-null-survival' ? 0.45 : 0.95);
+    ctx.lineWidth = s1Hl === 'false-alarm-gate' ? 3 : 2;
     ctx.setLineDash([5, 3]);
     ctx.beginPath();
     ctx.moveTo(ax, py);
@@ -350,14 +414,15 @@ export function mountToys(root: HTMLElement): () => void {
       }
 
       if (isHit) {
+        const hitBoost = s1Hl === 'false-alarm-gate';
         // Crimson glow ring
-        ctx.fillStyle = rgba(T.crimson, 0.26 + 0.28 * s1.flashT);
+        ctx.fillStyle = rgba(T.crimson, hitBoost ? 0.38 : s1Hl === 'all-null-survival' ? 0.14 : 0.26 + 0.28 * s1.flashT);
         ctx.beginPath();
-        ctx.arc(cx, cy, beanR + 4 + 3 * s1.flashT, 0, Math.PI * 2);
+        ctx.arc(cx, cy, beanR + (hitBoost ? 7 : 4) + 3 * s1.flashT, 0, Math.PI * 2);
         ctx.fill();
         // Horizontal dart streak into alarm zone
-        ctx.strokeStyle = rgba(T.crimson, 0.7);
-        ctx.lineWidth = m <= 40 ? 1.6 : 1.0;
+        ctx.strokeStyle = rgba(T.crimson, hitBoost ? 0.92 : s1Hl === 'all-null-survival' ? 0.32 : 0.7);
+        ctx.lineWidth = hitBoost ? 2.2 : m <= 40 ? 1.6 : 1.0;
         ctx.beginPath();
         ctx.moveTo(px, cy);
         ctx.lineTo(cx, cy);
@@ -368,10 +433,19 @@ export function mountToys(root: HTMLElement): () => void {
       const bw = isHit ? beanR * 2.5 : beanR * 2.1;
       const bh = isHit ? beanR * 1.45 : beanR * 1.25;
       roundRect(ctx, cx - bw / 2, cy - bh / 2, bw, bh, bh / 2);
-      ctx.fillStyle = rgba(col, isHit ? 0.98 : 0.78);
+      const beanAlpha = isHit
+        ? s1Hl === 'all-null-survival'
+          ? 0.45
+          : 0.98
+        : s1Hl === 'false-alarm-gate'
+          ? 0.38
+          : s1Hl === 'all-null-survival'
+            ? 0.9
+            : 0.78;
+      ctx.fillStyle = rgba(col, beanAlpha);
       ctx.fill();
-      if (isHit) {
-        ctx.strokeStyle = rgba(T.fg, 0.85);
+      if (isHit || s1Hl === 'all-null-survival') {
+        ctx.strokeStyle = rgba(isHit ? T.fg : T.amber, isHit ? (s1Hl === 'all-null-survival' ? 0.35 : 0.85) : 0.65);
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -448,12 +522,23 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toRX(100), toRY(0));
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.14);
+    ctx.fillStyle = rgba(T.amber, s1Hl === 'all-null-survival' ? 0.24 : s1Hl === 'false-alarm-gate' ? 0.07 : 0.14);
     ctx.fill();
 
     // Curve line
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2.4;
+    if (s1Hl === 'all-null-survival') {
+      ctx.strokeStyle = rgba(T.amber, 0.26);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let mm = 1; mm <= 100; mm++) {
+        const f = 1 - Math.pow(1 - alpha, mm);
+        if (mm === 1) ctx.moveTo(toRX(mm), toRY(f));
+        else ctx.lineTo(toRX(mm), toRY(f));
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, s1Hl === 'false-alarm-gate' ? 0.45 : 0.95);
+    ctx.lineWidth = s1Hl === 'all-null-survival' ? 3.4 : 2.4;
     ctx.beginPath();
     for (let mm = 1; mm <= 100; mm++) {
       const f = 1 - Math.pow(1 - alpha, mm);
@@ -486,9 +571,38 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Survival gap bracket (1 - α)^m from FWER up to 100%
+    if (s1Hl === 'all-null-survival') {
+      const topY = toRY(1);
+      const survPct = (1 - fwerNow) * 100;
+      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx, topY);
+      ctx.moveTo(mx - 5, my);
+      ctx.lineTo(mx + 5, my);
+      ctx.moveTo(mx - 5, topY);
+      ctx.lineTo(mx + 5, topY);
+      ctx.stroke();
+
+      const lblY = clamp((my + topY) / 2 + 4, topY + 12, my - 6);
+      const rightSide = mx < rx + rw * 0.62;
+      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillStyle = rgba(T.amber, 0.98);
+      ctx.textAlign = rightSide ? 'left' : 'right';
+      ctx.fillText(`survival (1−α)^m = ${survPct.toFixed(1)}%`, rightSide ? mx + 8 : mx - 8, lblY);
+    }
+
+    if (s1Hl === 'false-alarm-gate') {
+      ctx.fillStyle = rgba(T.crimson, 0.28);
+      ctx.beginPath();
+      ctx.arc(mx, my, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = rgba(T.crimson, 0.95);
     ctx.beginPath();
-    ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+    ctx.arc(mx, my, s1Hl === 'false-alarm-gate' ? 6.5 : 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.card, 1);
     ctx.lineWidth = 1.6;
@@ -565,7 +679,7 @@ export function mountToys(root: HTMLElement): () => void {
         : '';
     mt1Readout.textContent = `Current throw: ${hits}/${m} false alarms (min p = ${formatP(minP)}) · Exact FWER = ${(fwerNow * 100).toFixed(1)}%${batchText}`;
     mt1Eq.innerHTML = renderInlineMath(
-      `m = ${m},\\; \\alpha = ${alpha.toFixed(3)} \\implies \\mathrm{FWER} = 1 - (${(1 - alpha).toFixed(3)})^{${m}} = \\mathbf{${(fwerNow * 100).toFixed(1)}\\%}, \\quad \\mathbb{E}[\\text{false alarms}] = ${(m * alpha).toFixed(2)}`,
+      `m = ${m},\\; \\hl{false-alarm-gate}{crimson}{\\alpha = ${alpha.toFixed(3)}} \\implies \\mathrm{FWER} = 1 - \\hl{all-null-survival}{amber}{(${(1 - alpha).toFixed(3)})^{${m}}} = \\mathbf{${(fwerNow * 100).toFixed(1)}\\%}, \\quad \\mathbb{E}[\\text{false alarms}] = ${(m * alpha).toFixed(2)}`,
     );
   }
 
@@ -810,11 +924,12 @@ export function mountToys(root: HTMLElement): () => void {
 
     const toX = (k: number) => px + (k / xMax) * pw;
     const toY = (p: number) => py + (1 - clamp(p / yMax, 0, 1)) * ph;
+    const s2Hl = activeHl && S2_HL_KEYS.has(activeHl) ? activeHl : null;
 
     // Shaded discovery zone [0, kBh]
     if (res.kBh > 0) {
       const kEnd = toX(Math.min(res.kBh, xMax));
-      ctx.fillStyle = rgba(T.teal, 0.11);
+      ctx.fillStyle = rgba(T.teal, s2Hl === 'bh-ceiling' ? 0.22 : s2Hl ? 0.06 : 0.11);
       ctx.fillRect(px, py, Math.max(0, kEnd - px), ph);
     }
 
@@ -842,9 +957,17 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.clip();
 
     // BY conservative ramp (dotted)
-    ctx.strokeStyle = rgba(T.purple, 0.85);
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([2, 3]);
+    if (s2Hl === 'by-harmonic') {
+      ctx.strokeStyle = rgba(T.purple, 0.26);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(0));
+      ctx.lineTo(toX(xMax), toY((xMax / (m * res.Hm)) * q));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.purple, s2Hl === 'by-harmonic' ? 1.0 : s2Hl ? 0.28 : 0.85);
+    ctx.lineWidth = s2Hl === 'by-harmonic' ? 3.2 : 1.6;
+    ctx.setLineDash(s2Hl === 'by-harmonic' ? [3, 3] : [2, 3]);
     ctx.beginPath();
     ctx.moveTo(toX(0), toY(0));
     ctx.lineTo(toX(xMax), toY((xMax / (m * res.Hm)) * q));
@@ -853,7 +976,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Bonferroni flat wall (dashed)
     const bonY = toY(q / m);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
+    ctx.strokeStyle = rgba(T.amber, s2Hl ? 0.3 : 0.95);
     ctx.lineWidth = 1.8;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
@@ -863,18 +986,51 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // BH rising ramp (bold solid)
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2.4;
+    if (s2Hl === 'bh-ramp') {
+      ctx.strokeStyle = rgba(T.blue, 0.24);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(0));
+      ctx.lineTo(toX(xMax), toY((xMax / m) * q));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.blue, s2Hl === 'bh-ramp' ? 1.0 : s2Hl ? 0.32 : 0.95);
+    ctx.lineWidth = s2Hl === 'bh-ramp' ? 3.6 : 2.4;
     ctx.beginPath();
     ctx.moveTo(toX(0), toY(0));
     ctx.lineTo(toX(xMax), toY((xMax / m) * q));
     ctx.stroke();
 
+    // Cutoff intersection marker on BH ramp
+    if (s2Hl === 'bh-ramp' && res.kBh > 0 && res.kBh <= xMax) {
+      const ix = toX(res.kBh);
+      const iy = toY((res.kBh / m) * q);
+      ctx.fillStyle = rgba(T.blue, 0.28);
+      ctx.beginPath();
+      ctx.arc(ix, iy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(T.blue, 1.0);
+      ctx.beginPath();
+      ctx.arc(ix, iy, 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.card, 1);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
     // Step-up cutoff vertical line
     if (res.kBh > 0 && res.kBh <= xMax) {
       const cx = toX(res.kBh);
-      ctx.strokeStyle = rgba(T.teal, 0.8);
-      ctx.lineWidth = 1.5;
+      if (s2Hl === 'bh-ceiling') {
+        ctx.strokeStyle = rgba(T.teal, 0.24);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(cx, py);
+        ctx.lineTo(cx, py + ph);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, s2Hl === 'bh-ceiling' ? 1.0 : 0.8);
+      ctx.lineWidth = s2Hl === 'bh-ceiling' ? 2.6 : 1.5;
       ctx.beginPath();
       ctx.moveTo(cx, py);
       ctx.lineTo(cx, py + ph);
@@ -926,12 +1082,19 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Line labels directly near curves (kept uncluttered)
     ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.fillStyle = rgba(T.blue, s2Hl && s2Hl !== 'bh-ramp' ? 0.35 : 0.95);
     ctx.textAlign = 'right';
     const bhLblY = clamp(toY((xMax / m) * q) - 7, py + 12, py + ph - 26);
     ctx.fillText('BH ramp', px + pw - 4, bhLblY);
 
-    ctx.fillStyle = rgba(T.amber, 0.95);
+    if (s2Hl === 'by-harmonic') {
+      const byLblY = clamp(toY((xMax / (m * res.Hm)) * q) - 6, py + 14, py + ph - 10);
+      ctx.fillStyle = rgba(T.purple, 1.0);
+      ctx.textAlign = 'right';
+      ctx.fillText(`BY = BH / H_${m} (÷${res.Hm.toFixed(2)})`, px + pw - 4, byLblY);
+    }
+
+    ctx.fillStyle = rgba(T.amber, s2Hl ? 0.35 : 0.95);
     ctx.textAlign = 'left';
     const bonLblY = clamp(bonY - 5, py + 12, py + ph - 6);
     ctx.fillText(`Bonf q/m=${(q / m).toFixed(4)}`, px + 4, bonLblY);
@@ -1002,18 +1165,28 @@ export function mountToys(root: HTMLElement): () => void {
 
     methods.forEach((mt, idx) => {
       const by = topSecY + idx * barGap + 4;
-      ctx.fillStyle = rgba(T.fg, 0.88);
-      ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
+      const isFocus =
+        (s2Hl === 'bh-ramp' && idx === 1) ||
+        (s2Hl === 'bh-ceiling' && idx === 1) ||
+        (s2Hl === 'by-harmonic' && idx === 2);
+      const dim = s2Hl !== null && !isFocus;
+      ctx.fillStyle = rgba(T.fg, dim ? 0.42 : 0.88);
+      ctx.font = isFocus ? '700 10.5px system-ui, -apple-system, sans-serif' : '600 10.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(mt.label, rpX - 8, by + 11);
 
-      ctx.fillStyle = rgba(T.border, 0.4);
+      ctx.fillStyle = rgba(T.border, dim ? 0.25 : 0.4);
       ctx.fillRect(rpX, by, rpW, 13);
       const bw = clamp((mt.fdr / fdrScale) * rpW, 0, rpW);
-      ctx.fillStyle = rgba(mt.fdr > q + 0.005 ? T.crimson : mt.col, 0.88);
+      ctx.fillStyle = rgba(mt.fdr > q + 0.005 ? T.crimson : mt.col, dim ? 0.36 : 0.92);
       ctx.fillRect(rpX, by, bw, 13);
+      if (isFocus) {
+        ctx.strokeStyle = rgba(mt.col, 0.95);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rpX - 1, by - 1, Math.max(2, bw + 2), 15);
+      }
 
-      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.fillStyle = rgba(T.fg, dim ? 0.45 : 0.92);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = bw > rpW - 42 ? 'right' : 'left';
       const tx = bw > rpW - 42 ? rpX + bw - 4 : rpX + bw + 5;
@@ -1021,8 +1194,32 @@ export function mountToys(root: HTMLElement): () => void {
     });
 
     // Target q dashed vertical guide
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 1.8;
+    if (s2Hl === 'bh-ceiling') {
+      ctx.strokeStyle = rgba(T.teal, 0.22);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(qLineX, topSecY);
+      ctx.lineTo(qLineX, topSecY + 4 * barGap - 6);
+      ctx.stroke();
+
+      // Exact π₀ q ceiling line
+      const pi0qX = rpX + ((pi0 * q) / fdrScale) * rpW;
+      ctx.strokeStyle = rgba(T.teal, 0.95);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(pi0qX, topSecY);
+      ctx.lineTo(pi0qX, topSecY + 4 * barGap - 6);
+      ctx.stroke();
+
+      ctx.fillStyle = rgba(T.teal, 0.98);
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`π₀q=${(pi0 * q * 100).toFixed(1)}%`, pi0qX - 3, topSecY + 4 * barGap + 4);
+      ctx.textAlign = 'left';
+      ctx.fillText(`q=${(q * 100).toFixed(0)}%`, qLineX + 3, topSecY + 4 * barGap + 4);
+    }
+    ctx.strokeStyle = rgba(T.teal, s2Hl === 'bh-ceiling' ? 1.0 : 0.95);
+    ctx.lineWidth = s2Hl === 'bh-ceiling' ? 2.4 : 1.8;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     ctx.moveTo(qLineX, topSecY);
@@ -1039,18 +1236,27 @@ export function mountToys(root: HTMLElement): () => void {
 
     methods.forEach((mt, idx) => {
       const by = pwrSecY + idx * barGap + 4;
-      ctx.fillStyle = rgba(T.fg, 0.88);
-      ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
+      const isFocus =
+        (s2Hl === 'bh-ramp' && idx === 1) ||
+        (s2Hl === 'by-harmonic' && idx === 2);
+      const dim = (s2Hl === 'bh-ramp' || s2Hl === 'by-harmonic') && !isFocus;
+      ctx.fillStyle = rgba(T.fg, dim ? 0.42 : 0.88);
+      ctx.font = isFocus ? '700 10.5px system-ui, -apple-system, sans-serif' : '600 10.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(mt.label, rpX - 8, by + 11);
 
-      ctx.fillStyle = rgba(T.border, 0.4);
+      ctx.fillStyle = rgba(T.border, dim ? 0.25 : 0.4);
       ctx.fillRect(rpX, by, rpW, 13);
       const bw = res.kSig > 0 ? clamp(mt.pwr * rpW, 0, rpW) : 0;
-      ctx.fillStyle = rgba(mt.col, 0.88);
+      ctx.fillStyle = rgba(mt.col, dim ? 0.36 : 0.92);
       ctx.fillRect(rpX, by, bw, 13);
+      if (isFocus && res.kSig > 0) {
+        ctx.strokeStyle = rgba(mt.col, 0.95);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rpX - 1, by - 1, Math.max(2, bw + 2), 15);
+      }
 
-      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.fillStyle = rgba(T.fg, dim ? 0.45 : 0.92);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = bw > rpW - 42 ? 'right' : 'left';
       const tx = bw > rpW - 42 ? rpX + bw - 4 : rpX + bw + 5;
@@ -1080,7 +1286,7 @@ export function mountToys(root: HTMLElement): () => void {
     const pwrGain = (res.mc.bhPwr - res.mc.bonPwr) * 100;
     mt2Readout.textContent = `This draw: BH k*=${res.kBh} (${res.drawStats.bh.tp} TP, ${res.drawStats.bh.fp} FP, FDP=${(res.drawStats.bh.fdp * 100).toFixed(1)}%) vs Bonf k=${res.kBon} (${res.drawStats.bon.tp} TP, ${res.drawStats.bon.fp} FP) · Avg power gain: ${pwrGain >= 0 ? '+' : ''}${pwrGain.toFixed(1)} pp · H_${m}=${res.Hm.toFixed(2)}`;
     mt2Eq.innerHTML = renderInlineMath(
-      `\\mathbb{E}[\\mathrm{FDP}_{\\mathrm{BH}}] \\le \\pi_0 q = ${(pi0 * q).toFixed(3)} \\quad (\\text{sim: } ${res.mc.bhFdr.toFixed(3)}), \\qquad \\text{Bonf wall } \\frac{q}{m} = ${(q / m).toFixed(4)}`,
+      `\\mathbb{E}[\\mathrm{FDP}_{\\mathrm{BH}}] \\le \\hl{bh-ceiling}{teal}{\\pi_0 q = ${(pi0 * q).toFixed(3)}} \\quad (\\text{sim: } ${res.mc.bhFdr.toFixed(3)}), \\qquad \\text{Bonf wall } \\frac{q}{m} = ${(q / m).toFixed(4)}, \\qquad \\hl{by-harmonic}{purple}{H_{${m}} = ${res.Hm.toFixed(2)}}`,
     );
   }
 
@@ -1280,6 +1486,7 @@ export function mountToys(root: HTMLElement): () => void {
     drawPanelFrame(ctx, L.right.x, L.right.y, L.right.w, L.right.h, cardBg, borderCol);
 
     // ---- LEFT PANEL: Bayes-Scissors Unit Square & Sliced FDR Bar ----
+    const s3Hl = activeHl && S3_HL_KEYS.has(activeHl) ? activeHl : null;
     const lBox = L.left;
     ctx.fillStyle = rgba(T.fg, 0.95);
     ctx.font = '700 12px system-ui, -apple-system, sans-serif';
@@ -1304,7 +1511,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(sqX, sqY, sigW, sqSize - tpH);
 
     // True positives (teal slab)
-    ctx.fillStyle = rgba(T.teal, 0.88);
+    ctx.fillStyle = rgba(T.teal, s3Hl === 'false-alarm-slab' ? 0.42 : 0.88);
     ctx.fillRect(sqX, sqY + sqSize - tpH, sigW, tpH);
 
     // True nulls kept (gray/subtle top of null column)
@@ -1312,8 +1519,16 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(sqX + sigW, sqY, nullW, sqSize - fpH);
 
     // False alarms (crimson slab)
-    ctx.fillStyle = rgba(T.crimson, 0.88);
+    ctx.fillStyle = rgba(T.crimson, s3Hl === 'false-alarm-slab' ? 0.98 : 0.88);
     ctx.fillRect(sqX + sigW, sqY + sqSize - fpH, nullW, fpH);
+    if (s3Hl === 'false-alarm-slab') {
+      ctx.strokeStyle = rgba(T.crimson, 0.32);
+      ctx.lineWidth = 7;
+      ctx.strokeRect(sqX + sigW, sqY + sqSize - fpH, nullW, fpH);
+      ctx.strokeStyle = rgba(T.crimson, 1.0);
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(sqX + sigW, sqY + sqSize - fpH, nullW, fpH);
+    }
 
     // Divider & frame
     ctx.strokeStyle = rgba(T.fg, 0.72);
@@ -1355,10 +1570,15 @@ export function mountToys(root: HTMLElement): () => void {
 
     const fpBarW = barW * fdrBayes;
     const tpBarW = barW - fpBarW;
-    ctx.fillStyle = rgba(T.teal, 0.9);
+    ctx.fillStyle = rgba(T.teal, s3Hl === 'false-alarm-slab' ? 0.42 : 0.9);
     ctx.fillRect(barX, barY, tpBarW, barH);
-    ctx.fillStyle = rgba(T.crimson, 0.9);
+    ctx.fillStyle = rgba(T.crimson, s3Hl === 'false-alarm-slab' ? 1.0 : 0.9);
     ctx.fillRect(barX + tpBarW, barY, fpBarW, barH);
+    if (s3Hl === 'false-alarm-slab' && fpBarW > 1) {
+      ctx.strokeStyle = rgba(T.crimson, 0.34);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(barX + tpBarW, barY, fpBarW, barH);
+    }
     ctx.strokeStyle = rgba(T.fg, 0.6);
     ctx.lineWidth = 1;
     ctx.strokeRect(barX, barY, barW, barH);
@@ -1445,8 +1665,18 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Ville ceiling 1/B (dashed horizontal line)
     const vY = toRY(villeBound);
-    ctx.strokeStyle = rgba(T.purple, 0.9);
-    ctx.lineWidth = 1.6;
+    if (s3Hl === 'ville-ceiling') {
+      ctx.fillStyle = rgba(T.purple, 0.1);
+      ctx.fillRect(rx, vY, rw, ry + rh - vY);
+      ctx.strokeStyle = rgba(T.purple, 0.28);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(rx, vY);
+      ctx.lineTo(rx + rw, vY);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.purple, s3Hl === 'false-alarm-slab' ? 0.38 : 0.95);
+    ctx.lineWidth = s3Hl === 'ville-ceiling' ? 2.8 : 1.6;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(rx, vY);
@@ -1456,8 +1686,18 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Active frequentist curve
     const freqArr = s3.mode === 'peek' ? curve.peekFp : curve.forkFp;
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2.4;
+    if (s3Hl === 'false-alarm-slab') {
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let k = 1; k <= 20; k++) {
+        if (k === 1) ctx.moveTo(toRX(k), toRY(freqArr[k - 1]));
+        else ctx.lineTo(toRX(k), toRY(freqArr[k - 1]));
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, s3Hl === 'ville-ceiling' ? 0.3 : 0.95);
+    ctx.lineWidth = s3Hl === 'false-alarm-slab' ? 3.2 : 2.4;
     ctx.beginPath();
     for (let k = 1; k <= 20; k++) {
       if (k === 1) ctx.moveTo(toRX(k), toRY(freqArr[k - 1]));
@@ -1466,8 +1706,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Bayes factor hit rate curve
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(T.teal, s3Hl === 'false-alarm-slab' ? 0.32 : 0.95);
+    ctx.lineWidth = s3Hl === 'ville-ceiling' ? 2.8 : 2.4;
     ctx.beginPath();
     for (let k = 1; k <= 20; k++) {
       if (k === 1) ctx.moveTo(toRX(k), toRY(curve.bfHit[k - 1]));
@@ -1556,7 +1796,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     mt3Readout.textContent = `Posterior FDR = ${(fdrBayes * 100).toFixed(1)}% · α_eff = ${(alphaEff * 100).toFixed(1)}% (K=${s3.K}) · BF₁₀ ≥ ${s3.B} false hit = ${(bfRateNow * 100).toFixed(1)}% (Ville ceiling ≤ ${(villeBound * 100).toFixed(1)}%)`;
     mt3Eq.innerHTML = renderInlineMath(
-      `\\mathrm{FDR}_{\\mathrm{Bayes}} = \\frac{${s3.pi0.toFixed(2)} \\times ${alphaEff.toFixed(3)}}{${s3.pi0.toFixed(2)} \\times ${alphaEff.toFixed(3)} + ${(1 - s3.pi0).toFixed(2)} \\times ${s3.pwr.toFixed(2)}} = \\mathbf{${(fdrBayes * 100).toFixed(1)}\\%}`,
+      `\\mathrm{FDR}_{\\mathrm{Bayes}} = \\frac{\\hl{false-alarm-slab}{crimson}{${s3.pi0.toFixed(2)} \\times ${alphaEff.toFixed(3)}}}{${s3.pi0.toFixed(2)} \\times ${alphaEff.toFixed(3)} + ${(1 - s3.pi0).toFixed(2)} \\times ${s3.pwr.toFixed(2)}} = \\mathbf{${(fdrBayes * 100).toFixed(1)}\\%}, \\quad \\hl{ville-ceiling}{purple}{1/B = ${(villeBound * 100).toFixed(1)}\\%}`,
     );
   }
 
@@ -1656,6 +1896,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawNullStage();
+    drawBhStage();
+    drawBayesStage();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1675,6 +1921,7 @@ export function mountToys(root: HTMLElement): () => void {
       cancelAnimationFrame(s1RafId);
       s1RafId = null;
     }
+    offMathHl();
     offTheme();
     offResize();
   };

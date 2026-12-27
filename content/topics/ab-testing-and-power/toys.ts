@@ -1,8 +1,13 @@
 import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../../src/lib/canvas';
-import { renderInlineMath, renderTextWithMath } from '../../../src/lib/markdown';
+import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalCdf, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -136,6 +141,48 @@ function formatBf(bf: number): string {
   return bf.toFixed(3);
 }
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'decision-gate': {
+    label: 'Two-Sided Decision Gate',
+    color: 'crimson',
+    tip: 'Sets the significance threshold $\\pm c = \\pm z_{1-\\alpha/2}\\,\\mathrm{SE}$; shrinking $\\alpha$ pushes both crimson gates outward, cutting false alarms while inflating $\\beta$.',
+  },
+  'stat-power': {
+    label: 'Statistical Power',
+    color: 'teal',
+    tip: 'Total probability that the alternative bell $H_1$ clears either gate $\\pm c$; low power leaves most genuine lifts trapped inside the unflagged $\\beta$ corridor.',
+  },
+  'mde-tax': {
+    label: 'Inverse-Square MDE Tax',
+    color: 'blue',
+    tip: 'Because standard error shrinks only as $1/\\sqrt{n}$, halving the target lift $\\delta$ forces sample size $n$ to quadruple to preserve 80% power.',
+  },
+  'type-m-ratio': {
+    label: 'Type-M Exaggeration Ratio',
+    color: 'amber',
+    tip: 'Average reported win magnitude conditioned on clearing $\\pm c$, divided by true lift $|\\delta|$; low power forces winners to ride extreme noise, inflating estimates several-fold.',
+  },
+  'type-s-error': {
+    label: 'Type-S Sign-Flip Error',
+    color: 'crimson',
+    tip: 'Conditional probability that a statistically significant win points opposite to the true lift $\\delta > 0$; rare in well-powered tests, severe near pure noise.',
+  },
+  'occam-penalty': {
+    label: 'Bayesian Occam Penalty',
+    color: 'purple',
+    tip: 'Shrinks $\\mathrm{BF}_{10}$ whenever prior width $\\tau$ vastly exceeds sampling noise $s_n$; an overly diffuse prior spreads belief thinly and penalizes $H_1$ (Jeffreys–Lindley paradox).',
+  },
+  'ville-bound': {
+    label: 'Ville’s Anytime-Valid Bound',
+    color: 'teal',
+    tip: 'Bounds the chance that the running Bayes factor ever crosses threshold $K$ under $H_0$ to at most $1/K$ (10% at $+10\\,\\mathrm{dB}$), regardless of peeking.',
+  },
+};
+
+const S1_HL_KEYS = new Set(['decision-gate', 'stat-power', 'mde-tax']);
+const S2_HL_KEYS = new Set(['type-m-ratio', 'type-s-error']);
+const S3_HL_KEYS = new Set(['occam-penalty', 'ville-bound']);
+
 const QUIZ_EXPLANATIONS: Record<string, string> = {
   'ab-q1':
     'Sample size scales as $n \\approx 2\\sigma^2(z_{1-\\alpha/2} + z_{1-\\beta})^2 / \\delta^2$. Halving $\\delta$ from $0.20\\sigma$ to $0.10\\sigma$ multiplies required $n$ by $2^2 = 4$ (from 393 to 1,570 users per arm).',
@@ -147,6 +194,7 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -234,6 +282,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(0, 0, w, h);
 
     const { delta, n, alpha } = s1State;
+    const s1Hl = activeHl && S1_HL_KEYS.has(activeHl) ? activeHl : null;
     const st = powerTwoSided(delta, n, alpha);
     const n80 = nRequired(delta, alpha, 0.8);
     const n80Half = nRequired(delta / 2, alpha, 0.8);
@@ -293,47 +342,102 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Shaded regions:
+    const pwrFillAlpha = s1Hl === 'stat-power' ? 0.56 : s1Hl ? 0.16 : 0.32;
+    const betaFillAlpha = s1Hl ? 0.14 : 0.25;
+    const alphaFillAlpha = s1Hl === 'decision-gate' ? 0.66 : s1Hl ? 0.18 : 0.42;
+
     // 1. Power (H1 beyond +c and below -c)
-    fillDensityRange(ctx, delta, st.se, Math.max(xMin, st.c), xMax, toLX, toLY, baseY, rgba(T.teal, 0.32));
-    fillDensityRange(ctx, delta, st.se, xMin, Math.min(xMax, -st.c), toLX, toLY, baseY, rgba(T.teal, 0.32));
+    fillDensityRange(ctx, delta, st.se, Math.max(xMin, st.c), xMax, toLX, toLY, baseY, rgba(T.teal, pwrFillAlpha));
+    fillDensityRange(ctx, delta, st.se, xMin, Math.min(xMax, -st.c), toLX, toLY, baseY, rgba(T.teal, pwrFillAlpha));
     // 2. Beta (H1 inside [-c, +c])
-    fillDensityRange(ctx, delta, st.se, Math.max(xMin, -st.c), Math.min(xMax, st.c), toLX, toLY, baseY, rgba(T.amber, 0.25));
+    fillDensityRange(ctx, delta, st.se, Math.max(xMin, -st.c), Math.min(xMax, st.c), toLX, toLY, baseY, rgba(T.amber, betaFillAlpha));
     // 3. Alpha (H0 beyond ±c)
-    fillDensityRange(ctx, 0, st.se, Math.max(xMin, st.c), xMax, toLX, toLY, baseY, rgba(T.crimson, 0.42));
-    fillDensityRange(ctx, 0, st.se, xMin, Math.min(xMax, -st.c), toLX, toLY, baseY, rgba(T.crimson, 0.42));
+    fillDensityRange(ctx, 0, st.se, Math.max(xMin, st.c), xMax, toLX, toLY, baseY, rgba(T.crimson, alphaFillAlpha));
+    fillDensityRange(ctx, 0, st.se, xMin, Math.min(xMax, -st.c), toLX, toLY, baseY, rgba(T.crimson, alphaFillAlpha));
 
     // H0 bell stroke
-    ctx.strokeStyle = rgba(T.blue, 0.96);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    for (let i = 0; i <= 140; i++) {
-      const x = xMin + ((xMax - xMin) * i) / 140;
-      const px = toLX(x);
-      const py = toLY(normalPdf(x, 0, st.se));
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
+    const h0Path = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const x = xMin + ((xMax - xMin) * i) / 140;
+        const px = toLX(x);
+        const py = toLY(normalPdf(x, 0, st.se));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+    };
+    h0Path();
+    ctx.strokeStyle = rgba(T.blue, s1Hl === 'decision-gate' ? 0.98 : s1Hl === 'stat-power' ? 0.45 : s1Hl ? 0.6 : 0.96);
+    ctx.lineWidth = s1Hl === 'decision-gate' ? 2.6 : 2.4;
     ctx.stroke();
 
     // H1 bell stroke
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    for (let i = 0; i <= 140; i++) {
-      const x = xMin + ((xMax - xMin) * i) / 140;
-      const px = toLX(x);
-      const py = toLY(normalPdf(x, delta, st.se));
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    const h1Path = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const x = xMin + ((xMax - xMin) * i) / 140;
+        const px = toLX(x);
+        const py = toLY(normalPdf(x, delta, st.se));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+    };
+    if (s1Hl === 'stat-power') {
+      h1Path();
+      ctx.strokeStyle = rgba(T.teal, 0.24);
+      ctx.lineWidth = 9;
+      ctx.stroke();
     }
+    h1Path();
+    ctx.strokeStyle = rgba(T.teal, s1Hl === 'stat-power' ? 1 : s1Hl === 'decision-gate' ? 0.45 : s1Hl ? 0.6 : 0.98);
+    ctx.lineWidth = s1Hl === 'stat-power' ? 3.2 : 2.4;
     ctx.stroke();
+
+    // Highlight δ separation between H0 and H1 peaks when hovering mde-tax
+    if (s1Hl === 'mde-tax') {
+      const ay = topY + 24;
+      const ax0 = toLX(0);
+      const ax1 = toLX(delta);
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.26);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay);
+      ctx.lineTo(ax1, ay);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.blue, 1);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(ax0, ay);
+      ctx.lineTo(ax1, ay);
+      ctx.stroke();
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.beginPath();
+      ctx.moveTo(ax1, ay);
+      ctx.lineTo(ax1 - 7, ay - 4);
+      ctx.lineTo(ax1 - 7, ay + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`δ = ${delta.toFixed(2)}`, (ax0 + ax1) / 2, ay - 7);
+      ctx.restore();
+    }
 
     // Decision gates ±c
     for (const sign of [-1, 1] as const) {
       const gx = toLX(sign * st.c);
       if (gx < plotX || gx > plotX + plotW) continue;
-      ctx.strokeStyle = rgba(T.crimson, 0.96);
-      ctx.lineWidth = 2.2;
+      if (s1Hl === 'decision-gate') {
+        ctx.strokeStyle = rgba(T.crimson, 0.24);
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(gx, topY);
+        ctx.lineTo(gx, baseY);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, s1Hl && s1Hl !== 'decision-gate' ? 0.5 : 0.96);
+      ctx.lineWidth = s1Hl === 'decision-gate' ? 3.0 : 2.2;
       ctx.setLineDash([5, 3]);
       ctx.beginPath();
       ctx.moveTo(gx, topY);
@@ -341,10 +445,16 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Draggable handle diamond at top of gate
-      ctx.fillStyle = rgba(T.crimson, 1);
+      // Draggable handle circle at top of gate
+      if (s1Hl === 'decision-gate') {
+        ctx.fillStyle = rgba(T.crimson, 0.26);
+        ctx.beginPath();
+        ctx.arc(gx, topY + 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(T.crimson, s1Hl && s1Hl !== 'decision-gate' ? 0.65 : 1);
       ctx.beginPath();
-      ctx.arc(gx, topY + 2, 5.5, 0, Math.PI * 2);
+      ctx.arc(gx, topY + 2, s1Hl === 'decision-gate' ? 7 : 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.6;
@@ -439,24 +549,54 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Curve n80(d)
-    ctx.strokeStyle = rgba(T.blue, 0.96);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    let started = false;
-    for (let i = 0; i <= 120; i++) {
-      const d = dMin + ((dMax - dMin) * i) / 120;
-      const req = nRequired(d, alpha, 0.8);
-      if (req > nMaxPlot * 1.15) continue;
-      const px = toRX(d);
-      const py = toRY(req);
-      if (!started) {
-        ctx.moveTo(px, py);
-        started = true;
-      } else {
+    const n80Path = () => {
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= 120; i++) {
+        const d = dMin + ((dMax - dMin) * i) / 120;
+        const req = nRequired(d, alpha, 0.8);
+        if (req > nMaxPlot * 1.15) continue;
+        const px = toRX(d);
+        const py = toRY(req);
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+    };
+    if (s1Hl === 'mde-tax') {
+      n80Path();
+      ctx.strokeStyle = rgba(T.blue, 0.25);
+      ctx.lineWidth = 10;
+      ctx.stroke();
+    }
+    n80Path();
+    ctx.strokeStyle = rgba(T.blue, s1Hl && s1Hl !== 'mde-tax' ? 0.45 : s1Hl === 'mde-tax' ? 1 : 0.96);
+    ctx.lineWidth = s1Hl === 'mde-tax' ? 3.5 : 2.5;
+    ctx.stroke();
+
+    // Dashed guide lines illustrating the ~4x jump from δ to δ/2
+    if (s1Hl === 'mde-tax') {
+      for (const gm of [
+        { d: delta / 2, req: n80Half, col: T.crimson },
+        { d: delta, req: n80, col: T.teal },
+      ]) {
+        if (gm.d < dMin || gm.d > dMax || gm.req > nMaxPlot) continue;
+        const px = toRX(gm.d);
+        const py = toRY(gm.req);
+        ctx.strokeStyle = rgba(gm.col, 0.65);
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(rpL, py);
         ctx.lineTo(px, py);
+        ctx.lineTo(px, rpB);
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
     }
-    ctx.stroke();
 
     // Markers for δ/2, δ, and 2δ when visible
     const markers = [
@@ -468,9 +608,18 @@ export function mountToys(root: HTMLElement): () => void {
       if (m.d < dMin || m.d > dMax || m.req > nMaxPlot) continue;
       const px = toRX(m.d);
       const py = toRY(m.req);
-      ctx.fillStyle = rgba(m.col, 1);
+      const hlMarker =
+        (s1Hl === 'mde-tax' && (m.d === delta || m.d === delta / 2)) ||
+        (s1Hl === 'stat-power' && m.d === delta);
+      if (hlMarker) {
+        ctx.fillStyle = rgba(m.col, 0.28);
+        ctx.beginPath();
+        ctx.arc(px, py, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(m.col, s1Hl && !hlMarker ? 0.5 : 1);
       ctx.beginPath();
-      ctx.arc(px, py, m.d === delta ? 5.6 : 4.2, 0, Math.PI * 2);
+      ctx.arc(px, py, hlMarker ? 6.8 : m.d === delta ? 5.6 : 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.4;
@@ -509,7 +658,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     ab1Readout.textContent = `δ=${delta.toFixed(2)}σ · n=${n}/arm · SE=${st.se.toFixed(4)} · gate=±${st.c.toFixed(3)} · α=${(alpha * 100).toFixed(1)}% · β=${(st.beta * 100).toFixed(1)}% · power=${(st.power * 100).toFixed(1)}% · n₈₀=${n80.toLocaleString()}`;
     ab1Eq.innerHTML = renderInlineMath(
-      `\\mathrm{SE} = ${st.se.toFixed(4)}, \\quad c = \\pm ${st.c.toFixed(3)}, \\quad 1-\\beta = ${(st.power * 100).toFixed(1)}\\%, \\quad n_{80}(\\delta) = ${n80}, \\quad n_{80}(\\delta/2) = ${n80Half}`,
+      `\\mathrm{SE} = ${st.se.toFixed(4)}, \\quad \\hl{decision-gate}{crimson}{c = \\pm ${st.c.toFixed(3)}}, \\quad \\hl{stat-power}{teal}{1-\\beta = ${(st.power * 100).toFixed(1)}\\%}, \\quad n_{80}(\\delta) = ${n80}, \\quad \\hl{mde-tax}{blue}{n_{80}(\\delta/2) = ${n80Half}}`,
     );
   }
 
@@ -639,6 +788,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(0, 0, w, h);
 
     const { delta, n, alpha, seed } = s2State;
+    const s2Hl = activeHl && S2_HL_KEYS.has(activeHl) ? activeHl : null;
     const st = powerTwoSided(delta, n, alpha);
     const exact = gelmanCarlinExact(delta, n, alpha);
 
@@ -725,41 +875,62 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Bars
     const pxBw = Math.max(2, (bw / (xMax - xMin)) * pW - 1);
+    const nonSigA = s2Hl ? 0.14 : 0.24;
+    const posA = s2Hl === 'type-m-ratio' ? 1.0 : s2Hl === 'type-s-error' ? 0.28 : 0.92;
+    const negA = s2Hl === 'type-s-error' ? 1.0 : s2Hl === 'type-m-ratio' ? 0.28 : 0.94;
     for (let b = 0; b < bins; b++) {
       const bx = toLX(xMin + b * bw);
       const nonSig = cAll[b] - cPos[b] - cNeg[b];
       if (nonSig > 0) {
         const yTop = toLY(nonSig);
-        ctx.fillStyle = rgba(T.blue, 0.24);
+        ctx.fillStyle = rgba(T.blue, nonSigA);
         ctx.fillRect(bx, yTop, pxBw, pB - yTop);
       }
       if (cPos[b] > 0) {
         const y0 = toLY(nonSig);
         const y1 = toLY(nonSig + cPos[b]);
-        ctx.fillStyle = rgba(T.amber, 0.92);
+        ctx.fillStyle = rgba(T.amber, posA);
         ctx.fillRect(bx, y1, pxBw, y0 - y1);
+        if (s2Hl === 'type-m-ratio') {
+          ctx.strokeStyle = rgba(T.amber, 0.45);
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(bx, y1, pxBw, y0 - y1);
+        }
       }
       if (cNeg[b] > 0) {
         const y0 = toLY(nonSig + cPos[b]);
         const y1 = toLY(nonSig + cPos[b] + cNeg[b]);
-        ctx.fillStyle = rgba(T.crimson, 0.94);
+        ctx.fillStyle = rgba(T.crimson, negA);
         ctx.fillRect(bx, y1, pxBw, y0 - y1);
+        if (s2Hl === 'type-s-error') {
+          ctx.strokeStyle = rgba(T.crimson, 0.55);
+          ctx.lineWidth = 2.2;
+          ctx.strokeRect(bx, y1, pxBw, y0 - y1);
+        }
       }
     }
 
     // Gate lines ±c
-    ctx.strokeStyle = rgba(T.crimson, 0.9);
-    ctx.lineWidth = 1.9;
-    ctx.setLineDash([4, 3]);
     for (const sign of [-1, 1] as const) {
       const gx = toLX(sign * st.c);
       if (gx < pL || gx > pR) continue;
+      if (s2Hl === 'type-s-error' && sign === -1) {
+        ctx.strokeStyle = rgba(T.crimson, 0.28);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(gx, pT);
+        ctx.lineTo(gx, pB);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, s2Hl === 'type-m-ratio' ? 0.48 : 0.92);
+      ctx.lineWidth = s2Hl === 'type-s-error' && sign === -1 ? 2.8 : 1.9;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(gx, pT);
       ctx.lineTo(gx, pB);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
-    ctx.setLineDash([]);
 
     // True lift δ vertical marker
     const tdX = toLX(delta);
@@ -773,8 +944,36 @@ export function mountToys(root: HTMLElement): () => void {
     // Mean winning |d̂| marker
     if (nSig > 0 && mcMeanWin <= xMax) {
       const mwX = toLX(mcMeanWin);
-      ctx.strokeStyle = rgba(T.amber, 1);
-      ctx.lineWidth = 2.4;
+      if (s2Hl === 'type-m-ratio') {
+        ctx.strokeStyle = rgba(T.amber, 0.26);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(mwX, pT + 14);
+        ctx.lineTo(mwX, pB);
+        ctx.stroke();
+        // Horizontal exaggeration bridge from true δ to mean |win|
+        if (mwX - tdX > 18) {
+          const ay = pT + 48;
+          ctx.strokeStyle = rgba(T.amber, 1);
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(tdX, ay);
+          ctx.lineTo(mwX, ay);
+          ctx.stroke();
+          ctx.fillStyle = rgba(T.amber, 1);
+          ctx.beginPath();
+          ctx.moveTo(mwX, ay);
+          ctx.lineTo(mwX - 7, ay - 4);
+          ctx.lineTo(mwX - 7, ay + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${mcTypeM.toFixed(1)}×`, (tdX + mwX) / 2, ay - 7);
+        }
+      }
+      ctx.strokeStyle = rgba(T.amber, s2Hl === 'type-s-error' ? 0.35 : 1);
+      ctx.lineWidth = s2Hl === 'type-m-ratio' ? 3.2 : 2.4;
       ctx.beginPath();
       ctx.moveTo(mwX, pT + 14);
       ctx.lineTo(mwX, pB);
@@ -871,28 +1070,46 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Type-M curve
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ptsM.forEach(([pw, tm], idx) => {
-      const px = toPX(pw);
-      const py = toMY(tm);
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
+    const typeMPath = () => {
+      ctx.beginPath();
+      ptsM.forEach(([pw, tm], idx) => {
+        const px = toPX(pw);
+        const py = toMY(tm);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+    };
+    if (s2Hl === 'type-m-ratio') {
+      typeMPath();
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 10;
+      ctx.stroke();
+    }
+    typeMPath();
+    ctx.strokeStyle = rgba(T.amber, s2Hl === 'type-s-error' ? 0.34 : s2Hl === 'type-m-ratio' ? 1 : 0.96);
+    ctx.lineWidth = s2Hl === 'type-m-ratio' ? 3.5 : 2.4;
     ctx.stroke();
 
     // Type-S curve
-    ctx.strokeStyle = rgba(T.crimson, 0.96);
-    ctx.lineWidth = 2.2;
+    const typeSPath = () => {
+      ctx.beginPath();
+      ptsS.forEach(([pw, ts], idx) => {
+        const px = toPX(pw);
+        const py = toSY(ts);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+    };
+    if (s2Hl === 'type-s-error') {
+      typeSPath();
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 10;
+      ctx.stroke();
+    }
+    typeSPath();
+    ctx.strokeStyle = rgba(T.crimson, s2Hl === 'type-m-ratio' ? 0.34 : s2Hl === 'type-s-error' ? 1 : 0.96);
+    ctx.lineWidth = s2Hl === 'type-s-error' ? 3.3 : 2.2;
     ctx.setLineDash([5, 3]);
-    ctx.beginPath();
-    ptsS.forEach(([pw, ts], idx) => {
-      const px = toPX(pw);
-      const py = toSY(ts);
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -905,17 +1122,29 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(curX, rpB);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (s2Hl === 'type-m-ratio') {
+      ctx.fillStyle = rgba(T.amber, 0.28);
+      ctx.beginPath();
+      ctx.arc(curX, toMY(exact.typeM), 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, s2Hl === 'type-s-error' ? 0.4 : 1);
     ctx.beginPath();
-    ctx.arc(curX, toMY(exact.typeM), 5.2, 0, Math.PI * 2);
+    ctx.arc(curX, toMY(exact.typeM), s2Hl === 'type-m-ratio' ? 6.8 : 5.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.crimson, 1);
+    if (s2Hl === 'type-s-error') {
+      ctx.fillStyle = rgba(T.crimson, 0.28);
+      ctx.beginPath();
+      ctx.arc(curX, toSY(exact.typeS), 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.crimson, s2Hl === 'type-m-ratio' ? 0.4 : 1);
     ctx.beginPath();
-    ctx.arc(curX, toSY(exact.typeS), 5.0, 0, Math.PI * 2);
+    ctx.arc(curX, toSY(exact.typeS), s2Hl === 'type-s-error' ? 6.6 : 5.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.4;
@@ -942,7 +1171,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     ab2Readout.textContent = `power=${(exact.power * 100).toFixed(1)}% · wins=${nSig}/1000 · Type-M=${exact.typeM.toFixed(2)}× (MC ${mcTypeM.toFixed(2)}×) · Type-S=${(exact.typeS * 100).toFixed(1)}% · E[|d̂||sig]=${exact.eAbsSig.toFixed(3)}`;
     ab2Eq.innerHTML = renderInlineMath(
-      `\\text{Power} = ${(exact.power * 100).toFixed(1)}\\%, \\qquad \\mathrm{Type\\text{-}M} = ${exact.typeM.toFixed(2)}\\times, \\qquad \\mathrm{Type\\text{-}S} = ${(exact.typeS * 100).toFixed(1)}\\%`,
+      `\\text{Power} = ${(exact.power * 100).toFixed(1)}\\%, \\qquad \\hl{type-m-ratio}{amber}{\\mathrm{Type\\text{-}M} = ${exact.typeM.toFixed(2)}\\times}, \\qquad \\hl{type-s-error}{crimson}{\\mathrm{Type\\text{-}S} = ${(exact.typeS * 100).toFixed(1)}\\%}`,
     );
   }
 
@@ -1092,7 +1321,10 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(0, 0, w, h);
 
     const { nVis, tau } = s3State;
+    const s3Hl = activeHl && S3_HL_KEYS.has(activeHl) ? activeHl : null;
     const met = computeMetrics(nVis, tau);
+    const s2Cur = 2 / nVis;
+    const occamDbCur = (5 * Math.log(s2Cur / (s2Cur + tau * tau))) / Math.LN10;
     const curIdx = clamp(nVis - 1, 4, MAX_N - 1);
     const curP = met.pVals[curIdx];
     const curBf = met.bfVals[curIdx];
@@ -1165,7 +1397,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Running p-value trace
-    ctx.strokeStyle = rgba(T.amber, 0.98);
+    ctx.strokeStyle = rgba(T.amber, s3Hl ? 0.45 : 0.98);
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let n = 5; n <= nVis; n++) {
@@ -1247,8 +1479,21 @@ export function mountToys(root: HTMLElement): () => void {
     for (const db of dbTicks) {
       if (db > dbMax || db < dbMin) continue;
       const py = toBY(db);
-      ctx.strokeStyle = db === 0 ? rgba(T.blue, 0.55) : db === 10 ? rgba(T.teal, 0.72) : rgba(T.border, 0.6);
-      ctx.lineWidth = db === 0 || db === 10 ? 1.5 : 1;
+      if (s3Hl === 'ville-bound' && db === 10) {
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(rpL, py);
+        ctx.lineTo(rpR, py);
+        ctx.stroke();
+      }
+      ctx.strokeStyle =
+        db === 0
+          ? rgba(T.blue, 0.55)
+          : db === 10
+            ? rgba(T.teal, s3Hl === 'ville-bound' ? 1 : 0.72)
+            : rgba(T.border, 0.6);
+      ctx.lineWidth = s3Hl === 'ville-bound' && db === 10 ? 2.8 : db === 0 || db === 10 ? 1.5 : 1;
       ctx.setLineDash(db === 10 ? [4, 3] : []);
       ctx.beginPath();
       ctx.moveTo(rpL, py);
@@ -1257,6 +1502,14 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.setLineDash([]);
       ctx.fillStyle = db === 10 ? rgba(T.teal, 1) : rgba(T.subtle, 1);
       ctx.fillText(db > 0 ? `+${db}` : `${db}`, rpL - 5, py + 3.5);
+    }
+
+    if (s3Hl === 'ville-bound' && 10 <= dbMax) {
+      const py10 = toBY(10);
+      ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillText('K=10 · ≤10% ever under H₀', rpL + 6, py10 - 6);
     }
 
     // Fill area relative to 0 dB
@@ -1268,25 +1521,96 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toX(nVis, rpL, rpW), y0);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.16);
+    ctx.fillStyle = rgba(T.teal, s3Hl === 'ville-bound' ? 0.3 : s3Hl === 'occam-penalty' ? 0.1 : 0.16);
     ctx.fill();
 
     // BF curve
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    for (let n = 5; n <= nVis; n++) {
-      const px = toX(n, rpL, rpW);
-      const py = toBY(met.dbVals[n - 1]);
-      if (n === 5) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    const bfPath = () => {
+      ctx.beginPath();
+      for (let n = 5; n <= nVis; n++) {
+        const px = toX(n, rpL, rpW);
+        const py = toBY(met.dbVals[n - 1]);
+        if (n === 5) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+    };
+    if (s3Hl === 'ville-bound') {
+      bfPath();
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 10;
+      ctx.stroke();
     }
+    bfPath();
+    ctx.strokeStyle = rgba(T.teal, s3Hl === 'occam-penalty' ? 0.65 : 0.98);
+    ctx.lineWidth = s3Hl === 'ville-bound' ? 3.5 : 2.4;
     ctx.stroke();
 
+    // Spotlight: Bayesian Occam penalty curve (dragged down by wide τ)
+    if (s3Hl === 'occam-penalty') {
+      const occamPath = () => {
+        ctx.beginPath();
+        for (let n = 5; n <= nVis; n++) {
+          const s2n = 2 / n;
+          const odb = (5 * Math.log(s2n / (s2n + tau * tau))) / Math.LN10;
+          const px = toX(n, rpL, rpW);
+          const py = toBY(odb);
+          if (n === 5) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+      };
+      ctx.beginPath();
+      ctx.moveTo(toX(5, rpL, rpW), y0);
+      for (let n = 5; n <= nVis; n++) {
+        const s2n = 2 / n;
+        const odb = (5 * Math.log(s2n / (s2n + tau * tau))) / Math.LN10;
+        ctx.lineTo(toX(n, rpL, rpW), toBY(odb));
+      }
+      ctx.lineTo(toX(nVis, rpL, rpW), y0);
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.purple, 0.16);
+      ctx.fill();
+
+      occamPath();
+      ctx.strokeStyle = rgba(T.purple, 0.28);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      occamPath();
+      ctx.strokeStyle = rgba(T.purple, 1);
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const ox = toX(nVis, rpL, rpW);
+      const oy = toBY(occamDbCur);
+      ctx.fillStyle = rgba(T.purple, 0.28);
+      ctx.beginPath();
+      ctx.arc(ox, oy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(T.purple, 1);
+      ctx.beginPath();
+      ctx.arc(ox, oy, 5.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.bg, 1);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = rgba(T.purple, 1);
+      ctx.fillText(`Occam penalty: ${occamDbCur.toFixed(1)} dB`, ox - 8, Math.min(rpB - 6, oy + 14));
+    }
+
     // Active dot
+    if (s3Hl === 'ville-bound') {
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.beginPath();
+      ctx.arc(toX(nVis, rpL, rpW), toBY(curDb), 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = rgba(T.teal, 1);
     ctx.beginPath();
-    ctx.arc(toX(nVis, rpL, rpW), toBY(curDb), 5.0, 0, Math.PI * 2);
+    ctx.arc(toX(nVis, rpL, rpW), toBY(curDb), s3Hl === 'ville-bound' ? 6.6 : 5.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.4;
@@ -1321,9 +1645,9 @@ export function mountToys(root: HTMLElement): () => void {
 
     const presetName = S3_PRESETS[s3State.preset]?.label ?? 'Custom';
     ab3Readout.textContent = `${presetName} · n=${nVis} · p=${curP < 0.001 ? '<0.001' : curP.toFixed(3)} (${met.crossings} crossings) · BF₁₀=${formatBf(curBf)} (${curDb >= 0 ? '+' : ''}${curDb.toFixed(1)} dB) · τ=${tau.toFixed(2)}`;
-    ab3Eq.innerHTML = `<span>${renderTextWithMath(
-      `At $n=${nVis}$, $${curP < 0.001 ? 'p < 0.001' : `p = ${curP.toFixed(3)}`}$ (${met.crossings} gate crossings) while $\\mathrm{BF}_{10} = ${formatBf(curBf)}$ ($${curDb >= 0 ? '+' : ''}${curDb.toFixed(1)}\\,\\mathrm{dB}$, ${verdict}).`,
-    )}</span>`;
+    ab3Eq.innerHTML = renderInlineMath(
+      `n = ${nVis}, \\quad ${curP < 0.001 ? 'p < 0.001' : `p = ${curP.toFixed(3)}`} \\;(${met.crossings}\\text{ hits}), \\quad \\hl{ville-bound}{teal}{\\mathrm{BF}_{10} = ${formatBf(curBf)}\\;(${curDb >= 0 ? '+' : ''}${curDb.toFixed(1)}\\,\\mathrm{dB})}, \\quad \\hl{occam-penalty}{purple}{\\text{Occam} = ${occamDbCur.toFixed(1)}\\,\\mathrm{dB}}`,
+    );
   }
 
   function startS3Play() {
@@ -1451,6 +1775,11 @@ export function mountToys(root: HTMLElement): () => void {
   syncS3Controls();
   redrawAll();
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
+
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
@@ -1470,6 +1799,7 @@ export function mountToys(root: HTMLElement): () => void {
     s1Canvas.removeEventListener('pointermove', onS1Move);
     s1Canvas.removeEventListener('pointerup', onS1Up);
     s1Canvas.removeEventListener('pointercancel', onS1Up);
+    offMathHl();
     offTheme();
     offResize();
   };

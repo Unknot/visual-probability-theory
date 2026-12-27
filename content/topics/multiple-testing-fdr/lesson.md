@@ -33,7 +33,7 @@
         aria-label="Two-panel pure-null multiple testing visualization showing m simultaneous p-value dart throws with crimson false alarms falling below the alpha threshold on the left, paired with the exact Family-Wise Error Rate curve 1 minus (1 minus alpha) to the m and empirical simulation results on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-mt1-null"></span>Null kept ($p \ge \alpha$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-mt1-fp"></span>False alarm ($p < \alpha$)</span>
+        <span class="legend-item" data-hl="false-alarm-gate"><span class="swatch" id="sw-mt1-fp"></span>False alarm ($p < \alpha$)</span>
         <span class="legend-item"><span class="swatch" id="sw-mt1-fwer"></span>Exact $\mathrm{FWER}(m)$</span>
         <span class="legend-item"><span class="swatch" id="sw-mt1-emp"></span>Simulated 1,000-universe rate</span>
       </div>
@@ -42,14 +42,14 @@
       <div class="viz-readout" id="mt1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="all-null-survival">
         <div class="control-label">
           <span>Simultaneous tests $m$</span>
           <span class="control-val" id="val-mt1-m">20</span>
         </div>
         <input id="sl-mt1-m" type="range" min="5" max="100" step="1" value="20" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="false-alarm-gate">
         <div class="control-label">
           <span>Per-test threshold $\alpha$</span>
           <span class="control-val" id="val-mt1-alpha">0.050</span>
@@ -61,8 +61,8 @@
   </div>
 
   $$\begin{aligned}
-    \mathrm{FWER}(m) &= \mathbb{P}(\text{at least one } p_i < \alpha \mid \text{all } H_{0,i} \text{ true}) \\
-    &= 1 - (1 - \alpha)^m, \qquad \mathbb{E}[\text{false alarms}] = m\,\alpha
+    \mathrm{FWER}(m) &= \mathbb{P}(\text{at least one } \hl{false-alarm-gate}{crimson}{p_i < \alpha} \mid \text{all } H_{0,i} \text{ true}) \\
+    &= 1 - \hl{all-null-survival}{amber}{(1 - \alpha)^m}, \qquad \mathbb{E}[\text{false alarms}] = m\,\alpha
   \end{aligned}$$
 
   <div class="aha-box">
@@ -155,9 +155,9 @@ print(dict(fwer=fwer.tolist(), emp_fwer_20=round(float((hits &gt; 0).mean()), 3)
         <span class="legend-item"><span class="swatch" id="sw-mt2-tp"></span>True positive (kept)</span>
         <span class="legend-item"><span class="swatch" id="sw-mt2-fp"></span>False discovery (kept)</span>
         <span class="legend-item"><span class="swatch" id="sw-mt2-fn"></span>Missed signal</span>
-        <span class="legend-item"><span class="swatch" id="sw-mt2-bh"></span>BH ramp $(k/m)q$</span>
+        <span class="legend-item" data-hl="bh-ramp"><span class="swatch" id="sw-mt2-bh"></span>BH ramp $(k/m)q$</span>
         <span class="legend-item"><span class="swatch" id="sw-mt2-bon" style="height:2px;border-top:2px dashed;background:none;"></span>Bonferroni wall $q/m$</span>
-        <span class="legend-item"><span class="swatch" id="sw-mt2-by" style="height:2px;border-top:2px dotted;background:none;"></span>BY ramp $k q/(m H_m)$</span>
+        <span class="legend-item" data-hl="by-harmonic"><span class="swatch" id="sw-mt2-by" style="height:2px;border-top:2px dotted;background:none;"></span>BY ramp $k q/(m H_m)$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -185,7 +185,7 @@ print(dict(fwer=fwer.tolist(), emp_fwer_20=round(float((hits &gt; 0).mean()), 3)
         </div>
         <input id="sl-mt2-mu" type="range" min="1.0" max="4.5" step="0.1" value="2.8" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="bh-ceiling">
         <div class="control-label">
           <span>Target FDR $q$</span>
           <span class="control-val" id="val-mt2-q">0.10</span>
@@ -197,8 +197,8 @@ print(dict(fwer=fwer.tolist(), emp_fwer_20=round(float((hits &gt; 0).mean()), 3)
   </div>
 
   $$\begin{aligned}
-    k^* &= \max\!\left\{\,k \in \{1,\dots,m\} : p_{(k)} \le \frac{k}{m}\,q\,\right\}, \\
-    \mathbb{E}[\mathrm{FDP}] &= \mathbb{E}\!\left[\frac{V}{\max(R, 1)}\right] \le \pi_0\,q \le q, \qquad H_m = \sum_{j=1}^{m}\frac{1}{j}
+    k^* &= \max\!\left\{\,k \in \{1,\dots,m\} : p_{(k)} \le \hl{bh-ramp}{blue}{\frac{k}{m}\,q}\,\right\}, \\
+    \mathbb{E}[\mathrm{FDP}] &= \mathbb{E}\!\left[\frac{V}{\max(R, 1)}\right] \le \hl{bh-ceiling}{teal}{\pi_0\,q} \le q, \qquad \hl{by-harmonic}{purple}{H_m = \sum_{j=1}^{m}\frac{1}{j}}
   \end{aligned}$$
 
   <div class="aha-box">
@@ -297,17 +297,17 @@ print(np.round(np.array(m_r).reshape(T, 4, 2).mean(axis=0), 3))</code></pre>
         aria-label="Two-panel base-rate FDR and optional stopping visualization showing a Bayes-scissors unit square slicing significant hits into true positives and false alarms on the left, paired with frequentist peeking or forking-path false-alarm inflation versus the flat invariant Bayes-factor Ville bound across K looks on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-mt3-tp"></span>True discovery (signal)</span>
-        <span class="legend-item"><span class="swatch" id="sw-mt3-fp"></span>False alarm (null)</span>
+        <span class="legend-item" data-hl="false-alarm-slab"><span class="swatch" id="sw-mt3-fp"></span>False alarm (null)</span>
         <span class="legend-item"><span class="swatch" id="sw-mt3-freq"></span>Frequentist $\alpha_{\mathrm{eff}}(K)$</span>
         <span class="legend-item"><span class="swatch" id="sw-mt3-bf"></span>$\mathrm{BF}_{10} \ge B$ hit rate</span>
-        <span class="legend-item"><span class="swatch" id="sw-mt3-ville" style="height:2px;border-top:2px dashed;background:none;"></span>Ville ceiling $1/B$</span>
+        <span class="legend-item" data-hl="ville-ceiling"><span class="swatch" id="sw-mt3-ville" style="height:2px;border-top:2px dashed;background:none;"></span>Ville ceiling $1/B$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="mt3-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="false-alarm-slab">
         <div class="control-label">
           <span>True-null base rate $\pi_0$ (prior skepticism)</span>
           <span class="control-val" id="val-mt3-pi0">0.90</span>
@@ -328,7 +328,7 @@ print(np.round(np.array(m_r).reshape(T, 4, 2).mean(axis=0), 3))</code></pre>
         </div>
         <input id="sl-mt3-k" type="range" min="1" max="20" step="1" value="1" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="ville-ceiling">
         <div class="control-label">
           <span>Bayes-factor threshold $B$ (Ville $1/B$)</span>
           <span class="control-val" id="val-mt3-b">10</span>
@@ -340,8 +340,8 @@ print(np.round(np.array(m_r).reshape(T, 4, 2).mean(axis=0), 3))</code></pre>
   </div>
 
   $$\begin{aligned}
-    \mathrm{FDR}_{\mathrm{Bayes}} &= \frac{\pi_0\,\alpha_{\mathrm{eff}}}{\pi_0\,\alpha_{\mathrm{eff}} + (1 - \pi_0)(1 - \beta)}, \\
-    \mathbb{P}_{H_0}\!\left(\sup_{n \ge 1}\mathrm{BF}_{10}(n) \ge B\right) &\le \frac{1}{B}, \qquad p_{(k)} \le \frac{k}{m\,H_m}\,q \;\;\text{(BY for correlated tests)}
+    \mathrm{FDR}_{\mathrm{Bayes}} &= \frac{\hl{false-alarm-slab}{crimson}{\pi_0\,\alpha_{\mathrm{eff}}}}{\pi_0\,\alpha_{\mathrm{eff}} + (1 - \pi_0)(1 - \beta)}, \\
+    \mathbb{P}_{H_0}\!\left(\sup_{n \ge 1}\mathrm{BF}_{10}(n) \ge B\right) &\le \hl{ville-ceiling}{purple}{\frac{1}{B}}, \qquad p_{(k)} \le \frac{k}{m\,\hl{by-harmonic}{purple}{H_m}}\,q \;\;\text{(BY for correlated tests)}
   \end{aligned}$$
 
   <div class="aha-box">

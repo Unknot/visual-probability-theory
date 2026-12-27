@@ -37,14 +37,14 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-sp1-a"></span><span id="lbl-sp1-a">Open Surg (A)</span></span>
         <span class="legend-item"><span class="swatch" id="sw-sp1-b"></span><span id="lbl-sp1-b">PCNL (B)</span></span>
-        <span class="legend-item"><span class="swatch" id="sw-sp1-pool" style="height:2px;border-top:2px dashed;background:none;"></span>Pooled sum slope</span>
+        <span class="legend-item" data-hl="pooled-rate"><span class="swatch" id="sw-sp1-pool" style="height:2px;border-top:2px dashed;background:none;"></span>Pooled sum slope</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="sp1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="slab-weight">
         <div class="control-label">
           <span>Share of Group A in harder slab $w_A = \mathbb{P}(Z = 2 \mid X = A)$</span>
           <span class="control-val" id="val-sp1-wa">0.751</span>
@@ -63,9 +63,9 @@
   </div>
 
   $$\begin{aligned}
-  \mathbb{P}(Y = 1 \mid X = x) &= \sum_{z \in \{1, 2\}} \mathbb{P}(Y = 1 \mid X = x, Z = z) \\
-  &\qquad\quad \times \mathbb{P}(Z = z \mid X = x) \\
-  &= (1 - w_x)\,r_{x,1} + w_x\,r_{x,2}
+  \hl{pooled-rate}{crimson}{\mathbb{P}(Y = 1 \mid X = x)} &= \sum_{z \in \{1, 2\}} \hl{stratum-rate}{teal}{\mathbb{P}(Y = 1 \mid X = x, Z = z)} \\
+  &\qquad\quad \times \hl{slab-weight}{gold}{\mathbb{P}(Z = z \mid X = x)} \\
+  &= (1 - w_x)\,r_{x,1} + \hl{slab-weight}{gold}{w_x}\,r_{x,2}
   \end{aligned}$$
 
   <div class="aha-box">
@@ -159,7 +159,7 @@ print(f"A: {rA[0]:.3f}, {rA[1]:.3f} | pool {pA:.3f} | B: {rB[0]:.3f}, {rB[1]:.3f
       <div class="viz-readout" id="sp2-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="between-slope">
         <div class="control-label">
           <span>Between-group vertical step $\Delta y$ (drag negative to flip!)</span>
           <span class="control-val" id="val-sp2-dy">&minus;2.60</span>
@@ -178,8 +178,8 @@ print(f"A: {rA[0]:.3f}, {rA[1]:.3f} | pool {pA:.3f} | B: {rB[0]:.3f}, {rB[1]:.3f
   </div>
 
   $$\begin{aligned}
-  \mathrm{Cov}(X, Y) &= \mathbb{E}[\mathrm{Cov}(X, Y \mid Z)] + \mathrm{Cov}(\mathbb{E}[X \mid Z],\,\mathbb{E}[Y \mid Z]) \\
-  \beta_{\mathrm{pool}} &= \frac{S_{XX}^{\mathrm{W}}}{S_{XX}^{\mathrm{T}}}\,\beta_W + \frac{S_{XX}^{\mathrm{B}}}{S_{XX}^{\mathrm{T}}}\,\beta_B
+  \mathrm{Cov}(X, Y) &= \hl{within-slope}{blue}{\mathbb{E}[\mathrm{Cov}(X, Y \mid Z)]} + \hl{between-slope}{amber}{\mathrm{Cov}(\mathbb{E}[X \mid Z],\,\mathbb{E}[Y \mid Z])} \\
+  \beta_{\mathrm{pool}} &= \hl{within-slope}{blue}{\frac{S_{XX}^{\mathrm{W}}}{S_{XX}^{\mathrm{T}}}\,\beta_W} + \hl{between-slope}{amber}{\frac{S_{XX}^{\mathrm{B}}}{S_{XX}^{\mathrm{T}}}\,\beta_B}
   \end{aligned}$$
 
   <div class="aha-box">
@@ -278,9 +278,9 @@ print(f"within={bw:.3f}  pool={b_pool:.3f}")</code></pre>
   </div>
 
   $$\begin{aligned}
-  \text{Confounder } (X \leftarrow Z \to Y): &\quad \mathbb{P}(Y = 1 \mid \mathrm{do}(X)) \\
-  &= \sum_z \mathbb{P}(Y = 1 \mid X, Z = z)\,\mathbb{P}(Z = z) \\[6pt]
-  \text{Mediator } (X \to Z \to Y): &\quad \mathbb{P}(Y = 1 \mid \mathrm{do}(X)) = \mathbb{P}(Y = 1 \mid X)
+  \text{Confounder } (X \leftarrow Z \to Y): &\quad \hl{do-effect}{teal}{\mathbb{P}(Y = 1 \mid \mathrm{do}(X))} \\
+  &= \hl{backdoor-adj}{gold}{\sum_z \mathbb{P}(Y = 1 \mid X, Z = z)\,\mathbb{P}(Z = z)} \\[6pt]
+  \text{Mediator } (X \to Z \to Y): &\quad \hl{do-effect}{teal}{\mathbb{P}(Y = 1 \mid \mathrm{do}(X))} = \mathbb{P}(Y = 1 \mid X)
   \end{aligned}$$
 
   <div class="aha-box">

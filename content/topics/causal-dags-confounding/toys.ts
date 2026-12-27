@@ -2,7 +2,50 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath, renderTextWithMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'collider-signal': {
+    label: 'Shared Collider Signal',
+    tip: 'Both independent parents drive $Z$ with strength $a$; larger $a$ pins $X + Y$ tightly inside any slice, amplifying the induced negative trade-off.',
+    color: 'amber',
+  },
+  'noise-damp': {
+    label: 'Collider Noise Variance',
+    tip: 'Independent noise $\\varepsilon_Z$ blurs the gate $Z = aX + aY + \\varepsilon_Z$, softening the trade-off between parents so $\\rho(X, Y \\mid Z)$ pulls back toward zero.',
+    color: 'purple',
+  },
+  'coll-rho': {
+    label: 'Induced Collider Correlation',
+    tip: 'Conditioning on a common effect forces independent parents to explain each other away, turning zero marginal correlation into a negative slope inside the slice.',
+    color: 'crimson',
+  },
+  'do-intervention': {
+    label: 'Interventional Distribution',
+    tip: 'Unlike passively observing $X = x$, the operator $\\mathrm{do}(X = x)$ snips every incoming arrow into $X$ to isolate purely forward causal effects on $Y$.',
+    color: 'teal',
+  },
+  'confounder-weight': {
+    label: 'Marginal Confounder Weight',
+    tip: 'Each stratum is weighted by the population share $\\mathbb{P}(Z = z)$, not the treated share $\\mathbb{P}(Z = z \\mid X = x)$, keeping confounding severed.',
+    color: 'amber',
+  },
+  'ate-causal': {
+    label: 'Average Causal Effect',
+    tip: 'Compares mean outcomes when every unit is intervened to $X = 1$ versus $X = 0$, defining the true causal target $\\tau = 0.50$.',
+    color: 'blue',
+  },
+  'rct-diff': {
+    label: 'Observed Group Difference',
+    tip: 'Under a fair coin flip, incoming arrows into $X$ are severed, so this plain difference of means recovers the true causal effect without hidden bias.',
+    color: 'teal',
+  },
+};
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -258,6 +301,7 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -407,10 +451,19 @@ export function mountToys(root: HTMLElement): () => void {
             ];
 
     // If collider is opened by conditioning on Z, draw the glowing phantom arc X <-> Y
+    const s1Hl = activeHl === 'collider-signal' || activeHl === 'noise-damp' || activeHl === 'coll-rho' ? activeHl : null;
     if (s1State.triad === 'collider' && s1State.condOnZ) {
       ctx.save();
-      ctx.strokeStyle = rgba(T.crimson, 0.85);
-      ctx.lineWidth = 2.6;
+      if (s1Hl === 'coll-rho') {
+        ctx.strokeStyle = rgba(T.crimson, 0.28);
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(nodeX.x, nodeX.y - nodeR - 4);
+        ctx.quadraticCurveTo(gCx, nodeX.y - 68, nodeY.x, nodeY.y - nodeR - 4);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, s1Hl === 'coll-rho' ? 1 : 0.85);
+      ctx.lineWidth = s1Hl === 'coll-rho' ? 3.8 : 2.6;
       ctx.setLineDash([7, 5]);
       ctx.lineDashOffset = -s1Phase * 28;
       ctx.beginPath();
@@ -425,6 +478,26 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.restore();
     }
 
+    // Highlight coupling edges for collider-signal
+    if (s1Hl === 'collider-signal') {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      for (const { a, b } of edgeDefs) {
+        const dxE = b.x - a.x;
+        const dyE = b.y - a.y;
+        const lenE = Math.hypot(dxE, dyE) || 1;
+        const uxE = dxE / lenE;
+        const uyE = dyE / lenE;
+        ctx.beginPath();
+        ctx.moveTo(a.x + uxE * (a.r + 3), a.y + uyE * (a.r + 3));
+        ctx.lineTo(b.x - uxE * (b.r + 5), b.y - uyE * (b.r + 5));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     const segs = edgeDefs.map(({ a, b }) =>
       drawArrowSegment(
         ctx,
@@ -434,11 +507,27 @@ export function mountToys(root: HTMLElement): () => void {
         b.y,
         a.r + 3,
         b.r + 5,
-        rgba(flowCol, isOpen ? 0.92 : 0.48),
-        isOpen ? 2.9 : 2.0,
-        isOpen ? [] : [5, 5],
+        s1Hl === 'collider-signal'
+          ? rgba(T.amber, 0.98)
+          : rgba(flowCol, isOpen ? 0.92 : 0.48),
+        s1Hl === 'collider-signal' ? 3.8 : isOpen ? 2.9 : 2.0,
+        isOpen || s1Hl === 'collider-signal' ? [] : [5, 5],
       ),
     );
+    if (s1Hl === 'collider-signal') {
+      for (const seg of segs) {
+        const mx = (seg.sx + seg.ex) * 0.5;
+        const my = (seg.sy + seg.ey) * 0.5;
+        const lbl = `a=${s1State.a.toFixed(2)}`;
+        ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+        const tw = ctx.measureText(lbl).width + 8;
+        ctx.fillStyle = rgba(T.bg, 0.94);
+        ctx.fillRect(mx - tw / 2, my - 8, tw, 15);
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.textAlign = 'center';
+        ctx.fillText(lbl, mx, my + 3);
+      }
+    }
 
     // Animated flow particles
     const PCOUNT = 4;
@@ -512,7 +601,55 @@ export function mountToys(root: HTMLElement): () => void {
     drawTriadNode(nodeX, 'X', 'cause', T.blue);
     drawTriadNode(nodeY, 'Y', 'effect', T.blue);
     const zSub = s1State.condOnZ ? 'sliced' : s1State.triad === 'fork' ? 'confounder' : s1State.triad === 'chain' ? 'mediator' : 'collider';
-    drawTriadNode(nodeZ, 'Z', zSub, isOpen && s1State.triad === 'collider' ? T.crimson : s1State.condOnZ ? T.blue : T.amber, s1State.condOnZ);
+    if (s1Hl === 'noise-damp') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(nodeZ.x, nodeZ.y, nodeZ.r + 12, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.purple, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.purple, 0.92);
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([4, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.fillStyle = rgba(T.purple, 1);
+      ctx.textAlign = 'center';
+      ctx.fillText('±ε_Z', nodeZ.x, nodeZ.y + nodeZ.r + 24);
+      ctx.restore();
+    } else if (s1Hl === 'coll-rho' && s1State.triad === 'collider' && !s1State.condOnZ) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(nodeZ.x, nodeZ.y, nodeZ.r + 9, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(T.crimson, 0.9);
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.restore();
+    } else if (s1Hl === 'collider-signal') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(nodeZ.x, nodeZ.y, nodeZ.r + 9, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(T.amber, 0.72);
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawTriadNode(
+      nodeZ,
+      'Z',
+      zSub,
+      s1Hl === 'noise-damp'
+        ? T.purple
+        : s1Hl === 'collider-signal'
+          ? T.amber
+          : isOpen && s1State.triad === 'collider'
+            ? T.crimson
+            : s1State.condOnZ
+              ? T.blue
+              : T.amber,
+      s1State.condOnZ,
+    );
 
     // Valve badge
     const valveTxt =
@@ -592,7 +729,7 @@ export function mountToys(root: HTMLElement): () => void {
       const py = toPY(data.ys[i]);
       const zNorm = clamp((data.zs[i] + 2) / 4, 0, 1);
       const col = zNorm > 0.5 ? T.amber : T.blue;
-      ctx.fillStyle = rgba(col, s1State.condOnZ ? 0.14 : 0.55);
+      ctx.fillStyle = rgba(col, s1State.condOnZ ? (s1Hl === 'coll-rho' ? 0.08 : 0.14) : 0.55);
       ctx.beginPath();
       ctx.arc(px, py, s1State.condOnZ ? 2.5 : 3.1, 0, Math.PI * 2);
       ctx.fill();
@@ -602,9 +739,15 @@ export function mountToys(root: HTMLElement): () => void {
     if (s1State.condOnZ) {
       const sliceCol = s1State.triad === 'collider' ? T.crimson : T.teal;
       for (let i = 0; i < selX.length; i++) {
+        if (s1Hl === 'coll-rho') {
+          ctx.fillStyle = rgba(T.crimson, 0.25);
+          ctx.beginPath();
+          ctx.arc(toPX(selX[i]), toPY(selY[i]), 7.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.fillStyle = rgba(sliceCol, 0.92);
         ctx.beginPath();
-        ctx.arc(toPX(selX[i]), toPY(selY[i]), 4.0, 0, Math.PI * 2);
+        ctx.arc(toPX(selX[i]), toPY(selY[i]), s1Hl === 'coll-rho' ? 4.4 : 4.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = rgba(T.bg, 0.85);
         ctx.lineWidth = 0.8;
@@ -618,8 +761,51 @@ export function mountToys(root: HTMLElement): () => void {
     const lineCol = s1State.condOnZ
       ? (s1State.triad === 'collider' ? T.crimson : T.teal)
       : (s1State.triad === 'collider' ? T.subtle : T.amber);
-    ctx.strokeStyle = rgba(lineCol, 0.96);
-    ctx.lineWidth = 2.6;
+
+    // Purple residual-spread band for noise-damp spotlight
+    if (s1Hl === 'noise-damp') {
+      const rx = s1State.condOnZ ? selX : data.xs;
+      const ry = s1State.condOnZ ? selY : data.ys;
+      let sse = 0;
+      for (let i = 0; i < rx.length; i++) {
+        const res = ry[i] - (statsSel.intercept + statsSel.slope * rx[i]);
+        sse += res * res;
+      }
+      const resSd = rx.length > 2 ? Math.sqrt(sse / (rx.length - 2)) : 0.45;
+      ctx.save();
+      ctx.fillStyle = rgba(T.purple, 0.16);
+      ctx.beginPath();
+      ctx.moveTo(toPX(-span), toPY(statsSel.intercept + statsSel.slope * -span + resSd));
+      ctx.lineTo(toPX(span), toPY(statsSel.intercept + statsSel.slope * span + resSd));
+      ctx.lineTo(toPX(span), toPY(statsSel.intercept + statsSel.slope * span - resSd));
+      ctx.lineTo(toPX(-span), toPY(statsSel.intercept + statsSel.slope * -span - resSd));
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.purple, 0.86);
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(toPX(-span), toPY(statsSel.intercept + statsSel.slope * -span + resSd));
+      ctx.lineTo(toPX(span), toPY(statsSel.intercept + statsSel.slope * span + resSd));
+      ctx.moveTo(toPX(-span), toPY(statsSel.intercept + statsSel.slope * -span - resSd));
+      ctx.lineTo(toPX(span), toPY(statsSel.intercept + statsSel.slope * span - resSd));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (s1Hl === 'coll-rho') {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 9.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(toPX(-span), toPY(statsSel.intercept + statsSel.slope * -span));
+      ctx.lineTo(toPX(span), toPY(statsSel.intercept + statsSel.slope * span));
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(s1Hl === 'coll-rho' ? T.crimson : lineCol, 0.96);
+    ctx.lineWidth = s1Hl === 'coll-rho' ? 3.6 : 2.6;
     ctx.beginPath();
     ctx.moveTo(toPX(-span), toPY(statsSel.intercept + statsSel.slope * -span));
     ctx.lineTo(toPX(span), toPY(statsSel.intercept + statsSel.slope * span));
@@ -664,7 +850,7 @@ export function mountToys(root: HTMLElement): () => void {
     s1Eq.innerHTML = renderInlineMath(
       s1State.triad === 'collider'
         ? (s1State.condOnZ
-            ? `X \\not\\perp\\!\\!\\!\\perp Y \\mid Z \\quad \\text{(collider opened!)}:\\; \\rho(X,Y\\mid Z) = ${theoCond.toFixed(2)}`
+            ? `X \\not\\perp\\!\\!\\!\\perp Y \\mid Z \\quad \\text{(collider opened!)}:\\; \\hl{coll-rho}{crimson}{\\rho(X,Y\\mid Z)} = -\\frac{\\hl{collider-signal}{amber}{a^2}}{a^2 + \\hl{noise-damp}{purple}{\\sigma_{\\varepsilon}^2}} = ${theoCond.toFixed(2)}`
             : `X \\perp\\!\\!\\!\\perp Y \\quad \\text{(collider shut)}:\\; \\rho(X,Y) = 0.00`)
         : (s1State.condOnZ
             ? `X \\perp\\!\\!\\!\\perp Y \\mid Z \\quad \\text{(valve closed)}:\\; \\rho(X,Y\\mid Z) = 0.00`
@@ -771,11 +957,11 @@ export function mountToys(root: HTMLElement): () => void {
       defaultAdj: [],
       statusFn: (adj, doOn) => {
         if (doOn) {
-          if (adj.has('M')) return { text: 'do(X) severed Z→X, but adjusting M blocks X→M→Y!', openBackdoor: false, formula: '\\text{do}(X) \\text{ applied; drop } M \\text{ to keep total effect } 0.60' };
-          return { text: 'Graph surgery do(X) snipped Z→X: zero backdoors remain!', openBackdoor: false, formula: '\\mathbb{P}(Y\\mid \\mathrm{do}(X)) = 0.25 + 0.70(0.50) = 0.60' };
+          if (adj.has('M')) return { text: 'do(X) severed Z→X, but adjusting M blocks X→M→Y!', openBackdoor: false, formula: '\\hl{do-intervention}{teal}{\\mathrm{do}(X)} \\text{ applied; drop } M \\text{ to keep total effect } 0.60' };
+          return { text: 'Graph surgery do(X) snipped Z→X: zero backdoors remain!', openBackdoor: false, formula: '\\hl{do-intervention}{teal}{\\mathbb{P}(Y\\mid \\mathrm{do}(X))} = 0.25 + 0.70(0.50) = 0.60' };
         }
         if (adj.has('Z') && adj.has('M')) return { text: 'Z blocks backdoor, but M blocks mediator X→M→Y (overcontrol = 0.25)!', openBackdoor: false, formula: '\\mathbf{S}=\\{Z,M\\}:\\; \\text{direct effect only } = 0.25 \\neq 0.60' };
-        if (adj.has('Z')) return { text: 'Valid backdoor set S={Z}: backdoor blocked, full effect 0.60 recovered!', openBackdoor: false, formula: '\\mathbf{S}=\\{Z\\}:\\; \\text{exact backdoor adjustment } = 0.60' };
+        if (adj.has('Z')) return { text: 'Valid backdoor set S={Z}: backdoor blocked, full effect 0.60 recovered!', openBackdoor: false, formula: '\\mathbf{S}=\\{Z\\}:\\; \\sum_z \\mathbb{P}(Y\\mid X,Z=z)\\,\\hl{confounder-weight}{amber}{\\mathbb{P}(Z=z)} = 0.60' };
         if (adj.has('M')) return { text: 'Double trap! Backdoor X←Z→Y is OPEN AND M blocks mediator X→M→Y!', openBackdoor: true, formula: '\\mathbf{S}=\\{M\\}:\\; \\text{open backdoor } Z + \\text{overcontrol } M' };
         return { text: 'Backdoor X←Z→Y is OPEN! Adjust for Z or Apply do(X).', openBackdoor: true, formula: '\\text{Open backdoor } X \\leftarrow Z \\rightarrow Y \\;\\text{(naive bias!)}' };
       },
@@ -800,7 +986,7 @@ export function mountToys(root: HTMLElement): () => void {
       defaultDo: false,
       defaultAdj: [],
       statusFn: (adj, doOn) => {
-        if (doOn) return { text: 'do(X) severed U₁→X: M-path stays dead even if you touch C!', openBackdoor: false, formula: '\\mathrm{do}(X) \\text{ breaks } U_1 \\to X:\\; \\hat{\\tau} = 0.60' };
+        if (doOn) return { text: 'do(X) severed U₁→X: M-path stays dead even if you touch C!', openBackdoor: false, formula: '\\hl{do-intervention}{teal}{\\mathrm{do}(X)} \\text{ breaks } U_1 \\to X:\\; \\hat{\\tau} = 0.60' };
         if (adj.has('C')) return { text: 'M-BIAS! Conditioning on C blasted open X←U₁→C←U₂→Y!', openBackdoor: true, formula: '\\mathbf{S}=\\{C\\}:\\; \\text{collider opened! Bias drags } \\hat{\\tau} \\text{ down}' };
         return { text: 'Safe! S=∅ leaves collider C shut, recovering exact 0.60.', openBackdoor: false, formula: '\\mathbf{S}=\\emptyset:\\; C \\text{ blocks the M-path naturally } = 0.60' };
       },
@@ -824,7 +1010,7 @@ export function mountToys(root: HTMLElement): () => void {
       defaultAdj: [],
       isFrontDoor: true,
       statusFn: (adj, doOn) => {
-        if (doOn) return { text: 'do(X) severed U→X: full front-door path X→M→Y yields 0.60!', openBackdoor: false, formula: '\\mathrm{do}(X) \\implies \\beta_{M\\sim X}\\beta_{Y\\sim M} = 0.80(0.75) = 0.60' };
+        if (doOn) return { text: 'do(X) severed U→X: full front-door path X→M→Y yields 0.60!', openBackdoor: false, formula: '\\hl{do-intervention}{teal}{\\mathrm{do}(X)} \\implies \\beta_{M\\sim X}\\beta_{Y\\sim M} = 0.80(0.75) = 0.60' };
         if (adj.has('M')) return { text: 'Adjusting M blocks causal pipe X→M→Y while U stays open!', openBackdoor: true, formula: '\\mathbf{S}=\\{M\\}:\\; \\text{pure confounding bias remains!}' };
         return { text: 'Backdoor via hidden U is unblocked, yet Front-Door X→M & M→Y|X recovers 0.60!', openBackdoor: true, formula: '\\text{Front-door: } \\beta_{M\\sim X}\\cdot \\beta_{Y\\sim M\\mid X} = 0.80\\times 0.75 = 0.60' };
       },
@@ -850,7 +1036,7 @@ export function mountToys(root: HTMLElement): () => void {
       statusFn: (adj, doOn) => {
         if (!doOn) return { text: 'Randomization turned off — backdoor X←Z→Y re-opens!', openBackdoor: true, formula: '\\text{Surgery off: backdoor } X \\leftarrow Z \\rightarrow Y \\text{ open}' };
         if (adj.has('M')) return { text: 'Even in an RCT, adjusting post-treatment mediator M causes overcontrol bias!', openBackdoor: false, formula: '\\text{Post-treatment } M \\text{ blocks } X \\to M \\to Y \\;(= 0.25)' };
-        return { text: adj.has('Z') ? 'RCT + adjust Z: unbiased 0.60 with tighter precision!' : 'RCT cuts Z→X automatically: naive difference = exact 0.60!', openBackdoor: false, formula: '\\mathrm{RCT}:\\; \\mathbb{E}[Y\\mid X] = \\mathbb{E}[Y\\mid \\mathrm{do}(X)] = 0.60' };
+        return { text: adj.has('Z') ? 'RCT + adjust Z: unbiased 0.60 with tighter precision!' : 'RCT cuts Z→X automatically: naive difference = exact 0.60!', openBackdoor: false, formula: '\\mathrm{RCT}:\\; \\mathbb{E}[Y\\mid X] = \\hl{do-intervention}{teal}{\\mathbb{E}[Y\\mid \\mathrm{do}(X)]} = 0.60' };
       },
     },
   };
@@ -893,7 +1079,7 @@ export function mountToys(root: HTMLElement): () => void {
     drawSurgery();
   }
 
-  function drawSurgery() {
+  function drawSurgery(updateDom = true) {
     const rectW = Math.max(260, Math.floor(s2Canvas.getBoundingClientRect().width));
     const stacked = rectW < 560;
     const cssH = stacked ? 600 : 365;
@@ -953,6 +1139,7 @@ export function mountToys(root: HTMLElement): () => void {
     s2HitNodes = coords.map((c) => ({ id: c.id, x: c.x, y: c.y, r: c.r, observed: c.observed, role: c.role }));
 
     // Draw edges
+    const s2Hl = activeHl === 'do-intervention' || activeHl === 'confounder-weight' ? activeHl : null;
     for (const e of p.edges) {
       const a = coords[e.from];
       const b = coords[e.to];
@@ -971,11 +1158,40 @@ export function mountToys(root: HTMLElement): () => void {
         col = blockedByM ? rgba(T.subtle, 0.48) : rgba(T.teal, 0.95);
         width = blockedByM ? 2.0 : 2.9;
         dash = blockedByM ? [4, 4] : [];
+        if (s2Hl === 'do-intervention' && !blockedByM) {
+          ctx.save();
+          ctx.strokeStyle = rgba(T.teal, 0.28);
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          const dxE = b.x - a.x;
+          const dyE = b.y - a.y;
+          const lenE = Math.hypot(dxE, dyE) || 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x + (dxE / lenE) * (a.r + 3), a.y + (dyE / lenE) * (a.r + 3));
+          ctx.lineTo(b.x - (dxE / lenE) * (b.r + 5), b.y - (dyE / lenE) * (b.r + 5));
+          ctx.stroke();
+          ctx.restore();
+          width = 3.8;
+        }
       } else if (e.kind === 'backdoor') {
         const blockedByZ = s2Adj.has('Z') && (a.id === 'Z' || b.id === 'Z');
         col = blockedByZ ? rgba(T.subtle, 0.48) : rgba(T.crimson, 0.92);
         width = blockedByZ ? 2.0 : 2.8;
         dash = blockedByZ ? [5, 4] : [];
+        if (s2Hl === 'confounder-weight') {
+          ctx.save();
+          ctx.strokeStyle = rgba(T.amber, 0.22);
+          ctx.lineWidth = 9;
+          ctx.lineCap = 'round';
+          const dxE = b.x - a.x;
+          const dyE = b.y - a.y;
+          const lenE = Math.hypot(dxE, dyE) || 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x + (dxE / lenE) * (a.r + 3), a.y + (dyE / lenE) * (a.r + 3));
+          ctx.lineTo(b.x - (dxE / lenE) * (b.r + 5), b.y - (dyE / lenE) * (b.r + 5));
+          ctx.stroke();
+          ctx.restore();
+        }
       } else if (e.kind === 'collider') {
         const opened = s2Adj.has('C') && !s2DoOn;
         col = opened ? rgba(T.crimson, 0.95) : rgba(T.subtle, 0.62);
@@ -987,11 +1203,17 @@ export function mountToys(root: HTMLElement): () => void {
       if (isCut) {
         const mx = (seg.sx + seg.ex) * 0.5;
         const my = (seg.sy + seg.ey) * 0.5;
+        if (s2Hl === 'do-intervention') {
+          ctx.fillStyle = rgba(T.teal, 0.28);
+          ctx.beginPath();
+          ctx.arc(mx, my, 15, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.fillStyle = rgba(T.bg, 0.95);
         ctx.beginPath();
         ctx.arc(mx, my, 10, 0, Math.PI * 2);
         ctx.fill();
-        drawScissorsMark(ctx, mx, my, rgba(T.crimson, 0.98), 0.9);
+        drawScissorsMark(ctx, mx, my, rgba(s2Hl === 'do-intervention' ? T.teal : T.crimson, 0.98), 0.9);
       } else if (e.w > 0 && Math.hypot(b.x - a.x, b.y - a.y) > 70) {
         // Show edge coefficient cleanly near midpoint
         const mx = (seg.sx + seg.ex) * 0.5;
@@ -1019,6 +1241,30 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.fillStyle = rgba(T.bg, 0.9);
         ctx.fillRect(nd.x - nd.r - 5, nd.y - nd.r - 5, (nd.r + 5) * 2, (nd.r + 5) * 2);
         ctx.strokeRect(nd.x - nd.r - 5, nd.y - nd.r - 5, (nd.r + 5) * 2, (nd.r + 5) * 2);
+      }
+      const isConfounderNode = nd.id === 'Z' || nd.id === 'U' || nd.id === 'U1' || nd.id === 'U2';
+      if (s2Hl === 'confounder-weight' && isConfounderNode) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(nd.x, nd.y, nd.r + 11, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.amber, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = rgba(T.amber, 0.92);
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.textAlign = 'center';
+        ctx.fillText(`P(${nd.label})`, nd.x, nd.y - nd.r - 14);
+        ctx.restore();
+      } else if (s2Hl === 'do-intervention' && (isX || isY)) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(nd.x, nd.y, nd.r + 10, 0, Math.PI * 2);
+        ctx.strokeStyle = rgba(T.teal, 0.55);
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.restore();
       }
 
       ctx.save();
@@ -1108,7 +1354,20 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillRect(bl, by + 4, bwMax, 18);
 
       const barW = Math.max(2, (clamp(b.val, 0, maxScale) / maxScale) * bwMax);
-      ctx.fillStyle = rgba(b.col, 0.9);
+      const isDoBar = b.label === 'True do(X)' || b.label === 'After do(X)';
+      const isNaiveBar = b.label === 'Naive Obs.';
+      const barAlpha =
+        s2Hl === 'do-intervention'
+          ? (isDoBar ? 1.0 : 0.36)
+          : s2Hl === 'confounder-weight'
+            ? (isNaiveBar ? 1.0 : 0.42)
+            : 0.9;
+      if ((s2Hl === 'do-intervention' && isDoBar) || (s2Hl === 'confounder-weight' && isNaiveBar)) {
+        ctx.strokeStyle = rgba(s2Hl === 'do-intervention' ? T.teal : T.amber, 0.95);
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(bl - 2, by + 1, barW + 4, 24);
+      }
+      ctx.fillStyle = rgba(b.col, barAlpha);
       ctx.fillRect(bl, by + 4, barW, 18);
 
       ctx.fillStyle = rgba(T.fg, 0.96);
@@ -1124,6 +1383,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(v.toFixed(1), toBX(v), rBox.y + rBox.h - 10);
     }
 
+    if (!updateDom) return;
     s2Readout.textContent = `${status.text} · Naive=${betaNaive.toFixed(2)} · Current=${betaCur.toFixed(2)} · True=${p.trueTau.toFixed(2)}`;
     s2Eq.innerHTML = renderInlineMath(status.formula);
   }
@@ -1223,7 +1483,7 @@ export function mountToys(root: HTMLElement): () => void {
     return { tau, obsNaive, obsAdj, rctEst };
   }
 
-  function drawRct() {
+  function drawRct(updateDom = true) {
     const rectW = Math.max(260, Math.floor(s3Canvas.getBoundingClientRect().width));
     const stacked = rectW < 560;
     const cssH = stacked ? 580 : 350;
@@ -1299,7 +1559,30 @@ export function mountToys(root: HTMLElement): () => void {
     drawArrowSegment(ctx, nU.x, nU.y, nY.x, nY.y, r + 3, r + 5, uxActive ? rgba(T.crimson, 0.72) : rgba(T.subtle, 0.45), 2.2, [4, 3]);
 
     // X -> Y (true causal arrow tau = 0.50)
-    const xySeg = drawArrowSegment(ctx, nX.x, nX.y, nY.x, nY.y, r + 3, r + 5, rgba(T.teal, 0.98), 3.1);
+    const s3Hl = activeHl === 'ate-causal' || activeHl === 'rct-diff' ? activeHl : null;
+    if (s3Hl) {
+      const hCol = s3Hl === 'ate-causal' ? T.blue : T.teal;
+      ctx.save();
+      ctx.strokeStyle = rgba(hCol, 0.28);
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(nX.x + r + 3, nX.y);
+      ctx.lineTo(nY.x - r - 5, nY.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const xySeg = drawArrowSegment(
+      ctx,
+      nX.x,
+      nX.y,
+      nY.x,
+      nY.y,
+      r + 3,
+      r + 5,
+      rgba(s3Hl === 'ate-causal' ? T.blue : T.teal, 0.98),
+      s3Hl ? 4.0 : 3.1,
+    );
     ctx.font = '700 10.5px ui-monospace, SFMono-Regular, monospace';
     const tauLbl = 'τ = 0.50';
     const tw = ctx.measureText(tauLbl).width + 8;
@@ -1338,6 +1621,29 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(sub, pos.x, pos.y + 13);
     };
 
+    if (s3Hl === 'rct-diff' && rctCut) {
+      ctx.save();
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.beginPath();
+      ctx.arc((zxSeg.sx + zxSeg.ex) / 2, (zxSeg.sy + zxSeg.ey) / 2, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc((uxSeg.sx + uxSeg.ex) / 2, (uxSeg.sy + uxSeg.ey) / 2, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (s3Hl) {
+      ctx.save();
+      ctx.strokeStyle = rgba(s3Hl === 'ate-causal' ? T.blue : T.teal, 0.55);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(nX.x, nX.y, r + 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(nY.x, nY.y, r + 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     drawN(nZ, 'Z', 'observed', T.blue, false, s3State.mode !== 'rct');
     drawN(nU, 'U', 'hidden!', T.crimson, true, false);
     drawN(nX, rctCut ? 'do(X)' : 'X', rctCut ? 'coin flip' : 'treatment', rctCut ? T.teal : T.blue);
@@ -1378,8 +1684,12 @@ export function mountToys(root: HTMLElement): () => void {
     // Vertical true tau = 0.50 line
     const tx = toFX(res.tau);
     ctx.save();
-    ctx.strokeStyle = rgba(T.blue, 0.88);
-    ctx.lineWidth = 2.0;
+    if (s3Hl === 'ate-causal') {
+      ctx.fillStyle = rgba(T.blue, 0.16);
+      ctx.fillRect(tx - 8, rBox.y + 22, 16, rBox.h - 54);
+    }
+    ctx.strokeStyle = rgba(T.blue, s3Hl === 'ate-causal' ? 1 : 0.88);
+    ctx.lineWidth = s3Hl === 'ate-causal' ? 3.2 : 2.0;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(tx, rBox.y + 22);
@@ -1419,8 +1729,24 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // 95% CI whisker
-      ctx.strokeStyle = rgba(row.col, 0.96);
-      ctx.lineWidth = 3.2;
+      const isRctRow = row.label === 'RCT Coin';
+      const rowAlpha =
+        s3Hl === 'rct-diff'
+          ? (isRctRow ? 1 : 0.34)
+          : s3Hl === 'ate-causal'
+            ? 0.48
+            : 0.96;
+      if (s3Hl === 'rct-diff' && isRctRow) {
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(toFX(lo), ry);
+        ctx.lineTo(toFX(hi), ry);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(row.col, rowAlpha);
+      ctx.lineWidth = s3Hl === 'rct-diff' && isRctRow ? 4.2 : 3.2;
       ctx.beginPath();
       ctx.moveTo(toFX(lo), ry);
       ctx.lineTo(toFX(hi), ry);
@@ -1436,9 +1762,15 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // Point estimate dot
-      ctx.fillStyle = rgba(row.col, 1);
+      if (s3Hl === 'rct-diff' && isRctRow) {
+        ctx.fillStyle = rgba(T.teal, 0.28);
+        ctx.beginPath();
+        ctx.arc(toFX(row.beta), ry, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(row.col, rowAlpha);
       ctx.beginPath();
-      ctx.arc(toFX(row.beta), ry, 5.5, 0, Math.PI * 2);
+      ctx.arc(toFX(row.beta), ry, s3Hl === 'rct-diff' && isRctRow ? 6.5 : 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.4;
@@ -1457,6 +1789,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.textAlign = 'center';
     for (const v of [0, 0.5, 1.0, 1.5, 2.0]) ctx.fillText(v.toFixed(1), toFX(v), rBox.y + rBox.h - 10);
 
+    if (!updateDom) return;
     // Exact theoretical bias of Obs Adj Z when gamma_U != 0
     const theoBias = (s3State.gammaU * 0.85) / (s3State.gammaU * s3State.gammaU + 0.25);
 
@@ -1466,7 +1799,7 @@ export function mountToys(root: HTMLElement): () => void {
       `Obs Naive=${res.obsNaive.beta.toFixed(2)} · Obs Adj Z=${res.obsAdj.beta.toFixed(2)} (bias≈+${theoBias.toFixed(2)}) · ` +
       `RCT=${res.rctEst.beta.toFixed(2)} · True τ=0.50`;
     s3Eq.innerHTML = `<span>${renderTextWithMath(
-      `True $\\tau = 0.50$: hidden bias in $\\hat{\\beta}_{Y\\sim X\\mid Z}$ is $\\approx +${theoBias.toFixed(2)}$, while RCT stays centered on $0.50$ regardless of $\\gamma_U$.`,
+      `True $\\hl{ate-causal}{blue}{\\tau = 0.50}$: hidden bias in $\\hat{\\beta}_{Y\\sim X\\mid Z}$ is $\\approx +${theoBias.toFixed(2)}$, while $\\hl{rct-diff}{teal}{\\mathrm{RCT}\\;(\\mathbb{E}[Y\\mid X = 1] - \\mathbb{E}[Y\\mid X = 0])}$ stays centered on 0.50 regardless of $\\gamma_U$.`,
     )}</span>`;
   }
 
@@ -1513,6 +1846,13 @@ export function mountToys(root: HTMLElement): () => void {
     drawRct();
   }
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawTriad(false);
+    drawSurgery(false);
+    drawRct(false);
+  });
+
   syncS2NodePills();
   redrawAll();
 
@@ -1548,6 +1888,7 @@ export function mountToys(root: HTMLElement): () => void {
     if (rafId) cancelAnimationFrame(rafId);
     s1Canvas.removeEventListener('pointerdown', onS1Down);
     s2Canvas.removeEventListener('pointerdown', onS2Down);
+    offMathHl();
     offTheme();
     offResize();
   };

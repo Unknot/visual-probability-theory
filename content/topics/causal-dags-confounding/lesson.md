@@ -35,7 +35,7 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-dag1-flow"></span>Open flow / active correlation</span>
         <span class="legend-item"><span class="swatch" id="sw-dag1-block"></span>Blocked valve / zero flow</span>
-        <span class="legend-item"><span class="swatch" id="sw-dag1-cond"></span>Conditioned slice $|Z - z_0| < 0.30$</span>
+        <span class="legend-item" data-hl="coll-rho"><span class="swatch" id="sw-dag1-cond"></span>Conditioned slice $|Z - z_0| < 0.30$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -49,7 +49,7 @@
         </div>
         <input id="sl-dag1-z0" type="range" min="-2.0" max="2.0" step="0.1" value="1.0" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="collider-signal">
         <div class="control-label">
           <span>Arrow coupling strength $a$</span>
           <span class="control-val" id="val-dag1-a">0.80</span>
@@ -60,7 +60,7 @@
     <div class="eq-bridge" id="dag1-eq"></div>
   </div>
 
-  $$\text{Collider: } X, Y \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1), \quad Z = aX + aY + \varepsilon_Z \;\implies\; \rho(X, Y \mid Z) = -\frac{a^2}{a^2 + \sigma_{\varepsilon}^2}$$
+  $$\text{Collider: } X, Y \stackrel{\text{i.i.d.}}{\sim} \mathcal{N}(0, 1), \quad Z = \hl{collider-signal}{amber}{aX + aY} + \varepsilon_Z \;\implies\; \hl{coll-rho}{crimson}{\rho(X, Y \mid Z)} = -\frac{a^2}{a^2 + \hl{noise-damp}{purple}{\sigma_{\varepsilon}^2}}$$
 
   <div class="aha-box">
     <span class="aha-label">One Valve Rule Explains Every Correlation Mystery</span>
@@ -149,7 +149,7 @@ print(f"fork {r(xf,yf):.3f}-&gt;{r(xf[sf],yf[sf]):.3f}  chain {r(xch,ych):.3f}-&
       <canvas id="canvas-dag-surgery" class="viz-canvas" style="height: 365px;"
         aria-label="Interactive two-panel causal graph surgery canvas showing a 4 or 5 node DAG with clickable adjustment nodes, open backdoor paths, and scissor-cut incoming arrows when do(X) is applied on the left, paired with a bar chart comparing naive, adjusted, and true causal effect on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-dag2-causal"></span>Causal path ($X \to \cdots \to Y$)</span>
+        <span class="legend-item" data-hl="do-intervention"><span class="swatch" id="sw-dag2-causal"></span>Causal path ($X \to \cdots \to Y$)</span>
         <span class="legend-item"><span class="swatch" id="sw-dag2-backdoor"></span>Open backdoor / opened collider</span>
         <span class="legend-item"><span class="swatch" id="sw-dag2-cut"></span>Blocked / snipped by $\mathrm{do}(X)$</span>
       </div>
@@ -161,7 +161,7 @@ print(f"fork {r(xf,yf):.3f}-&gt;{r(xf[sf],yf[sf]):.3f}  chain {r(xch,ych):.3f}-&
     <div class="eq-bridge" id="dag2-eq"></div>
   </div>
 
-  $$\mathbb{P}(Y \mid \mathrm{do}(X = x)) = \sum_{z} \mathbb{P}(Y \mid X = x, Z = z)\,\mathbb{P}(Z = z)$$
+  $$\hl{do-intervention}{teal}{\mathbb{P}(Y \mid \mathrm{do}(X = x))} = \sum_{z} \mathbb{P}(Y \mid X = x, Z = z)\,\hl{confounder-weight}{amber}{\mathbb{P}(Z = z)}$$
 
   <div class="aha-box">
     <span class="aha-label">Never &ldquo;Control for Everything&rdquo;</span>
@@ -246,8 +246,8 @@ print(f"true={0.25+0.7*0.5:.3f} naive={fit(X):.3f} adj_Z={fit(X,Z):.3f} adj_ZM={
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-dag3-naive"></span>Obs. Naive</span>
         <span class="legend-item"><span class="swatch" id="sw-dag3-adj"></span>Obs. Adjusted for $Z$</span>
-        <span class="legend-item"><span class="swatch" id="sw-dag3-rct"></span>RCT (Coin-flip $\mathrm{do}(X)$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-dag3-true"></span>True causal $\tau = 0.50$</span>
+        <span class="legend-item" data-hl="rct-diff"><span class="swatch" id="sw-dag3-rct"></span>RCT (Coin-flip $\mathrm{do}(X)$)</span>
+        <span class="legend-item" data-hl="ate-causal"><span class="swatch" id="sw-dag3-true"></span>True causal $\tau = 0.50$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -272,14 +272,14 @@ print(f"true={0.25+0.7*0.5:.3f} naive={fit(X):.3f} adj_Z={fit(X,Z):.3f} adj_ZM={
     <div class="eq-bridge" id="dag3-eq"></div>
   </div>
 
-  $$\mathbb{E}[Y \mid \mathrm{do}(X = 1)] - \mathbb{E}[Y \mid \mathrm{do}(X = 0)] \;\stackrel{\text{RCT}}{=}\; \mathbb{E}[Y \mid X = 1] - \mathbb{E}[Y \mid X = 0]$$
+  $$\hl{ate-causal}{blue}{\mathbb{E}[Y \mid \mathrm{do}(X = 1)] - \mathbb{E}[Y \mid \mathrm{do}(X = 0)]} \;\stackrel{\text{RCT}}{=}\; \hl{rct-diff}{teal}{\mathbb{E}[Y \mid X = 1] - \mathbb{E}[Y \mid X = 0]}$$
 
   <div class="aha-box">
     <span class="aha-label">Big Data Cannot Cure Hidden Bias</span>
     Crank the sample size slider from $n = 100$ all the way to $n = 1{,}200$ at
     $\gamma_U = 0.75$. The <strong>RCT</strong> confidence bar tightens happily around the
     true $\tau = 0.50$. Meanwhile, the <strong>Observational (Adjusted for $Z$)</strong> bar
-    tightens around the <em>wrong</em> number ($1.28$ instead of $0.50$)&mdash;giving you a
+    tightens around the <em>wrong</em> number (1.28 instead of 0.50)&mdash;giving you a
     razor-sharp, ultra-confident lie! That is why randomization powers
     <a href="#/topic/ab-testing-and-power">A/B Testing, Power &amp; Minimum Detectable Effects</a>:
     it turns $\mathrm{do}(X)$ from an assumption into engineering. <strong>Zero Lies caveat:</strong>

@@ -36,15 +36,15 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-sel1-surv"></span>Selected survivors ($X + Y > c$)</span>
         <span class="legend-item"><span class="swatch" id="sw-sel1-drop"></span>Cropped / unobserved</span>
-        <span class="legend-item"><span class="swatch" id="sw-sel1-reg"></span>Survivor OLS slope ($\hat{r}_{\mathrm{surv}}$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-sel1-cut"></span>Selection gate $X + Y = c$</span>
+        <span class="legend-item" data-hl="survivor-corr"><span class="swatch" id="sw-sel1-reg"></span>Survivor OLS slope ($\hat{r}_{\mathrm{surv}}$)</span>
+        <span class="legend-item" data-hl="collider-gate"><span class="swatch" id="sw-sel1-cut"></span>Selection gate $X + Y = c$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="sel1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="collider-gate">
         <div class="control-label">
           <span>Selection gate $c$ (keep $X + Y > c$)</span>
           <span class="control-val" id="val-sel1-c">1.20</span>
@@ -63,8 +63,8 @@
   </div>
 
   $$\begin{aligned}
-  X \perp\!\!\!\perp Y &\;\not\!\!\implies\; X \perp\!\!\!\perp Y \mid (X + Y > c) \\[4pt]
-  r_{\mathrm{surv}}(c) &= \frac{-\delta(t)}{2 - \delta(t)}, \qquad t = \frac{c}{\sqrt{2}}, \qquad \delta(t) = \lambda(t)\bigl(\lambda(t) - t\bigr)
+  X \perp\!\!\!\perp Y &\;\not\!\!\implies\; X \perp\!\!\!\perp Y \mid \hl{collider-gate}{crimson}{(X + Y > c)} \\[4pt]
+  \hl{survivor-corr}{amber}{r_{\mathrm{surv}}(c)} &= \frac{-\delta(t)}{2 - \delta(t)}, \qquad t = \frac{c}{\sqrt{2}}, \qquad \delta(t) = \lambda(t)\bigl(\lambda(t) - t\bigr)
   \end{aligned}$$
 
   <div class="aha-box">
@@ -152,8 +152,8 @@ for c_val in (-4.0, 0.0, 1.2, 2.33):
       <canvas id="canvas-sel-wald" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel survivorship bias visualization. Left panel draws a top-down bomber aircraft silhouette displaying observed teal bullet holes on returning planes and hidden crimson fatal hits on downed planes across fuselage, wings, engines, cockpit, and tail. Right panel compares observed survivor hit share against true fatal downed probability per zone, plus a truncated versus true fleet survivability bar."></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-sel2-surv"></span>Returning plane hits (observed)</span>
-        <span class="legend-item"><span class="swatch" id="sw-sel2-down"></span>Downed plane hits (invisible)</span>
+        <span class="legend-item" data-hl="wald-obs-share"><span class="swatch" id="sw-sel2-surv"></span>Returning plane hits (observed)</span>
+        <span class="legend-item" data-hl="wald-zone-survival"><span class="swatch" id="sw-sel2-down"></span>Downed plane hits (invisible)</span>
         <span class="legend-item"><span class="swatch" id="sw-sel2-true"></span>True fleet survivability</span>
       </div>
     </div>
@@ -161,7 +161,7 @@ for c_val in (-4.0, 0.0, 1.2, 2.33):
       <div class="viz-readout" id="sel2-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="wald-zone-survival">
         <div class="control-label">
           <span>Engine/cockpit hit lethality (chance a hit downs the plane)</span>
           <span class="control-val" id="val-sel2-leth">0.92</span>
@@ -179,7 +179,7 @@ for c_val in (-4.0, 0.0, 1.2, 2.33):
     <div class="eq-bridge" id="sel2-eq"></div>
   </div>
 
-  $$\mathbb{P}(\text{Hit in } z \mid \text{Survived}) = \frac{\mathbb{P}(\text{Survived} \mid \text{Hit in } z)\,\mathbb{P}(\text{Hit in } z)}{\mathbb{P}(\text{Survived})}$$
+  $$\hl{wald-obs-share}{teal}{\mathbb{P}(\text{Hit in } z \mid \text{Survived})} = \frac{\hl{wald-zone-survival}{crimson}{\mathbb{P}(\text{Survived} \mid \text{Hit in } z)}\,\mathbb{P}(\text{Hit in } z)}{\mathbb{P}(\text{Survived})}$$
 
   <div class="aha-box">
     <span class="aha-label">Inverting Bayes&rsquo; Rule Exposes the Missing Denominator</span>
@@ -265,9 +265,9 @@ print("obs_survivor:", obs, "\nfatal_prob:  ", fat)</code></pre>
       <canvas id="canvas-sel-missing" class="viz-canvas" style="height: 355px;"
         aria-label="Two-panel missing data lab. Left panel plots outcome Y across two observed strata Z = 0 and Z = 1, coloring observed points in solid teal and dropped missing points as hollow crimson rings. Right panel compares the complete-case naive mean, inverse-probability weighted IPW mean adjusted for Z, and oracle full-sample mean against the vertical dashed true population mean mu = 50 with standard error whiskers."></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-sel3-obs"></span>Observed ($M = 0$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-sel3-miss"></span>Missing ($M = 1$, hidden)</span>
-        <span class="legend-item"><span class="swatch" id="sw-sel3-ipw"></span>IPW adjusted $\hat{\mu}_{\mathrm{IPW}}(Z)$</span>
+        <span class="legend-item" data-hl="ipw-weight"><span class="swatch" id="sw-sel3-obs"></span>Observed ($M = 0$)</span>
+        <span class="legend-item" data-hl="mnar-unseen-y"><span class="swatch" id="sw-sel3-miss"></span>Missing ($M = 1$, hidden)</span>
+        <span class="legend-item" data-hl="ipw-estimate"><span class="swatch" id="sw-sel3-ipw"></span>IPW adjusted $\hat{\mu}_{\mathrm{IPW}}(Z)$</span>
         <span class="legend-item"><span class="swatch" id="sw-sel3-true"></span>True mean $\mu = 50$</span>
       </div>
     </div>
@@ -296,8 +296,8 @@ print("obs_survivor:", obs, "\nfatal_prob:  ", fat)</code></pre>
   $$\begin{aligned}
   \text{MCAR:}&\quad \mathbb{P}(M = 1 \mid Z, Y) = p_0 \\[3pt]
   \text{MAR:}&\quad \mathbb{P}(M = 1 \mid Z, Y) = \mathbb{P}(M = 1 \mid Z) \\[3pt]
-  \text{MNAR:}&\quad \mathbb{P}(M = 1 \mid Z, Y) \text{ depends on unseen } Y \\[4pt]
-  \hat{\mu}_{\mathrm{IPW}} &= \frac{\sum_{i: M_i=0} w_i\,Y_i}{\sum_{i: M_i=0} w_i}, \qquad w_i = \frac{1}{\hat{\mathbb{P}}(M_i = 0 \mid Z_i)}
+  \text{MNAR:}&\quad \hl{mnar-unseen-y}{crimson}{\mathbb{P}(M = 1 \mid Z, Y) \text{ depends on unseen } Y} \\[4pt]
+  \hl{ipw-estimate}{amber}{\hat{\mu}_{\mathrm{IPW}}} &= \frac{\sum_{i: M_i=0} w_i\,Y_i}{\sum_{i: M_i=0} w_i}, \qquad \hl{ipw-weight}{teal}{w_i = \frac{1}{\hat{\mathbb{P}}(M_i = 0 \mid Z_i)}}
   \end{aligned}$$
 
   <div class="aha-box">

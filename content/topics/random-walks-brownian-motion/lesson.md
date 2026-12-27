@@ -39,16 +39,16 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-bm1-hero"></span>Hero pollen path</span>
         <span class="legend-item"><span class="swatch" id="sw-bm1-paths"></span>Ensemble walks</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm1-env1" style="height:2px;border-top:2px dashed;background:none;"></span>$\pm\sqrt{t}$ envelope</span>
+        <span class="legend-item" data-hl="diffusive-scale"><span class="swatch" id="sw-bm1-env1" style="height:2px;border-top:2px dashed;background:none;"></span>$\pm\sqrt{t}$ envelope</span>
         <span class="legend-item"><span class="swatch" id="sw-bm1-env2" style="height:2px;border-top:2px dashed;background:none;"></span>$\pm 2\sqrt{t}$ envelope</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm1-gauss"></span>$\mathcal{N}(0, 1)$ cross-section</span>
+        <span class="legend-item" data-hl="gaussian-increment"><span class="swatch" id="sw-bm1-gauss"></span>$\mathcal{N}(0, 1)$ cross-section</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="bm1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="diffusive-scale">
         <div class="control-label">
           <span>Step resolution $N$ (shrinks $\Delta t = 1/N$)</span>
           <span class="control-val" id="val-bm1-n">N = 10</span>
@@ -66,7 +66,7 @@
     <div class="eq-bridge" id="bm1-eq"></div>
   </div>
 
-  $$W^{(N)}_t = \frac{1}{\sqrt{N}}\sum_{k=1}^{\lfloor Nt \rfloor} \xi_k \;\xrightarrow{d}\; W_t, \qquad W_{t+\Delta t} - W_t \sim \mathcal{N}(0, \Delta t)$$
+  $$W^{(N)}_t = \hl{diffusive-scale}{amber}{\frac{1}{\sqrt{N}}}\sum_{k=1}^{\lfloor Nt \rfloor} \xi_k \;\xrightarrow{d}\; W_t, \qquad W_{t+\Delta t} - W_t \sim \hl{gaussian-increment}{purple}{\mathcal{N}(0, \Delta t)}$$
 
   <div class="aha-box">
     <span class="aha-label">Variance Adds Linearly, So Space Must Shrink as $\sqrt{\Delta t}$</span>
@@ -155,8 +155,8 @@ for N in (10, 40, 200, 1000):
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-bm2-secant"></span>Sampled secants ($N$ steps)</span>
         <span class="legend-item"><span class="swatch" id="sw-bm2-fine"></span>Fine path ($M=4096$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm2-tv"></span>Total variation $\sum |\Delta W_i|$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm2-qv"></span>Quadratic variation $\sum (\Delta W_i)^2$</span>
+        <span class="legend-item" data-hl="total-variation"><span class="swatch" id="sw-bm2-tv"></span>Total variation $\sum |\Delta W_i|$</span>
+        <span class="legend-item" data-hl="quadratic-variation"><span class="swatch" id="sw-bm2-qv"></span>Quadratic variation $\sum (\Delta W_i)^2$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -181,7 +181,7 @@ for N in (10, 40, 200, 1000):
     <div class="eq-bridge" id="bm2-eq"></div>
   </div>
 
-  $$V_1^{(N)} = \sum_{i=1}^{N} |\Delta W_i| \approx \sqrt{\frac{2N}{\pi}} \;\longrightarrow\; \infty, \qquad [W]_t^{(N)} = \sum_{i=1}^{N} (\Delta W_i)^2 \;\xrightarrow{\;\mathbb{P}\;}\; t$$
+  $$V_1^{(N)} = \hl{total-variation}{amber}{\sum_{i=1}^{N} |\Delta W_i|} \approx \sqrt{\frac{2N}{\pi}} \;\longrightarrow\; \infty, \qquad [W]_t^{(N)} = \hl{quadratic-variation}{teal}{\sum_{i=1}^{N} (\Delta W_i)^2} \;\xrightarrow{\;\mathbb{P}\;}\; t$$
 
   <div class="aha-box">
     <span class="aha-label">Continuous Everywhere, Differentiable Nowhere &mdash; Hello, It&ocirc; Calculus</span>
@@ -267,16 +267,16 @@ for N in (16, 64, 256, 1024, 4096):
         aria-label="Two-panel symmetry visualization showing a Brownian path hitting horizontal barrier b and its dashed mirror reflection across b on the left, paired with the U-shaped Arcsine distribution histogram of the fraction of time spent positive on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-bm3-hero"></span>Original hitting path</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm3-mirror" style="height:2px;border-top:2px dashed;background:none;"></span>Reflected twin ($2b - W_s$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm3-hit"></span>Tail region $W_t \ge b$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bm3-arc"></span>Arcsine density $f_L(u)$</span>
+        <span class="legend-item" data-hl="mirror-doubling"><span class="swatch" id="sw-bm3-mirror" style="height:2px;border-top:2px dashed;background:none;"></span>Reflected twin ($2b - W_s$)</span>
+        <span class="legend-item" data-hl="barrier-zscore"><span class="swatch" id="sw-bm3-hit"></span>Tail region $W_t \ge b$</span>
+        <span class="legend-item" data-hl="arcsine-density"><span class="swatch" id="sw-bm3-arc"></span>Arcsine density $f_L(u)$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="bm3-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="barrier-zscore">
         <div class="control-label">
           <span>Barrier height $b$</span>
           <span class="control-val" id="val-bm3-b">b = 0.8</span>
@@ -294,7 +294,7 @@ for N in (16, 64, 256, 1024, 4096):
     <div class="eq-bridge" id="bm3-eq"></div>
   </div>
 
-  $$\mathbb{P}\!\left(\max_{0 \le s \le t} W_s \ge b\right) = 2\,\mathbb{P}(W_t \ge b) = 2\!\left(1 - \Phi\!\left(\frac{b}{\sqrt{t}}\right)\right), \qquad f_L(u) = \frac{1}{\pi\sqrt{u(1 - u)}}$$
+  $$\mathbb{P}\!\left(\max_{0 \le s \le t} W_s \ge b\right) = \hl{mirror-doubling}{amber}{2\,\mathbb{P}(W_t \ge b)} = 2\!\left(1 - \Phi\!\left(\hl{barrier-zscore}{crimson}{\frac{b}{\sqrt{t}}}\right)\right), \qquad f_L(u) = \hl{arcsine-density}{purple}{\frac{1}{\pi\sqrt{u(1 - u)}}}$$
 
   <div class="aha-box">
     <span class="aha-label">Symmetry Kills Intuition &mdash; The Least Likely Split Is 50/50</span>

@@ -2,7 +2,7 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalCdf, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import { wireCodeDrawers, wireMathHighlights, wireQuizCards, type MathHighlightDef } from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -142,8 +142,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'When missingness depends directly on the unobserved value $Y$ itself (MNAR), the upper tail disappears inside every stratum of $Z$. Because IPW only reweights observed rows using $Z$, it cannot reconstruct the missing upper tail without external domain assumptions or follow-up sampling.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'collider-gate': {
+    label: 'Collider Selection Gate',
+    tip: 'Conditioning on the sum $X + Y > c$ slices away the lower-left corner, coupling independent traits inside the surviving upper-right region.',
+    color: 'crimson',
+  },
+  'survivor-corr': {
+    label: 'Induced Survivor Correlation',
+    tip: 'Compressing the sum axis while leaving the difference axis intact forces $r_{\\mathrm{surv}}(c)$ negative even when population correlation $\\rho_0 = 0$.',
+    color: 'amber',
+  },
+  'wald-obs-share': {
+    label: 'Observed Survivor Hit Share',
+    tip: 'What the hangar records: bullet holes on returning planes only, which hides fatal hits and artificially inflates safe zones like the fuselage.',
+    color: 'teal',
+  },
+  'wald-zone-survival': {
+    label: 'Zone Survival Probability',
+    tip: 'The unseen lethality complement $1 - \\mathbb{P}(\\text{Downed} \\mid \\text{Hit in } z)$: when zone survival drops near zero, almost every hit there downs the plane.',
+    color: 'crimson',
+  },
+  'mnar-unseen-y': {
+    label: 'Outcome-Dependent Missingness',
+    tip: 'When missingness depends directly on the unseen outcome $Y$, the upper tail vanishes inside every stratum and observed-data weighting cannot reconstruct it.',
+    color: 'crimson',
+  },
+  'ipw-estimate': {
+    label: 'IPW Adjusted Mean',
+    tip: 'Reweights observed rows by inverse retention within each $Z$ stratum, eliminating MAR bias completely while staying blind to MNAR censoring on $Y$.',
+    color: 'amber',
+  },
+  'ipw-weight': {
+    label: 'Inverse-Probability Weight',
+    tip: 'Each survivor stands in for missing peers sharing its covariate $Z$; as retention shrinks toward zero, $w_i$ explodes and effective sample size collapses.',
+    color: 'teal',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -260,9 +299,13 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.rect(lBox.x, lBox.y, lBox.w, lBox.h);
     ctx.clip();
 
+    const hlGate = activeHl === 'collider-gate';
+    const hlSurv = activeHl === 'survivor-corr';
+    const dimOtherS1 = hlGate || hlSurv;
+
     // Shade cropped lower-left discarded region (x + y < c)
     const far = 10;
-    ctx.fillStyle = rgba(T.crimson, T.dark ? 0.12 : 0.08);
+    ctx.fillStyle = rgba(T.crimson, hlGate ? (T.dark ? 0.24 : 0.16) : T.dark ? 0.12 : 0.08);
     ctx.beginPath();
     ctx.moveTo(toLX(-far), toLY(c + far));
     ctx.lineTo(toLX(c + far), toLY(-far));
@@ -283,7 +326,7 @@ export function mountToys(root: HTMLElement): () => void {
     // Full-population reference line (faint dashed blue)
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.45);
+    ctx.strokeStyle = rgba(T.blue, dimOtherS1 ? 0.22 : 0.45);
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(toLX(-span), toLY(fullStats.intercept + fullStats.slope * -span));
@@ -292,7 +335,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Dropped points (faded muted dots)
-    ctx.fillStyle = rgba(T.subtle, T.dark ? 0.36 : 0.32);
+    ctx.fillStyle = rgba(T.subtle, hlGate ? (T.dark ? 0.48 : 0.42) : dimOtherS1 ? 0.20 : T.dark ? 0.36 : 0.32);
     for (let i = 0; i < dropX.length; i++) {
       ctx.beginPath();
       ctx.arc(toLX(dropX[i]), toLY(dropY[i]), 2.5, 0, Math.PI * 2);
@@ -300,7 +343,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Surviving points (crisp teal dots)
-    ctx.fillStyle = rgba(T.teal, T.dark ? 0.85 : 0.78);
+    ctx.fillStyle = rgba(T.teal, dimOtherS1 ? 0.36 : T.dark ? 0.85 : 0.78);
     for (let i = 0; i < survX.length; i++) {
       ctx.beginPath();
       ctx.arc(toLX(survX[i]), toLY(survY[i]), 3.0, 0, Math.PI * 2);
@@ -309,10 +352,20 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Diagonal Bayes scissors gate X + Y = c
     if (c > -6.0 && c < 6.0) {
+      if (hlGate) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.32 : 0.24);
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(toLX(c - far), toLY(far));
+        ctx.lineTo(toLX(far), toLY(c - far));
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
       ctx.setLineDash([7, 4]);
-      ctx.strokeStyle = rgba(T.crimson, 0.95);
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = rgba(T.crimson, hlSurv ? 0.42 : 0.95);
+      ctx.lineWidth = hlGate ? 3.4 : 2.2;
       ctx.beginPath();
       ctx.moveTo(toLX(c - far), toLY(far));
       ctx.lineTo(toLX(far), toLY(c - far));
@@ -325,14 +378,20 @@ export function mountToys(root: HTMLElement): () => void {
       const px = toLX(hx);
       const py = toLY(hy);
       if (px > lBox.x + 12 && px < lBox.x + lBox.w - 12 && py > lBox.y + 12 && py < lBox.y + lBox.h - 12) {
+        if (hlGate) {
+          ctx.fillStyle = rgba(T.crimson, T.dark ? 0.28 : 0.22);
+          ctx.beginPath();
+          ctx.arc(px, py, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.fillStyle = rgba(T.bg, 0.95);
         ctx.beginPath();
-        ctx.arc(px, py, 8, 0, Math.PI * 2);
+        ctx.arc(px, py, hlGate ? 9.5 : 8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = rgba(T.crimson, 0.98);
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = rgba(T.crimson, hlSurv ? 0.45 : 0.98);
+        ctx.lineWidth = hlGate ? 2.6 : 2;
         ctx.stroke();
-        ctx.fillStyle = rgba(T.crimson, 1);
+        ctx.fillStyle = rgba(T.crimson, hlSurv ? 0.5 : 1);
         ctx.font = '700 10px system-ui, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('✂', px, py + 3.5);
@@ -343,8 +402,19 @@ export function mountToys(root: HTMLElement): () => void {
     if (survX.length >= 6) {
       const minX = Math.max(-span, Math.min(...survX) - 0.15);
       const maxX = Math.min(span, Math.max(...survX) + 0.15);
-      ctx.strokeStyle = rgba(T.amber, 0.98);
-      ctx.lineWidth = 2.8;
+      if (hlSurv) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.amber, T.dark ? 0.34 : 0.26);
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(toLX(minX), toLY(survStats.intercept + survStats.slope * minX));
+        ctx.lineTo(toLX(maxX), toLY(survStats.intercept + survStats.slope * maxX));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(T.amber, hlGate ? 0.38 : 0.98);
+      ctx.lineWidth = hlSurv ? 4.0 : 2.8;
       ctx.beginPath();
       ctx.moveTo(toLX(minX), toLY(survStats.intercept + survStats.slope * minX));
       ctx.lineTo(toLX(maxX), toLY(survStats.intercept + survStats.slope * maxX));
@@ -428,8 +498,23 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Exact theoretical curve r_surv(c, rho0)
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.4;
+    if (hlSurv) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.30 : 0.24);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      const gSteps = 80;
+      for (let i = 0; i <= gSteps; i++) {
+        const cv = cMin + (i / gSteps) * (cMax - cMin);
+        const val = exactBerksonCorr(cv, rho0).r;
+        if (i === 0) ctx.moveTo(toRX(cv), toRY(val));
+        else ctx.lineTo(toRX(cv), toRY(val));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlGate ? 0.40 : 0.96);
+    ctx.lineWidth = hlSurv ? 3.5 : 2.4;
     ctx.beginPath();
     const steps = 80;
     for (let i = 0; i <= steps; i++) {
@@ -442,10 +527,20 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Vertical marker at active c
     const cClamped = clamp(c, cMin, cMax);
+    if (hlGate) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.30 : 0.22);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(toRX(cClamped), pTop);
+      ctx.lineTo(toRX(cClamped), pBot);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = rgba(T.crimson, 0.72);
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = rgba(T.crimson, hlSurv ? 0.35 : hlGate ? 0.98 : 0.72);
+    ctx.lineWidth = hlGate ? 2.6 : 1.4;
     ctx.beginPath();
     ctx.moveTo(toRX(cClamped), pTop);
     ctx.lineTo(toRX(cClamped), pBot);
@@ -453,12 +548,18 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Exact marker dot (amber ring) + Sample marker dot (solid teal)
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlSurv) {
+      ctx.fillStyle = rgba(T.amber, T.dark ? 0.32 : 0.24);
+      ctx.beginPath();
+      ctx.arc(toRX(cClamped), toRY(exact.r), 10.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, hlGate ? 0.42 : 1);
     ctx.beginPath();
-    ctx.arc(toRX(cClamped), toRY(exact.r), 5.0, 0, Math.PI * 2);
+    ctx.arc(toRX(cClamped), toRY(exact.r), hlSurv ? 6.2 : 5.0, 0, Math.PI * 2);
     ctx.fill();
     if (survX.length >= 6) {
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = rgba(T.teal, dimOtherS1 ? 0.38 : 1);
       ctx.beginPath();
       ctx.arc(toRX(cClamped), toRY(survStats.r), 4.0, 0, Math.PI * 2);
       ctx.fill();
@@ -495,7 +596,7 @@ export function mountToys(root: HTMLElement): () => void {
     valSel1Rho.textContent = rho0.toFixed(2);
     sel1Readout.textContent = `c=${c.toFixed(2)} · keep=${keepPct.toFixed(1)}% (${survX.length}/${N_BERK}) · true ρ₀=${rho0 >= 0 ? '+' : ''}${rho0.toFixed(2)} · sample r_surv=${survStats.r >= 0 ? '+' : ''}${survStats.r.toFixed(3)} (exact ${exact.r >= 0 ? '+' : ''}${exact.r.toFixed(3)})`;
     sel1Eq.innerHTML = renderInlineMath(
-      `c = ${c.toFixed(2)},\\quad \\rho_0 = ${rho0 >= 0 ? '+' : ''}${rho0.toFixed(2)} \\implies \\mathbb{P}(X+Y>${c.toFixed(2)}) = ${exact.keepProb.toFixed(3)},\\quad r_{\\mathrm{surv}} = ${exact.r >= 0 ? '+' : ''}${exact.r.toFixed(3)}`,
+      `c = ${c.toFixed(2)},\\quad \\rho_0 = ${rho0 >= 0 ? '+' : ''}${rho0.toFixed(2)} \\implies \\mathbb{P}(\\hl{collider-gate}{crimson}{X+Y>${c.toFixed(2)}}) = ${exact.keepProb.toFixed(3)},\\quad \\hl{survivor-corr}{amber}{r_{\\mathrm{surv}}} = ${exact.r >= 0 ? '+' : ''}${exact.r.toFixed(3)}`,
     );
   }
 
@@ -789,7 +890,31 @@ export function mountToys(root: HTMLElement): () => void {
     const planeCy = lBox.y + lBox.h * 0.52;
     const planeS = Math.min(lBox.w * 0.46, lBox.h * 0.49);
 
+    const hlObsS2 = activeHl === 'wald-obs-share';
+    const hlZoneS2 = activeHl === 'wald-zone-survival';
+
     drawAircraftSilhouette(ctx, planeCx, planeCy, planeS, s2State.view === 'downed');
+
+    // Highlight lethal engine/cockpit zones on silhouette when hovering Zone Survival
+    if (hlZoneS2) {
+      const px = (nx: number) => planeCx + nx * planeS;
+      const py = (ny: number) => planeCy + ny * planeS;
+      ctx.save();
+      ctx.fillStyle = rgba(T.crimson, T.dark ? 0.24 : 0.16);
+      ctx.strokeStyle = rgba(T.crimson, 0.96);
+      ctx.lineWidth = 2.6;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.roundRect(px(side * 0.29 - 0.075), py(-0.385), 0.15 * planeS, 0.33 * planeS, 7);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.ellipse(px(0), py(-0.45), 0.078 * planeS, 0.135 * planeS, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Draw bullet holes
     const showSurv = s2State.view === 'returning' || s2State.view === 'both';
@@ -799,10 +924,29 @@ export function mountToys(root: HTMLElement): () => void {
       if (!hPt.returned && !showDown) continue;
       const hx = planeCx + hPt.nx * planeS;
       const hy = planeCy + hPt.ny * planeS;
-      ctx.fillStyle = hPt.returned ? rgba(T.teal, 0.72) : rgba(T.crimson, 0.78);
-      ctx.beginPath();
-      ctx.arc(hx, hy, hPt.returned ? 2.4 : 2.9, 0, Math.PI * 2);
-      ctx.fill();
+      if (hPt.returned) {
+        if (hlObsS2) {
+          ctx.fillStyle = rgba(T.teal, T.dark ? 0.28 : 0.22);
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = rgba(T.teal, hlZoneS2 ? 0.28 : hlObsS2 ? 0.96 : 0.72);
+        ctx.beginPath();
+        ctx.arc(hx, hy, hlObsS2 ? 3.2 : 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        if (hlZoneS2) {
+          ctx.fillStyle = rgba(T.crimson, T.dark ? 0.30 : 0.22);
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = rgba(T.crimson, hlObsS2 ? 0.28 : hlZoneS2 ? 0.98 : 0.78);
+        ctx.beginPath();
+        ctx.arc(hx, hy, hlZoneS2 ? 3.6 : 2.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Minimal clean zone tags placed away from dense clusters
@@ -878,17 +1022,37 @@ export function mountToys(root: HTMLElement): () => void {
 
       const bh = s2State.view === 'returning' ? 12 : 9;
       // Observed survivor share bar (teal)
+      const obsW = clamp(stats[z].obsShare * barMaxW, 2, barMaxW);
+      if (hlObsS2) {
+        ctx.fillStyle = rgba(T.teal, T.dark ? 0.26 : 0.20);
+        ctx.fillRect(barX - 2, ry, obsW + 4, bh + 4);
+      }
       ctx.fillStyle = rgba(T.border, 0.45);
       ctx.fillRect(barX, ry + 2, barMaxW, bh);
-      ctx.fillStyle = rgba(T.teal, 0.9);
-      ctx.fillRect(barX, ry + 2, clamp(stats[z].obsShare * barMaxW, 2, barMaxW), bh);
+      ctx.fillStyle = rgba(T.teal, hlZoneS2 ? 0.30 : hlObsS2 ? 1 : 0.9);
+      ctx.fillRect(barX, ry + 2, obsW, bh);
+      if (hlObsS2) {
+        ctx.strokeStyle = rgba(T.teal, 0.95);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(barX, ry + 2, obsW, bh);
+      }
 
       if (s2State.view !== 'returning') {
         // True fatal downed probability bar (crimson)
+        const fatW = clamp(stats[z].fatalRate * barMaxW, 2, barMaxW);
+        if (hlZoneS2) {
+          ctx.fillStyle = rgba(T.crimson, T.dark ? 0.26 : 0.20);
+          ctx.fillRect(barX - 2, ry + 11, fatW + 4, bh + 4);
+        }
         ctx.fillStyle = rgba(T.border, 0.45);
         ctx.fillRect(barX, ry + 13, barMaxW, bh);
-        ctx.fillStyle = rgba(T.crimson, 0.92);
-        ctx.fillRect(barX, ry + 13, clamp(stats[z].fatalRate * barMaxW, 2, barMaxW), bh);
+        ctx.fillStyle = rgba(T.crimson, hlObsS2 ? 0.32 : hlZoneS2 ? 1 : 0.92);
+        ctx.fillRect(barX, ry + 13, fatW, bh);
+        if (hlZoneS2) {
+          ctx.strokeStyle = rgba(T.crimson, 0.98);
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(barX, ry + 13, fatW, bh);
+        }
       }
 
       ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
@@ -941,7 +1105,7 @@ export function mountToys(root: HTMLElement): () => void {
     valSel2N.textContent = String(s2State.nPlanes);
     sel2Readout.textContent = `Returned ${nRet}/${hits.length} (${(survRate * 100).toFixed(1)}%) · Obs share: Fuselage ${(stats.Fuselage.obsShare * 100).toFixed(1)}%, Engine ${(stats.Engine.obsShare * 100).toFixed(1)}% · True fatal: Engine ${(stats.Engine.fatalRate * 100).toFixed(0)}%, Cockpit ${(stats.Cockpit.fatalRate * 100).toFixed(0)}%`;
     sel2Eq.innerHTML = renderInlineMath(
-      `\\mathbb{P}(\\text{Engine} \\mid \\text{Survived}) = ${stats.Engine.obsShare.toFixed(3)}, \\qquad \\mathbb{P}(\\text{Downed} \\mid \\text{Engine Hit}) = ${stats.Engine.fatalRate.toFixed(3)}`,
+      `\\hl{wald-obs-share}{teal}{\\mathbb{P}(\\text{Engine} \\mid \\text{Survived})} = ${stats.Engine.obsShare.toFixed(3)}, \\qquad \\hl{wald-zone-survival}{crimson}{\\mathbb{P}(\\text{Downed} \\mid \\text{Engine Hit})} = ${stats.Engine.fatalRate.toFixed(3)}`,
     );
   }
 
@@ -1157,31 +1321,50 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(String(yv), pLeft - 6, toLY(yv) + 4);
     }
 
+    const hlMnarS3 = activeHl === 'mnar-unseen-y';
+    const hlIpwEstS3 = activeHl === 'ipw-estimate';
+    const hlIpwWtS3 = activeHl === 'ipw-weight';
+    const dimOtherS3 = hlMnarS3 || hlIpwEstS3 || hlIpwWtS3;
+
     // Draw missing points first (if Reveal Hidden enabled)
     if (reveal) {
-      ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.72 : 0.65);
-      ctx.lineWidth = 1.3;
       for (let i = 0; i < N_MISS; i++) {
         if (obs[i]) continue;
         const row = missRows[i];
         const px = zCenter(row.z) + row.jx * zSpread;
         const py = toLY(row.y);
+        if (hlMnarS3) {
+          ctx.fillStyle = rgba(T.crimson, T.dark ? 0.24 : 0.16);
+          ctx.beginPath();
+          ctx.arc(px, py, 5.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = rgba(T.crimson, hlMnarS3 ? 0.98 : dimOtherS3 ? 0.24 : T.dark ? 0.72 : 0.65);
+        ctx.lineWidth = hlMnarS3 ? 2.2 : 1.3;
         ctx.beginPath();
-        ctx.arc(px, py, 3.0, 0, Math.PI * 2);
+        ctx.arc(px, py, hlMnarS3 ? 3.8 : 3.0, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
 
-    // Draw observed points (scaled slightly by IPW weight when enabled)
+    // Draw observed points (scaled by IPW weight when Show IPW Weights or weight highlight active)
     const maxW = Math.max(w0, w1, 1);
+    const scaleByW = showIpw || hlIpwWtS3;
     for (let i = 0; i < N_MISS; i++) {
       if (!obs[i]) continue;
       const row = missRows[i];
       const px = zCenter(row.z) + row.jx * zSpread;
       const py = toLY(row.y);
       const wi = row.z === 0 ? w0 : w1;
-      const rad = showIpw ? clamp(2.1 + 3.0 * (wi / maxW), 2.1, 5.2) : 2.8;
-      ctx.fillStyle = rgba(T.teal, showIpw ? 0.72 : 0.80);
+      const rad = scaleByW ? clamp(2.1 + 3.0 * (wi / maxW), 2.1, 5.2) : 2.8;
+      if (hlIpwWtS3) {
+        ctx.strokeStyle = rgba(T.teal, T.dark ? 0.45 : 0.36);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(px, py, rad + 2.4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = rgba(T.teal, hlIpwWtS3 ? 0.92 : dimOtherS3 ? 0.32 : showIpw ? 0.72 : 0.80);
       ctx.beginPath();
       ctx.arc(px, py, rad, 0, Math.PI * 2);
       ctx.fill();
@@ -1189,8 +1372,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     // X-axis group labels + observed retention percentages
     ctx.textAlign = 'center';
-    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = rgba(T.fg, 0.9);
+    ctx.font = hlIpwWtS3 ? '700 11px system-ui, -apple-system, sans-serif' : '600 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = hlIpwWtS3 ? rgba(T.teal, 1) : rgba(T.fg, 0.9);
     ctx.fillText(`Z=0 (obs ${(pHat0 * 100).toFixed(0)}%)`, zCenter(0), pBot + 16);
     ctx.fillText(`Z=1 (obs ${(pHat1 * 100).toFixed(0)}%)`, zCenter(1), pBot + 16);
 
@@ -1245,18 +1428,33 @@ export function mountToys(root: HTMLElement): () => void {
 
     estRows.forEach((row, idx) => {
       const ry = rBox.y + 42 + idx * 48;
-      ctx.fillStyle = rgba(T.fg, 0.92);
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      const isFocusedRow = (idx === 0 && hlMnarS3) || (idx === 1 && hlIpwEstS3);
+      const rowAlpha = dimOtherS3 && !isFocusedRow ? 0.34 : 1;
+
+      if (isFocusedRow) {
+        ctx.save();
+        ctx.fillStyle = rgba(row.color, T.dark ? 0.14 : 0.10);
+        ctx.strokeStyle = rgba(row.color, 0.65);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(eLeft - 8, ry - 24, eRight - eLeft + 16, 42, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = rgba(T.fg, isFocusedRow ? 1 : 0.92 * rowAlpha);
+      ctx.font = isFocusedRow ? '700 11px system-ui, -apple-system, sans-serif' : '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(row.label, eLeft, ry - 10);
 
       ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'right';
-      ctx.fillStyle = rgba(row.color, 1);
+      ctx.fillStyle = rgba(row.color, rowAlpha);
       ctx.fillText(`${row.mean.toFixed(2)}  (${row.note})`, eRight, ry - 10);
 
       // Horizontal axis track
-      ctx.strokeStyle = rgba(T.border, 0.7);
+      ctx.strokeStyle = rgba(T.border, 0.7 * rowAlpha);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(eLeft, ry + 6);
@@ -1266,15 +1464,23 @@ export function mountToys(root: HTMLElement): () => void {
       // Error whisker ±1 SE
       const loX = toEX(row.mean - row.se);
       const hiX = toEX(row.mean + row.se);
-      ctx.strokeStyle = rgba(row.color, 0.95);
-      ctx.lineWidth = 3.2;
+      if (isFocusedRow) {
+        ctx.strokeStyle = rgba(row.color, T.dark ? 0.34 : 0.25);
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(loX, ry + 6);
+        ctx.lineTo(hiX, ry + 6);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(row.color, isFocusedRow ? 1 : 0.95 * rowAlpha);
+      ctx.lineWidth = isFocusedRow ? 4.2 : 3.2;
       ctx.beginPath();
       ctx.moveTo(loX, ry + 6);
       ctx.lineTo(hiX, ry + 6);
       ctx.stroke();
 
       // Caps
-      ctx.lineWidth = 2;
+      ctx.lineWidth = isFocusedRow ? 2.5 : 2;
       ctx.beginPath();
       ctx.moveTo(loX, ry);
       ctx.lineTo(loX, ry + 12);
@@ -1283,9 +1489,15 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // Mean dot
-      ctx.fillStyle = rgba(row.color, 1);
+      if (isFocusedRow) {
+        ctx.fillStyle = rgba(row.color, T.dark ? 0.34 : 0.25);
+        ctx.beginPath();
+        ctx.arc(toEX(row.mean), ry + 6, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(row.color, rowAlpha);
       ctx.beginPath();
-      ctx.arc(toEX(row.mean), ry + 6, 5.2, 0, Math.PI * 2);
+      ctx.arc(toEX(row.mean), ry + 6, isFocusedRow ? 6.4 : 5.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.4;
@@ -1311,18 +1523,18 @@ export function mountToys(root: HTMLElement): () => void {
       ctx,
       [
         { text: statusText, color: mech === 'MNAR' ? rgba(T.crimson, 1) : rgba(T.teal, 1) },
-        { text: `Kish ESS = ${ess.toFixed(0)} / ${obsY.length} observed`, color: rgba(T.muted, 1) },
+        { text: `Kish ESS = ${ess.toFixed(0)} / ${obsY.length} observed`, color: hlIpwWtS3 ? rgba(T.teal, 1) : rgba(T.muted, 1) },
       ],
       rBox.x + 12,
       rBox.y + rBox.h - 42,
-      rgba(T.bg, 0.9),
+      hlIpwWtS3 ? rgba(T.teal, T.dark ? 0.16 : 0.10) : rgba(T.bg, 0.9),
     );
 
     valSel3Str.textContent = strength.toFixed(2);
     valSel3Rate.textContent = `${Math.round(missRate * 100)}%`;
     sel3Readout.textContent = `${mech} · miss=${actualMissPct.toFixed(1)}% · Naive=${ccMean.toFixed(2)}±${ccSe.toFixed(2)} · IPW=${ipwMean.toFixed(2)}±${ipwSe.toFixed(2)} · Oracle=${fullMean.toFixed(2)} · w=(${w0.toFixed(2)}, ${w1.toFixed(2)})`;
     sel3Eq.innerHTML = renderInlineMath(
-      `\\text{${mech}}:\\quad \\bar{Y}_{\\mathrm{naive}} = ${ccMean.toFixed(2)},\\quad \\hat{\\mu}_{\\mathrm{IPW}} = ${ipwMean.toFixed(2)},\\quad \\mathrm{Bias}_{\\mathrm{IPW}} = ${ipwMean - 50 >= 0 ? '+' : ''}${(ipwMean - 50).toFixed(2)}`,
+      `\\text{${mech}}:\\quad \\bar{Y}_{\\mathrm{naive}} = ${ccMean.toFixed(2)},\\quad \\hl{ipw-estimate}{amber}{\\hat{\\mu}_{\\mathrm{IPW}}} = ${ipwMean.toFixed(2)},\\quad \\mathrm{Bias}_{\\mathrm{IPW}} = ${ipwMean - 50 >= 0 ? '+' : ''}${(ipwMean - 50).toFixed(2)}`,
     );
   }
 
@@ -1385,6 +1597,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1404,6 +1620,7 @@ export function mountToys(root: HTMLElement): () => void {
     s1Canvas.removeEventListener('pointermove', onS1Move);
     s1Canvas.removeEventListener('pointerup', onS1Up);
     s1Canvas.removeEventListener('pointercancel', onS1Up);
+    offMathHl();
     offTheme();
     offResize();
   };

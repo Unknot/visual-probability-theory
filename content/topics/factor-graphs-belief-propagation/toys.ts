@@ -2,7 +2,7 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, easeInOutCubic, lerp } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import { wireCodeDrawers, wireMathHighlights, wireQuizCards, type MathHighlightDef } from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -161,8 +161,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Cutting edge $f_{41}$ removes the cycle so message passing returns to exactness ($\\mathrm{max\\,err} = 0.0000$, $\\mathbb{P}(X_1 = 1) = 0.6486$). Lowering damping $\\alpha$ helps suppress oscillations, but it cannot remove the structural overconfidence caused by evidence echoing around a loop.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'cavity-exclude': {
+    label: 'Cavity product (no echo)',
+    tip: 'Multiplies every incoming belief except $\\mu_{f \\to x}$, preventing factor $f$ from receiving an echo of its own evidence and double-counting.',
+    color: 'blue',
+  },
+  'compat-tile': {
+    label: 'Local compatibility factor',
+    tip: 'Scores neighbor pairs via $\\exp(J\\,s_i s_j)$: positive $J$ rewards agreement while negative $J$ rewards opposition, filtering each passing envelope.',
+    color: 'amber',
+  },
+  'joint-wall': {
+    label: 'Exponential joint table',
+    tip: 'Each added variable multiplies the full joint grid by $K$, turning a chain of length $N$ into an intractable $K^N$ sum.',
+    color: 'crimson',
+  },
+  'local-ops': {
+    label: 'Linear message-passing cost',
+    tip: 'One forward and one backward sweep touch $N-1$ edges with a $K \\times K$ multiply-sum each, keeping inference linear in $N$.',
+    color: 'teal',
+  },
+  'speedup-gap': {
+    label: 'Orders-of-magnitude speedup',
+    tip: 'Compares exact global enumeration against local message passing; tiny chains pay a small overhead, while long chains win by billions.',
+    color: 'amber',
+  },
+  'fresh-update': {
+    label: 'Weighted new message',
+    tip: 'Applies the latest factor-to-variable update with exponent $\\alpha$; values near $1$ move aggressively but can ring on frustrated cycles.',
+    color: 'amber',
+  },
+  'msg-inertia': {
+    label: 'Log-space message inertia',
+    tip: 'Retains the previous envelope with weight $1 - \\alpha$ in log space, smoothing cycle oscillations without removing Bethe approximation bias.',
+    color: 'purple',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -475,35 +514,69 @@ export function mountToys(root: HTMLElement): () => void {
       y: (varPts[u].y + varPts[v].y) / 2,
     }));
 
+    const hlCavity = activeHl === 'cavity-exclude';
+    const hlCompat = activeHl === 'compat-tile';
+    const activeRec = bpRes.lastHop;
+    const focusHop = activeRec?.hop ?? topo.schedule[0];
+
     // Draw unary prior/evidence factor squares beneath variables
     const unaryOffset = s1State.preset === 'hmm' ? varR + 24 : varR + 18;
     for (let i = 0; i < 5; i++) {
       const vp = varPts[i];
       const obsVal = s1State.obs[i];
       const uy = Math.min(lBox.y + lBox.h - 16, vp.y + unaryOffset);
-      ctx.strokeStyle = obsVal !== null ? rgba(T.amber, 0.85) : rgba(T.border, 0.9);
-      ctx.lineWidth = obsVal !== null ? 2 : 1.4;
+      const isCavityUnary = hlCavity && i === focusHop.from;
+      ctx.save();
+      if (hlCompat) ctx.globalAlpha = 0.45;
+      if (hlCavity && !isCavityUnary) ctx.globalAlpha = 0.38;
+      if (isCavityUnary) {
+        ctx.strokeStyle = rgba(T.blue, 0.28);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(vp.x, vp.y + varR);
+        ctx.lineTo(vp.x, uy - 5);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = isCavityUnary
+        ? rgba(T.blue, 0.98)
+        : obsVal !== null
+          ? rgba(T.amber, 0.85)
+          : rgba(T.border, 0.9);
+      ctx.lineWidth = isCavityUnary ? 3 : obsVal !== null ? 2 : 1.4;
       ctx.beginPath();
       ctx.moveTo(vp.x, vp.y + varR);
       ctx.lineTo(vp.x, uy - 5);
       ctx.stroke();
 
+      if (isCavityUnary) {
+        drawRoundedRect(ctx, vp.x - 9, uy - 9, 18, 18, 4);
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fill();
+      }
       ctx.fillStyle = obsVal !== null ? rgba(T.amber, 0.9) : rgba(T.card, 1);
-      ctx.strokeStyle = obsVal !== null ? rgba(T.amber, 1) : rgba(T.subtle, 0.8);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isCavityUnary
+        ? rgba(T.blue, 1)
+        : obsVal !== null
+          ? rgba(T.amber, 1)
+          : rgba(T.subtle, 0.8);
+      ctx.lineWidth = isCavityUnary ? 2.2 : 1.4;
       ctx.fillRect(vp.x - 5.5, uy - 5.5, 11, 11);
       ctx.strokeRect(vp.x - 5.5, uy - 5.5, 11, 11);
 
       if (s1State.preset === 'hmm') {
-        ctx.fillStyle = obsVal !== null ? rgba(T.amber, 0.98) : rgba(T.subtle, 0.95);
+        ctx.fillStyle = isCavityUnary
+          ? rgba(T.blue, 1)
+          : obsVal !== null
+            ? rgba(T.amber, 0.98)
+            : rgba(T.subtle, 0.95);
         ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(obsVal !== null ? `e=${obsVal}` : `h=${H5[i].toFixed(1)}`, vp.x, uy + 18);
       }
+      ctx.restore();
     }
 
     // Draw pairwise factor edges
-    const activeRec = bpRes.lastHop;
     topo.edges.forEach(([u, v], ei) => {
       const p1 = varPts[u];
       const p2 = varPts[v];
@@ -511,19 +584,57 @@ export function mountToys(root: HTMLElement): () => void {
       const fwdDone = bpRes.sentKeys.has(`${u}->${v}`);
       const bwdDone = bpRes.sentKeys.has(`${v}->${u}`);
       const isAct = activeRec?.hop.edgeIdx === ei;
+      const isExcludedEdge = hlCavity && ei === focusHop.edgeIdx;
+      const isCavityIn =
+        hlCavity && ei !== focusHop.edgeIdx && (u === focusHop.from || v === focusHop.from);
 
-      ctx.strokeStyle = isAct
-        ? rgba(T.amber, 0.95)
-        : fwdDone && bwdDone
-          ? rgba(T.teal, 0.82)
-          : fwdDone || bwdDone
-            ? rgba(T.blue, 0.72)
-            : rgba(T.border, 1);
-      ctx.lineWidth = isAct ? 3.2 : fwdDone || bwdDone ? 2.4 : 1.8;
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
+      ctx.save();
+      if (hlCavity && !isExcludedEdge && !isCavityIn) ctx.globalAlpha = 0.28;
+      if (hlCompat && !isAct) ctx.globalAlpha = 0.55;
+
+      if (isCavityIn) {
+        ctx.strokeStyle = rgba(T.blue, 0.28);
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      } else if (isExcludedEdge) {
+        ctx.strokeStyle = rgba(T.crimson, 0.65);
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Highlight outgoing half from focusHop.from -> factor in blue
+        ctx.strokeStyle = rgba(T.blue, 0.96);
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(varPts[focusHop.from].x, varPts[focusHop.from].y);
+        ctx.lineTo(fp.x, fp.y);
+        ctx.stroke();
+      }
+
+      if (!isExcludedEdge) {
+        ctx.strokeStyle = isCavityIn
+          ? rgba(T.blue, 0.98)
+          : isAct && !hlCompat
+            ? rgba(T.amber, 0.95)
+            : hlCompat
+              ? rgba(T.amber, 0.85)
+              : fwdDone && bwdDone
+                ? rgba(T.teal, 0.82)
+                : fwdDone || bwdDone
+                  ? rgba(T.blue, 0.72)
+                  : rgba(T.border, 1);
+        ctx.lineWidth = isCavityIn ? 3.5 : isAct ? 3.2 : hlCompat ? 2.6 : fwdDone || bwdDone ? 2.4 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
 
       // Subtle directional ticks showing completed message flow
       const drawArrow = (from: { x: number; y: number }, to: { x: number; y: number }, offset: number, col: string) => {
@@ -546,23 +657,48 @@ export function mountToys(root: HTMLElement): () => void {
       };
       if (fwdDone) drawArrow(p1, p2, -6, rgba(T.teal, 0.85));
       if (bwdDone) drawArrow(p2, p1, -6, rgba(T.blue, 0.85));
+      ctx.restore();
 
       // Factor square node
-      ctx.fillStyle = isAct ? rgba(T.amber, 0.2) : rgba(T.card, 0.98);
-      ctx.strokeStyle = isAct
-        ? rgba(T.amber, 1)
-        : s1State.J < 0
-          ? rgba(T.crimson, 0.85)
-          : rgba(T.fg, 0.55);
-      ctx.lineWidth = isAct ? 2.2 : 1.5;
+      ctx.save();
+      if (hlCompat) {
+        drawRoundedRect(ctx, fp.x - fSize / 2 - 5, fp.y - fSize / 2 - 5, fSize + 10, fSize + 10, 6);
+        ctx.fillStyle = rgba(T.amber, isAct ? 0.34 : 0.22);
+        ctx.fill();
+      } else if (hlCavity && !isExcludedEdge && !isCavityIn) {
+        ctx.globalAlpha = 0.4;
+      }
+      ctx.fillStyle = isAct || hlCompat ? rgba(T.amber, 0.24) : rgba(T.card, 0.98);
+      ctx.strokeStyle = isExcludedEdge
+        ? rgba(T.crimson, 0.95)
+        : isAct || hlCompat
+          ? rgba(T.amber, 1)
+          : s1State.J < 0
+            ? rgba(T.crimson, 0.85)
+            : rgba(T.fg, 0.55);
+      ctx.lineWidth = hlCompat || isAct ? 2.5 : isExcludedEdge ? 2.2 : 1.5;
       drawRoundedRect(ctx, fp.x - fSize / 2, fp.y - fSize / 2, fSize, fSize, 3);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = isAct ? rgba(T.amber, 1) : rgba(T.muted, 0.95);
+      ctx.fillStyle = isExcludedEdge
+        ? rgba(T.crimson, 1)
+        : isAct || hlCompat
+          ? rgba(T.amber, 1)
+          : rgba(T.muted, 0.95);
       ctx.font = '700 9px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`f`, fp.x, fp.y + 3);
+      if (hlCompat && (ei === focusHop.edgeIdx || s1State.preset === 'hmm')) {
+        ctx.fillStyle = rgba(T.amber, 1);
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, monospace';
+        ctx.fillText(`J=${s1State.J.toFixed(1)}`, fp.x, fp.y - fSize / 2 - 7);
+      } else if (isExcludedEdge) {
+        ctx.fillStyle = rgba(T.crimson, 1);
+        ctx.font = '700 9px ui-monospace, SFMono-Regular, monospace';
+        ctx.fillText('excl.', fp.x, fp.y - fSize / 2 - 7);
+      }
+      ctx.restore();
     });
 
     // Variable circles filled according to BP marginal belief p(X_i=1)
@@ -571,6 +707,25 @@ export function mountToys(root: HTMLElement): () => void {
       const obsVal = s1State.obs[i];
       const b1 = bpRes.beliefs[i];
       const isObs = obsVal !== null;
+      const isSender = hlCavity && i === focusHop.from;
+
+      ctx.save();
+      if (hlCompat) ctx.globalAlpha = 0.62;
+      if (hlCavity && !isSender) {
+        const isNbr = topo.edges.some(
+          ([a, b], ej) =>
+            ej !== focusHop.edgeIdx &&
+            ((a === focusHop.from && b === i) || (b === focusHop.from && a === i)),
+        );
+        if (!isNbr) ctx.globalAlpha = 0.42;
+      }
+
+      if (isSender) {
+        ctx.beginPath();
+        ctx.arc(vp.x, vp.y, varR + 6, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fill();
+      }
 
       ctx.save();
       ctx.beginPath();
@@ -581,14 +736,22 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Sand/belief fill proportional to P(X_i=1)
       const fillH = b1 * varR * 2;
-      ctx.fillStyle = isObs ? rgba(T.amber, 0.42) : rgba(T.teal, 0.42);
+      ctx.fillStyle = isSender
+        ? rgba(T.blue, 0.36)
+        : isObs
+          ? rgba(T.amber, 0.42)
+          : rgba(T.teal, 0.42);
       ctx.fillRect(vp.x - varR, vp.y + varR - fillH, varR * 2, fillH);
       ctx.restore();
 
       ctx.beginPath();
       ctx.arc(vp.x, vp.y, varR, 0, Math.PI * 2);
-      ctx.strokeStyle = isObs ? rgba(T.amber, 1) : rgba(T.teal, 0.95);
-      ctx.lineWidth = isObs ? 2.8 : 2.1;
+      ctx.strokeStyle = isSender
+        ? rgba(T.blue, 1)
+        : isObs
+          ? rgba(T.amber, 1)
+          : rgba(T.teal, 0.95);
+      ctx.lineWidth = isSender ? 3.2 : isObs ? 2.8 : 2.1;
       ctx.stroke();
 
       ctx.fillStyle = rgba(T.fg, 0.98);
@@ -597,6 +760,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(`X${i + 1}`, vp.x, vp.y - 2);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       ctx.fillText(isObs ? `=${obsVal}` : b1.toFixed(2), vp.x, vp.y + 11);
+      ctx.restore();
     }
 
     // Animated flying belief envelope along the active hop
@@ -728,10 +892,18 @@ export function mountToys(root: HTMLElement): () => void {
     // Active envelope readout box at bottom of right panel
     const msgY = rBox.y + rBox.h - 42;
     drawRoundedRect(ctx, rBox.x + 10, msgY, rBox.w - 20, 32, 5);
-    ctx.fillStyle = rgba(T.card, 0.9);
+    ctx.fillStyle = hlCavity
+      ? rgba(T.blue, 0.12)
+      : hlCompat
+        ? rgba(T.amber, 0.14)
+        : rgba(T.card, 0.9);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.border, 0.85);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = hlCavity
+      ? rgba(T.blue, 0.92)
+      : hlCompat
+        ? rgba(T.amber, 0.92)
+        : rgba(T.border, 0.85);
+    ctx.lineWidth = hlCavity || hlCompat ? 1.8 : 1;
     ctx.stroke();
     ctx.font = '600 10.5px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'center';
@@ -753,7 +925,7 @@ export function mountToys(root: HTMLElement): () => void {
     fg1Readout.textContent = `step=${s1State.step}/8 · BP=(${bpStr}) · max_err=${maxErr.toExponential(1)}`;
     fg1Eq.innerHTML = renderInlineMath(
       activeRec
-        ? `\\mu_{X_${activeRec.hop.from + 1} \\to f} = (${activeRec.muXF[0].toFixed(2)},\\, ${activeRec.muXF[1].toFixed(2)}) \\;\\xrightarrow{J=${s1State.J.toFixed(2)}}\\; \\mu_{f \\to X_${activeRec.hop.to + 1}} = (${activeRec.muFX[0].toFixed(2)},\\, ${activeRec.muFX[1].toFixed(2)}), \\quad \\max_i|\\hat{p}_i - p_i| = ${maxErr < 1e-12 ? '0' : maxErr.toExponential(1)}`
+        ? `\\hl{cavity-exclude}{blue}{\\mu_{X_${activeRec.hop.from + 1} \\to f} = (${activeRec.muXF[0].toFixed(2)},\\, ${activeRec.muXF[1].toFixed(2)})} \\;\\xrightarrow{\\hl{compat-tile}{amber}{J=${s1State.J.toFixed(2)}}}\\; \\mu_{f \\to X_${activeRec.hop.to + 1}} = (${activeRec.muFX[0].toFixed(2)},\\, ${activeRec.muFX[1].toFixed(2)}), \\quad \\max_i|\\hat{p}_i - p_i| = ${maxErr < 1e-12 ? '0' : maxErr.toExponential(1)}`
         : `\\text{Initial uniform envelopes: } \\mu_{f \\to x} = (0.50,\\, 0.50), \\quad \\max_i|\\hat{p}_i - p_i| = ${maxErr.toFixed(3)}`,
     );
   }
@@ -908,6 +1080,10 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(lg === 0 ? '1' : `10${toSuperscript(lg)}`, plL - 6, toY(lg) + 3.5);
     }
 
+    const hlJoint = activeHl === 'joint-wall';
+    const hlLocal = activeHl === 'local-ops';
+    const hlGap = activeHl === 'speedup-gap';
+
     // Shaded speedup region between BP and Brute Force
     ctx.beginPath();
     for (let n = 3; n <= 20; n++) {
@@ -920,36 +1096,65 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toX(n), toY(lg));
     }
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.14);
+    ctx.fillStyle = hlGap ? rgba(T.amber, 0.3) : rgba(T.amber, hlJoint || hlLocal ? 0.06 : 0.14);
     ctx.fill();
+    if (hlGap) {
+      ctx.strokeStyle = rgba(T.amber, 0.85);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
 
     // Brute force K^n line
-    ctx.strokeStyle = rgba(T.crimson, 0.96);
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (let n = 3; n <= 20; n++) {
-      const px = toX(n);
-      const py = toY(n * Math.log10(K));
-      if (n === 3) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    ctx.save();
+    if (hlLocal) ctx.globalAlpha = 0.32;
+    const strokeBf = () => {
+      ctx.beginPath();
+      for (let n = 3; n <= 20; n++) {
+        const px = toX(n);
+        const py = toY(n * Math.log10(K));
+        if (n === 3) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    };
+    if (hlJoint) {
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 8.5;
+      strokeBf();
     }
-    ctx.stroke();
+    ctx.strokeStyle = rgba(T.crimson, 0.96);
+    ctx.lineWidth = hlJoint ? 3.4 : 2.6;
+    strokeBf();
+    ctx.restore();
 
     // Sum-product 2(n-1)K^2 line
-    ctx.strokeStyle = rgba(T.teal, 0.96);
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (let n = 3; n <= 20; n++) {
-      const px = toX(n);
-      const py = toY(Math.log10(2 * (n - 1) * K * K));
-      if (n === 3) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    ctx.save();
+    if (hlJoint) ctx.globalAlpha = 0.32;
+    const strokeBp = () => {
+      ctx.beginPath();
+      for (let n = 3; n <= 20; n++) {
+        const px = toX(n);
+        const py = toY(Math.log10(2 * (n - 1) * K * K));
+        if (n === 3) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    };
+    if (hlLocal) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8.5;
+      strokeBp();
     }
-    ctx.stroke();
+    ctx.strokeStyle = rgba(T.teal, 0.96);
+    ctx.lineWidth = hlLocal ? 3.4 : 2.6;
+    strokeBp();
+    ctx.restore();
 
     // Active N cursor
     const cx = toX(N);
-    ctx.strokeStyle = rgba(T.blue, 0.72);
+    const yBfNow = toY(Math.log10(bfNow));
+    const yBpNow = toY(Math.log10(bpNow));
+    ctx.strokeStyle = rgba(T.blue, hlGap ? 0.3 : 0.72);
     ctx.lineWidth = 1.6;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
@@ -958,13 +1163,59 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = rgba(T.crimson, 1);
+    if (hlGap && Math.abs(yBpNow - yBfNow) > 8) {
+      const yTop = Math.min(yBfNow, yBpNow);
+      const yBot = Math.max(yBfNow, yBpNow);
+      ctx.strokeStyle = rgba(T.amber, 0.34);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx, yTop);
+      ctx.lineTo(cx, yBot);
+      ctx.stroke();
+
+      ctx.strokeStyle = rgba(T.amber, 1);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx, yTop);
+      ctx.lineTo(cx, yBot);
+      ctx.stroke();
+
+      // Arrowheads pointing to both curves
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.beginPath();
+      ctx.moveTo(cx, yTop);
+      ctx.lineTo(cx - 4.5, yTop + 7);
+      ctx.lineTo(cx + 4.5, yTop + 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, yBot);
+      ctx.lineTo(cx - 4.5, yBot - 7);
+      ctx.lineTo(cx + 4.5, yBot - 7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (hlJoint) {
+      ctx.fillStyle = rgba(T.crimson, 0.28);
+      ctx.beginPath();
+      ctx.arc(cx, yBfNow, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.crimson, hlLocal ? 0.45 : 1);
     ctx.beginPath();
-    ctx.arc(cx, toY(Math.log10(bfNow)), 5, 0, Math.PI * 2);
+    ctx.arc(cx, yBfNow, hlJoint ? 6 : 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rgba(T.teal, 1);
+
+    if (hlLocal) {
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.beginPath();
+      ctx.arc(cx, yBpNow, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.teal, hlJoint ? 0.45 : 1);
     ctx.beginPath();
-    ctx.arc(cx, toY(Math.log10(bpNow)), 5, 0, Math.PI * 2);
+    ctx.arc(cx, yBpNow, hlLocal ? 6 : 5, 0, Math.PI * 2);
     ctx.fill();
 
     // X-axis ticks
@@ -985,15 +1236,15 @@ export function mountToys(root: HTMLElement): () => void {
             speedup >= 1
               ? `Speedup: ${fmtSci(speedup)}×`
               : `Overhead at tiny N (${speedup.toFixed(2)}×)`,
-          color: speedup >= 1 ? rgba(T.teal, 1) : rgba(T.amber, 1),
+          color: hlGap ? rgba(T.amber, 1) : speedup >= 1 ? rgba(T.teal, 1) : rgba(T.amber, 1),
         },
       ],
       plL + 8,
       plT + 4,
-      rgba(T.bg, 0.9),
+      hlGap ? rgba(T.amber, 0.16) : rgba(T.bg, 0.9),
       'left',
       15,
-      rgba(T.border, 0.8),
+      hlGap ? rgba(T.amber, 0.95) : rgba(T.border, 0.8),
     );
 
     // Right panel: instant log10 bar comparison + 3 unification cards
@@ -1011,7 +1262,9 @@ export function mountToys(root: HTMLElement): () => void {
 
     const bX = rBox.x + 14;
     const bMaxW = rBox.w - 28;
-    const barRow = (y: number, label: string, val: number, col: RGB) => {
+    const barRow = (y: number, label: string, val: number, col: RGB, isSpot: boolean, isDim: boolean) => {
+      ctx.save();
+      if (isDim) ctx.globalAlpha = 0.42;
       ctx.fillStyle = rgba(T.fg, 0.9);
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'left';
@@ -1024,12 +1277,18 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillStyle = rgba(T.border, 0.45);
       ctx.fill();
       const frac = clamp(Math.log10(Math.max(1, val)) / maxLog, 0.02, 1);
+      if (isSpot) {
+        drawRoundedRect(ctx, bX - 2, y + 4, frac * bMaxW + 4, 18, 5);
+        ctx.fillStyle = rgba(col, 0.25);
+        ctx.fill();
+      }
       drawRoundedRect(ctx, bX, y + 6, frac * bMaxW, 14, 3);
-      ctx.fillStyle = rgba(col, 0.9);
+      ctx.fillStyle = rgba(col, isSpot ? 1 : 0.9);
       ctx.fill();
+      ctx.restore();
     };
-    barRow(rBox.y + 24, 'Brute-force table (K^N)', bfNow, T.crimson);
-    barRow(rBox.y + 66, 'Sum-product ops 2(N-1)K²', bpNow, T.teal);
+    barRow(rBox.y + 24, 'Brute-force table (K^N)', bfNow, T.crimson, hlJoint, hlLocal || hlGap);
+    barRow(rBox.y + 66, 'Sum-product ops 2(N-1)K²', bpNow, T.teal, hlLocal, hlJoint || hlGap);
 
     // Unification trio cards at bottom of right panel
     const cardTop = rBox.y + 114;
@@ -1110,8 +1369,16 @@ export function mountToys(root: HTMLElement): () => void {
 
     valFg2N.textContent = `N = ${N}`;
     fg2Readout.textContent = `N=${N}, K=${K} · Joint K^N=${fmtSci(bfNow)} · Sum-product=${fmtSci(bpNow)} ops · Ratio=${speedup < 10 ? speedup.toFixed(2) : fmtSci(speedup)}×`;
+    const bfTex =
+      bfNow >= 1e6
+        ? `${(bfNow / Math.pow(10, Math.floor(Math.log10(bfNow)))).toFixed(2)} \\times 10^{${Math.floor(Math.log10(bfNow))}}`
+        : Math.round(bfNow).toLocaleString('en-US');
+    const spTex =
+      speedup < 10
+        ? speedup.toFixed(2)
+        : `${(speedup / Math.pow(10, Math.floor(Math.log10(speedup)))).toFixed(2)} \\times 10^{${Math.floor(Math.log10(speedup))}}`;
     fg2Eq.innerHTML = renderInlineMath(
-      `${K}^{${N}} = ${bfNow >= 1e6 ? `${(bfNow / Math.pow(10, Math.floor(Math.log10(bfNow)))).toFixed(2)} \\times 10^{${Math.floor(Math.log10(bfNow))}}` : Math.round(bfNow).toLocaleString('en-US')} \\quad\\text{vs.}\\quad 2(${N}-1)\\cdot ${K}^2 = ${bpNow} \\quad\\Big(\\text{speedup } ${speedup < 10 ? speedup.toFixed(2) : `${(speedup / Math.pow(10, Math.floor(Math.log10(speedup)))).toFixed(2)} \\times 10^{${Math.floor(Math.log10(speedup))}}`}\\times\\Big)`,
+      `\\hl{joint-wall}{crimson}{${K}^{${N}} = ${bfTex}} \\quad\\text{vs.}\\quad \\hl{local-ops}{teal}{2(${N}-1)\\cdot ${K}^2 = ${bpNow}} \\quad\\Big(\\hl{speedup-gap}{amber}{\\text{speedup } ${spTex}\\times}\\Big)`,
     );
   }
 
@@ -1178,7 +1445,7 @@ export function mountToys(root: HTMLElement): () => void {
     maxErr: number;
   }
 
-  function runLoopy(): LoopyResult {
+  function runLoopy(overrideAlpha?: number): LoopyResult {
     const edges: Array<[number, number]> = [
       [0, 1],
       [1, 2],
@@ -1243,7 +1510,7 @@ export function mountToys(root: HTMLElement): () => void {
     histX1.push(b0[0]);
     histErr.push(Math.max(...b0.map((v, i) => Math.abs(v - exact[i]))));
 
-    const al = s3State.alpha;
+    const al = overrideAlpha ?? s3State.alpha;
     for (let t = 0; t < iters; t++) {
       const nxt: Array<[[number, number], [number, number]]> = [];
       for (let k = 0; k < edges.length; k++) {
@@ -1329,6 +1596,9 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(0, 0, w, h);
 
     const res = runLoopy();
+    const hlFresh = activeHl === 'fresh-update';
+    const hlInertia = activeHl === 'msg-inertia';
+    const undampedRes = hlInertia ? runLoopy(1.0) : null;
     const padL = 16;
     const padR = 16;
     const gap = stacked ? 36 : 26;
@@ -1391,8 +1661,16 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.setLineDash([6, 4]);
         ctx.lineWidth = 2.8;
       } else {
+        if (hlFresh && s3State.loopOn) {
+          ctx.strokeStyle = rgba(T.amber, 0.28);
+          ctx.lineWidth = 8.5;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
         ctx.strokeStyle = s3State.loopOn ? rgba(T.amber, 0.85) : rgba(T.teal, 0.88);
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = hlFresh && s3State.loopOn ? 3.2 : 2.6;
       }
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
@@ -1403,13 +1681,24 @@ export function mountToys(root: HTMLElement): () => void {
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2;
       if (active) {
+        if (hlInertia) {
+          drawRoundedRect(ctx, mx - 15, my - 13, 30, 26, 6);
+          ctx.fillStyle = rgba(T.purple, 0.26);
+          ctx.fill();
+        }
         drawRoundedRect(ctx, mx - 11, my - 9, 22, 18, 3);
         ctx.fillStyle = rgba(T.card, 0.98);
         ctx.fill();
-        ctx.strokeStyle = isNeg ? rgba(T.crimson, 1) : s3State.loopOn ? rgba(T.amber, 0.95) : rgba(T.teal, 0.95);
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = hlInertia
+          ? rgba(T.purple, 1)
+          : isNeg
+            ? rgba(T.crimson, 1)
+            : s3State.loopOn
+              ? rgba(T.amber, 0.95)
+              : rgba(T.teal, 0.95);
+        ctx.lineWidth = hlInertia ? 2.2 : 1.5;
         ctx.stroke();
-        ctx.fillStyle = isNeg ? rgba(T.crimson, 1) : rgba(T.fg, 0.9);
+        ctx.fillStyle = hlInertia ? rgba(T.purple, 1) : isNeg ? rgba(T.crimson, 1) : rgba(T.fg, 0.9);
         ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
         ctx.textAlign = 'center';
         ctx.fillText(isNeg ? '-J' : '+J', mx, my + 3.2);
@@ -1535,6 +1824,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Exact X1 dashed horizontal line
     ctx.save();
+    if (hlFresh || hlInertia) ctx.globalAlpha = 0.42;
     ctx.setLineDash([5, 4]);
     ctx.strokeStyle = rgba(T.blue, 0.95);
     ctx.lineWidth = 1.8;
@@ -1544,20 +1834,61 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.restore();
 
+    // Purple undamped comparison overlay when msg-inertia is spotlighted
+    if (hlInertia && undampedRes && s3State.alpha < 0.99) {
+      ctx.save();
+      ctx.fillStyle = rgba(T.purple, 0.14);
+      ctx.beginPath();
+      undampedRes.histX1.forEach((v, t) => {
+        if (t === 0) ctx.moveTo(toIX(t), toPY(v));
+        else ctx.lineTo(toIX(t), toPY(v));
+      });
+      for (let t = res.histX1.length - 1; t >= 0; t--) {
+        ctx.lineTo(toIX(t), toPY(res.histX1[t]));
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = rgba(T.purple, 0.88);
+      ctx.lineWidth = 1.9;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      undampedRes.histX1.forEach((v, t) => {
+        if (t === 0) ctx.moveTo(toIX(t), toPY(v));
+        else ctx.lineTo(toIX(t), toPY(v));
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Loopy BP X1 trajectory
-    ctx.strokeStyle = rgba(T.amber, 0.98);
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    res.histX1.forEach((v, t) => {
-      if (t === 0) ctx.moveTo(toIX(t), toPY(v));
-      else ctx.lineTo(toIX(t), toPY(v));
-    });
-    ctx.stroke();
+    const strokeX1 = () => {
+      ctx.beginPath();
+      res.histX1.forEach((v, t) => {
+        if (t === 0) ctx.moveTo(toIX(t), toPY(v));
+        else ctx.lineTo(toIX(t), toPY(v));
+      });
+      ctx.stroke();
+    };
+    if (hlFresh || hlInertia) {
+      ctx.strokeStyle = hlInertia ? rgba(T.purple, 0.28) : rgba(T.amber, 0.28);
+      ctx.lineWidth = 7.5;
+      strokeX1();
+    }
+    ctx.strokeStyle = hlInertia ? rgba(T.purple, 0.95) : rgba(T.amber, 0.98);
+    ctx.lineWidth = hlFresh || hlInertia ? 3.1 : 2.3;
+    strokeX1();
 
     // End marker
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlFresh || hlInertia) {
+      ctx.fillStyle = hlInertia ? rgba(T.purple, 0.28) : rgba(T.amber, 0.28);
+      ctx.beginPath();
+      ctx.arc(toIX(40), toPY(res.finalBp[0]), 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = hlInertia ? rgba(T.purple, 1) : rgba(T.amber, 1);
     ctx.beginPath();
-    ctx.arc(toIX(40), toPY(res.finalBp[0]), 4, 0, Math.PI * 2);
+    ctx.arc(toIX(40), toPY(res.finalBp[0]), hlFresh || hlInertia ? 5 : 4, 0, Math.PI * 2);
     ctx.fill();
 
     // Bottom subplot: Max error in [0, 0.4]
@@ -1581,6 +1912,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText('0.0', pL - 5, eTop + eH + 3);
     ctx.fillText(errCap.toFixed(2), pL - 5, eTop + 6);
 
+    ctx.save();
+    if (hlFresh || hlInertia) ctx.globalAlpha = 0.42;
     ctx.fillStyle = rgba(T.crimson, 0.14);
     ctx.beginPath();
     ctx.moveTo(toIX(0), eTop + eH);
@@ -1597,6 +1930,7 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(toIX(t), toEY(e));
     });
     ctx.stroke();
+    ctx.restore();
 
     // Error subplot title
     ctx.fillStyle = rgba(T.muted, 0.95);
@@ -1615,16 +1949,32 @@ export function mountToys(root: HTMLElement): () => void {
       ctx,
       [
         {
-          text: `bp=${res.finalBp[0].toFixed(4)} vs ex=${res.exact[0].toFixed(4)}`,
-          color: res.maxErr < 0.005 ? rgba(T.teal, 1) : rgba(T.crimson, 1),
+          text: hlInertia
+            ? s3State.alpha < 0.99
+              ? `dashed purple: α=1.00 (no inertia)`
+              : `α=1.00 (no inertia yet)`
+            : `bp=${res.finalBp[0].toFixed(4)} vs ex=${res.exact[0].toFixed(4)}`,
+          color: hlInertia
+            ? rgba(T.purple, 1)
+            : res.maxErr < 0.005
+              ? rgba(T.teal, 1)
+              : rgba(T.crimson, 1),
         },
       ],
       pR - 2,
       tTop + 4,
-      rgba(T.bg, 0.9),
+      hlInertia
+        ? rgba(T.purple, 0.14)
+        : hlFresh
+          ? rgba(T.amber, 0.14)
+          : rgba(T.bg, 0.9),
       'right',
       14,
-      rgba(T.border, 0.8),
+      hlInertia
+        ? rgba(T.purple, 0.9)
+        : hlFresh
+          ? rgba(T.amber, 0.9)
+          : rgba(T.border, 0.8),
     );
 
     valFg3J.textContent = s3State.J.toFixed(2);
@@ -1637,8 +1987,8 @@ export function mountToys(root: HTMLElement): () => void {
       `exact₁=${res.exact[0].toFixed(4)} · bp₁=${res.finalBp[0].toFixed(4)} · max_err=${res.maxErr.toFixed(4)} · swing=${res.swingEarly.toFixed(2)}→${res.swingLate.toFixed(2)}`;
     fg3Eq.innerHTML = renderInlineMath(
       s3State.loopOn
-        ? `\\hat{p}_{\\mathrm{BP}}(X_1=1) = ${res.finalBp[0].toFixed(4)}, \\quad p_{\\mathrm{exact}}(X_1=1) = ${res.exact[0].toFixed(4)}, \\quad \\max_i|\\hat{p}_i - p_i| = ${res.maxErr.toFixed(4)}`
-        : `\\text{Loop cut (tree): } \\hat{p}_{\\mathrm{BP}}(X_1=1) = p_{\\mathrm{exact}}(X_1=1) = ${res.exact[0].toFixed(4)}, \\quad \\max_i|\\hat{p}_i - p_i| = ${res.maxErr < 1e-12 ? '0' : res.maxErr.toExponential(1)}`,
+        ? `\\hl{fresh-update}{amber}{\\hat{p}_{\\mathrm{BP}}(X_1=1) = ${res.finalBp[0].toFixed(4)}}, \\quad p_{\\mathrm{exact}}(X_1=1) = ${res.exact[0].toFixed(4)}, \\quad \\hl{msg-inertia}{purple}{\\alpha = ${s3State.alpha.toFixed(2)}}, \\quad \\max_i|\\hat{p}_i - p_i| = ${res.maxErr.toFixed(4)}`
+        : `\\text{Loop cut (tree): } \\hat{p}_{\\mathrm{BP}}(X_1=1) = p_{\\mathrm{exact}}(X_1=1) = ${res.exact[0].toFixed(4)}, \\quad \\hl{msg-inertia}{purple}{\\alpha = ${s3State.alpha.toFixed(2)}}, \\quad \\max_i|\\hat{p}_i - p_i| = ${res.maxErr < 1e-12 ? '0' : res.maxErr.toExponential(1)}`,
     );
   }
 
@@ -1718,6 +2068,10 @@ export function mountToys(root: HTMLElement): () => void {
   startLoopPulse();
 
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
     redrawAll();
@@ -1735,6 +2089,7 @@ export function mountToys(root: HTMLElement): () => void {
     stopLoopPulse();
     s1Canvas.removeEventListener('pointermove', onS1Move);
     s1Canvas.removeEventListener('pointerdown', onS1Down);
+    offMathHl();
     offTheme();
     offResize();
   };

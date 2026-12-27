@@ -75,5 +75,5 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 ## Cross-Cutting Platform Backlog
 
 - [x] Add tabbed `R | Python` code twin content to all 3 live chapters (`area-and-scissors`, `convolution-and-clt`, `lln-and-clt`).
-- [ ] Add interactive KaTeX hover-highlight cross-links between formula symbols and canvas regions.
+- [x] Add interactive KaTeX hover-highlight cross-links between formula symbols and canvas regions.
 - [x] Author full interactive essays for all 9 chapters on the Core Path (Ch. 1–9 are now live).

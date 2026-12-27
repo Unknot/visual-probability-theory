@@ -39,8 +39,8 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-ef1-base"></span>Reference curve $p(x \mid \eta_0) \propto h(x)$</span>
         <span class="legend-item"><span class="swatch" id="sw-ef1-tilt"></span>Tilted family $p(x \mid \eta)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-ef1-A"></span>Log-partition $A(\eta)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-ef1-tan"></span>Tangent slope $A'(\eta) = \mathbb{E}[T(X)]$</span>
+        <span class="legend-item" data-hl="log-partition"><span class="swatch" id="sw-ef1-A"></span>Log-partition $A(\eta)$</span>
+        <span class="legend-item" data-hl="mean-slope"><span class="swatch" id="sw-ef1-tan"></span>Tangent slope $A'(\eta) = \mathbb{E}[T(X)]$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -59,8 +59,8 @@
   </div>
 
   $$\begin{aligned}
-  p(x \mid \eta) &= h(x)\exp\!\bigl(\eta^\top T(x) - A(\eta)\bigr), \\
-  A'(\eta) &= \mathbb{E}[T(X)], \qquad A''(\eta) = \mathrm{Var}(T(X)) = \mathcal{I}(\eta) \ge 0
+  p(x \mid \eta) &= h(x)\exp\!\bigl(\eta^\top T(x) - \hl{log-partition}{blue}{A(\eta)}\bigr), \\
+  \hl{mean-slope}{amber}{A'(\eta) = \mathbb{E}[T(X)]}, \qquad \hl{fisher-curvature}{crimson}{A''(\eta) = \mathrm{Var}(T(X)) = \mathcal{I}(\eta)} \ge 0
   \end{aligned}$$
 
   <div class="aha-box">
@@ -151,23 +151,23 @@ print(f"Pois(eta=0.8): A=A'=A''={np.exp(0.8):.4f}")</code></pre>
       <canvas id="canvas-ef-maxent" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel Jaynes MaxEnt visualization comparing the dashed exponential-family maximum-entropy distribution against a solid moment-matched competitor q_alpha on the left, paired with the entropy curve peaking at alpha=0 and the vertical KL-divergence drop gap on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-ef2-max"></span>MaxEnt family $p^*(x)$ ($\alpha = 0$)</span>
+        <span class="legend-item" data-hl="maxent-ceiling"><span class="swatch" id="sw-ef2-max"></span>MaxEnt family $p^*(x)$ ($\alpha = 0$)</span>
         <span class="legend-item"><span class="swatch" id="sw-ef2-cand"></span>Competitor $q_\alpha(x)$ (same moments!)</span>
-        <span class="legend-item"><span class="swatch" id="sw-ef2-gap"></span>Entropy loss $D_{\mathrm{KL}}(q_\alpha \parallel p^*)$</span>
+        <span class="legend-item" data-hl="kl-entropy-tax"><span class="swatch" id="sw-ef2-gap"></span>Entropy loss $D_{\mathrm{KL}}(q_\alpha \parallel p^*)$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="ef2-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="maxent-ceiling">
         <div class="control-label">
           <span id="lbl-ef2-param">Pinned mean $\mathbb{E}[X]$</span>
           <span class="control-val" id="val-ef2-param">4.50</span>
         </div>
         <input id="sl-ef2-param" type="range" min="2.0" max="5.0" step="0.1" value="4.5" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="kl-entropy-tax">
         <div class="control-label">
           <span>Perturbation $\alpha$ (keeps moments exact!)</span>
           <span class="control-val" id="val-ef2-alpha">0.60</span>
@@ -179,8 +179,8 @@ print(f"Pois(eta=0.8): A=A'=A''={np.exp(0.8):.4f}")</code></pre>
   </div>
 
   $$\begin{aligned}
-  p^*(x) &= \arg\max_{q:\,\mathbb{E}_q[T(X)] = c} H(q) \;\propto\; \exp\!\bigl(\eta^\top T(x)\bigr), \\
-  H(p^*) - H(q) &= D_{\mathrm{KL}}(q \parallel p^*) \ge 0 \qquad \bigl(\text{for } \mathbb{E}_q[T(X)] = \mathbb{E}_{p^*}[T(X)]\bigr)
+  \hl{maxent-ceiling}{blue}{p^*(x)} &= \arg\max_{q:\,\mathbb{E}_q[T(X)] = c} H(q) \;\propto\; \exp\!\bigl(\eta^\top T(x)\bigr), \\
+  \hl{maxent-ceiling}{blue}{H(p^*)} - H(q) &= \hl{kl-entropy-tax}{crimson}{D_{\mathrm{KL}}(q \parallel p^*)} \ge 0 \qquad \bigl(\text{for } \mathbb{E}_q[T(X)] = \mathbb{E}_{p^*}[T(X)]\bigr)
   \end{aligned}$$
 
   <div class="aha-box">
@@ -281,9 +281,9 @@ print(f"eta={eta:.5f} H(p*)={H(p):.5f} H(q)={H(q):.5f} gap={H(p)-H(q):.5f} KL={K
       <canvas id="canvas-ef-links" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel interactive diagnostic either mapping linear predictors eta = b + w x through canonical GLM inverse links with variance ribbons, or contrasting non-exponential-family counterexamples against exponential-family log-ratio signatures"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-ef3-primary"></span><span id="lbl-ef3-sw1">Mean curve $\hat{\mu}(x) = A'(b + wx)$</span></span>
+        <span class="legend-item" id="ef3-leg-1" data-hl="canonical-inv-link"><span class="swatch" id="sw-ef3-primary"></span><span id="lbl-ef3-sw1">Mean curve $\hat{\mu}(x) = A'(b + wx)$</span></span>
         <span class="legend-item"><span class="swatch" id="sw-ef3-secondary"></span><span id="lbl-ef3-sw2">Spread band ($\pm 1\,\mathrm{SD}$)</span></span>
-        <span class="legend-item"><span class="swatch" id="sw-ef3-accent"></span><span id="lbl-ef3-sw3">Probe point $x_0 = 1.0$ &amp; slope $A''(\eta)$</span></span>
+        <span class="legend-item" id="ef3-leg-3" data-hl="fisher-curvature"><span class="swatch" id="sw-ef3-accent"></span><span id="lbl-ef3-sw3">Probe point $x_0 = 1.0$ &amp; slope $A''(\eta)$</span></span>
       </div>
     </div>
     <div class="viz-actions">
@@ -309,9 +309,9 @@ print(f"eta={eta:.5f} H(p*)={H(p):.5f} H(q)={H(q):.5f} gap={H(p)-H(q):.5f} KL={K
   </div>
 
   $$\begin{aligned}
-  \eta = \mathbf{w}^\top \mathbf{x}, \qquad \hat{\mu} &= g^{-1}(\eta) = A'(\eta) \;\implies\;
+  \eta = \mathbf{w}^\top \mathbf{x}, \qquad \hat{\mu} &= \hl{canonical-inv-link}{teal}{g^{-1}(\eta) = A'(\eta)} \;\implies\;
   g_{\mathrm{Bern}}(\mu) = \log\!\frac{\mu}{1-\mu}, \quad g_{\mathrm{Pois}}(\mu) = \log\mu, \quad g_{\mathrm{Norm}}(\mu) = \mu \\
-  \log\!\frac{p(x \mid \theta)}{p(x \mid \theta_0)} &= (\eta - \eta_0)^\top T(x) - \Delta A \qquad \text{(fixed support \& linear in } T(x)\text{)}
+  \hl{log-ratio-test}{crimson}{\log\!\frac{p(x \mid \theta)}{p(x \mid \theta_0)}} &= (\eta - \eta_0)^\top T(x) - \Delta A \qquad \text{(fixed support \& linear in } T(x)\text{)}
   \end{aligned}$$
 
   <div class="aha-box">
