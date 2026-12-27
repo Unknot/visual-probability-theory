@@ -3,7 +3,7 @@
   "title": "Covariance & Correlation as Shadow Geometry",
   "shortTitle": "Covariance",
   "category": "probability-foundations",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Signed corner rectangles",
   "summary": "Tilt a point cloud and watch positive vs. negative area rectangles sum into covariance—then bend the cloud into a circle to see linear Pearson r = 0 even while MacKay’s Mutual Information $I(X; Y) > 0$ cleanly detects strong nonlinear dependence.",
   "signatureVisual": "Draggable scatter cloud with pairwise signed rectangles and r = 0 circle trap contrasting linear r against nonlinear Mutual Information $I(X; Y)$",
