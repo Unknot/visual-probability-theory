@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">1.1</span>The Unit-Square Universe &amp; What Independence Looks Like</h2>
+  <h2><span class="sec-num">01</span>The Unit-Square Universe &amp; What Independence Looks Like</h2>
   <p>
     Think of all possible outcomes $\Omega$ as a flat square with width <strong>1</strong>
     and height <strong>1</strong>. An <strong>event</strong> is just a painted region inside
@@ -78,7 +78,7 @@
     branch. Then click <strong>Flip Order: Slice B First</strong> to reshape the slab to
     width $\mathbb{P}(B)$ and height $\mathbb{P}(A \mid B)$: the rectangle changes
     proportions, yet the purple overlap keeps the <em>exact same area</em>—the symmetry
-    that gives us Bayes&rsquo; scissors in Section 1.2.
+    that gives us Bayes&rsquo; scissors in Section 02.
   </p>
 
   <div class="aha-box">
@@ -121,13 +121,10 @@
   $$\mathbb{P}(A \cup B) = \hl{slab-width}{blue}{\mathbb{P}(A)} + \mathbb{P}(B) - \hl{joint-overlap}{purple}{\mathbb{P}(A \cap B)}$$
 
   <p>
-    And why aren&rsquo;t these sum and product rules arbitrary textbook axioms? In 1946,
-    R.&nbsp;T. Cox proved &mdash; and E.&nbsp;T. Jaynes made the centerpiece of
-    <em>Probability Theory: The Logic of Science</em> &mdash; that <strong>any</strong>
-    consistent &ldquo;plausible-reasoning robot&rdquo; (one that assigns the same belief
-    to identical information and reaches the same conclusion regardless of the order in
-    which independent facts arrive) is mathematically forced onto these exact unit-square
-    rules of area.
+    Why aren&rsquo;t these sum and product rules arbitrary textbook axioms? R.&nbsp;T. Cox
+    proved that <em>any</em> consistent reasoning system is mathematically forced onto them;
+    explore that proof interactively in
+    <a href="#/topic/probability-as-extended-logic">Probability as Extended Logic</a>.
   </p>
 
   <details class="code-drawer">
@@ -163,7 +160,7 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">1.2</span>Conditioning as Scissors: Bayes' Theorem Without Memorizing</h2>
+  <h2><span class="sec-num">02</span>Conditioning as Scissors: Bayes' Theorem Without Memorizing</h2>
   <p>
     Most people hate Bayes' theorem because it looks like an arbitrary fraction to memorize.
     In the unit square, it isn't a formula at all—it is a pair of <strong>scissors</strong>.
@@ -243,26 +240,20 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
     defaults or frauds are rare.
   </p>
 
-  <div class="aha-box">
-    <span class="aha-label">Probability Lives in Background Information <em>I</em> &amp; Adds in Decibels</span>
-    Picture two doctors examining the <em>exact same patient</em>: one runs general screening
-    ($I_1$: 1% base rate, $-20.0\text{ dB}$), while the other sees symptomatic
-    referrals ($I_2$: 25% base rate, $-4.8\text{ dB}$). Their unit squares differ
-    because probability lives in <strong>our state of information $I$</strong>, not painted
-    physically onto the patient (what Jaynes called the <em>Mind Projection Fallacy</em>).
-    Writing odds in <strong>decibels</strong> turns repeated Bayes updating into plain addition:
-    $$e(D \mid +) = \hl{prior-odds}{gold}{e(D)} + \hl{evidence-step}{teal}{10\log_{10}\frac{\mathbb{P}(+ \mid D)}{\mathbb{P}(+ \mid \text{not } D)}}$$
-    On <strong>Medical (1%)</strong>, every independent positive test adds the exact same
-    $+12.8\text{ dB}$ step. Click <strong>+1 Positive Test</strong> above to climb
-    straight out of the $-20.0\text{ dB}$ hole ($-7.2\text{ dB} \to +5.6\text{ dB} \to +18.4\text{ dB}$).
-    David MacKay (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;2&ndash;3)
-    writes this exact same additive log-evidence in <strong>bits</strong>
-    ($\log_2\text{odds}$, where doubling odds $= +1\text{ bit}$), connecting Bayes
-    directly to information theory.
-  </div>
+  <p>
+    Look at repeated testing through the lens of <strong>odds</strong> (the ratio of True
+    Positive to False Positive area): on <strong>Medical (1%)</strong>, you start at
+    $1{:}99$ ($\approx 0.010$). Every independent positive test multiplies those odds by
+    the likelihood ratio $\frac{\mathbb{P}(+ \mid D)}{\mathbb{P}(+ \mid \text{not } D)} = \frac{95\%}{5\%} = 19\times$.
+    Click <strong>+1 Positive Test</strong> above to watch the odds climb
+    $1{:}99 \to 19{:}99 \to 361{:}99$. To turn that repeated multiplication into plain
+    addition&mdash;via Jaynes&rsquo; decibels, MacKay&rsquo;s bits, and why two doctors
+    with different background information $I$ draw different unit squares&mdash;continue to
+    <a href="#/topic/probability-as-extended-logic">Probability as Extended Logic</a>.
+  </p>
 
   <details class="code-drawer">
-    <summary>Code Twin &mdash; Bayes' scissors &amp; decibels in 7 lines</summary>
+    <summary>Code Twin &mdash; Bayes' scissors &amp; odds ratios in 7 lines</summary>
     <div class="code-tabs" role="tablist" aria-label="Language selector">
       <button type="button" role="tab" class="code-tab" id="as-2-r-tab" aria-selected="true" tabindex="0">R</button>
       <button type="button" role="tab" class="code-tab" id="as-2-py-tab" aria-selected="false" tabindex="-1">Python</button>
@@ -273,31 +264,31 @@ print(f"P(A or B)={(A|B).mean():.4f} Check={A.mean()+B.mean()-(A&amp;B).mean():.
 TP   &lt;- p_D * sens                    # surviving true-positive area
 FP   &lt;- (1 - p_D) * fpr               # surviving false-positive area
 P_D_given_pos &lt;- TP / (TP + FP)       # 0.1610 (16.1%)
-prior_dB &lt;- 10 * log10(p_D / (1 - p_D))  # -20.0 dB base-rate hole
-step_dB  &lt;- 10 * log10(sens / fpr)       # +12.8 dB per positive test
-prior_dB + step_dB                       # -7.2 dB (16.1%); +2 tests = +5.6 dB (78.5%)</code></pre>
+prior_odds &lt;- p_D / (1 - p_D)         # 1:99 = 0.0101
+lr         &lt;- sens / fpr              # 19x per positive test
+post_odds  &lt;- prior_odds * lr         # 0.1919 -> post_odds / (1 + post_odds) = 0.1610</code></pre>
       </div>
     </div>
     <div role="tabpanel" aria-labelledby="as-2-py-tab" hidden="until-found">
       <div class="code-panel-inner">
-<pre><code>import math
-p_D, sens, fpr = 0.01, 0.95, 0.05
+<pre><code>p_D, sens, fpr = 0.01, 0.95, 0.05
 TP = p_D * sens                                # surviving true-positive area
 FP = (1 - p_D) * fpr                           # surviving false-positive area
 P_D_given_pos = TP / (TP + FP)                 # 0.1610 (16.1%)
-prior_dB = 10 * math.log10(p_D / (1 - p_D))    # -20.0 dB base-rate hole
-step_dB  = 10 * math.log10(sens / fpr)         # +12.8 dB per positive test
-print(f"P(D|+)={P_D_given_pos:.4f}, 1 test={prior_dB + step_dB:.1f} dB")</code></pre>
+prior_odds = p_D / (1 - p_D)                   # 1:99 = 0.0101
+lr         = sens / fpr                        # 19x per positive test
+post_odds  = prior_odds * lr                   # 0.1919 (16.1%)
+print(f"P(D|+)={P_D_given_pos:.4f}, post_odds={post_odds:.4f}, p={post_odds/(1+post_odds):.4f}")</code></pre>
       </div>
     </div>
   </details>
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">1.3</span>Area Equals Long-Run Frequency: The Monte Carlo Dartboard</h2>
+  <h2><span class="sec-num">03</span>Area Equals Long-Run Frequency: The Monte Carlo Dartboard</h2>
   <p>
     So far, probability has been static paint. Where does randomness come in? Imagine
-    throwing blindfolded darts uniformly onto the exact same unit square from Section 1.2.
+    throwing blindfolded darts uniformly onto the exact same unit square from Section 02.
     Because every spot is equally likely, the <strong>fraction of positive darts that land in
     the True Positive strip</strong> must settle onto the exact geometric ratio
     $\mathbb{P}(D \mid +)$.
@@ -367,7 +358,7 @@ print(f"MC={D[pos].mean():.4f} Exact={(p_D*sens)/(p_D*sens+(1-p_D)*fpr):.4f}")</
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">1.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
   <p>
     Two quick sanity checks—try answering from the <em>picture in your head</em> before
     clicking:
@@ -375,7 +366,7 @@ print(f"MC={D[pos].mean():.4f} Exact={(p_D*sens)/(p_D*sens+(1-p_D)*fpr):.4f}")</
 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">
-      1. In the Unit Square from Section 1.1, which visual feature proves that Events
+      1. In the Unit Square from Section 01, which visual feature proves that Events
       $A$ and $B$ are <strong>independent</strong>?
     </p>
     <div class="quiz-options">

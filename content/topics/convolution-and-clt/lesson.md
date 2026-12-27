@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">4.1</span>The Secret Grid: Why There Is a Minus Sign in $g(s - x)$</h2>
+  <h2><span class="sec-num">01</span>The Secret Grid: Why There Is a Minus Sign in $g(s - x)$</h2>
   <p>
     Start with the simplest possible sum of two random variables: rolling two dice,
     $X$ and $Y$, and asking for the probability that they add up to a target
@@ -92,7 +92,7 @@ print(dict(zip(range(2, 13), np.round(sum_probs, 4).tolist())))
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">4.2</span>Two Ways to See Continuous Convolution: Flip &amp; Slide vs. Stamp &amp; Stack</h2>
+  <h2><span class="sec-num">02</span>Two Ways to See Continuous Convolution: Flip &amp; Slide vs. Stamp &amp; Stack</h2>
   <p>
     Replace dice with smooth continuous densities $f$ and $g$, and the sum
     becomes the famous integral $(f * g)(s) = \int f(x)\,g(s - x)\,dx$.
@@ -185,7 +185,7 @@ plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">4.3</span>Repeat the Stamp Machine: The Central Limit Theorem</h2>
+  <h2><span class="sec-num">03</span>Repeat the Stamp Machine: The Central Limit Theorem</h2>
   <p>
     Now imagine running that <strong>Stamp &amp; Stack</strong> blur machine over and over:
     take a shape, jitter it across a copy of itself, rescale by $1/\sqrt{n}$ so
@@ -245,19 +245,8 @@ plt.plot(s, fg); plt.xlim(-3, 3); plt.ylabel("(f * g)(s)")</code></pre>
     measurements are finite rational numbers approximated by the real line $\mathbb{R}$,
     finite messy sums approach the smooth Gaussian limit—fast in the belly, slower in the
     extreme tails. When variance blows up, the sum heads for other members of the
-    <a href="#/topic/periodic-table-limit-laws">Periodic Table of Limit Laws</a>.
-  </p>
-
-  <p>
-    E.&nbsp;T. Jaynes (<em>Probability Theory</em>, Ch.&nbsp;7) highlights a remarkable second
-    road to the exact same bell: if all you know about a quantity is its mean and variance,
-    the Gaussian is also the distribution of <strong>maximum entropy</strong> &mdash; the
-    shape that assumes the least beyond those two facts. David MacKay
-    (<em>Information Theory, Inference, and Learning Algorithms</em>, Ch.&nbsp;2 &amp; 8)
-    frames repeated convolution as an <strong>entropy-increasing arrow</strong>: every
-    Stamp &amp; Stack blur smears information and raises differential entropy until
-    variance-normalized sums hit that maximum-entropy Gaussian ceiling. See that dual
-    construction inside
+    <a href="#/topic/periodic-table-limit-laws">Periodic Table of Limit Laws</a>; for the
+    dual maximum-entropy view of why repeated blurring settles onto the Gaussian bell, see
     <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
   </p>
 
@@ -293,7 +282,7 @@ print(f"mean={z.mean():.3f}, sd={z.std():.3f}")  # approx mean = 0, sd = 1</code
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">4.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">

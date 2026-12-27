@@ -1,0 +1,48 @@
+{
+  "id": "bayesian-model-comparison",
+  "title": "Bayesian Model Comparison: The Bent Coin, Occam Factors & Laplace’s Method",
+  "shortTitle": "Model Comparison",
+  "category": "statistical-inference",
+  "status": "live",
+  "metaphor": "Predictive mass budgets, shrinking Occam boxes & peak-fitted Gaussian bells",
+  "summary": "Compare fair vs. bent coins using MacKay’s exact marginal likelihood $\\mathbb{P}(D \\mid H)$ (Ch. 3 & 28), decompose model evidence into best-fit height times the Occam volume ratio, and inspect where Laplace’s Gaussian integral approximation (Ch. 27) succeeds or breaks.",
+  "signatureVisual": "MacKay’s bent-coin predictive distribution and decibel Bayes factor over k = 0…N, prior-to-posterior Occam factor decomposition, and exact vs. Laplace evidence integral across skewed and bimodal posteriors",
+  "keyFormula": "\\mathbb{P}(D \\mid H) \\approx \\mathbb{P}(D \\mid \\theta^*, H) \\cdot \\frac{\\sigma_{\\mathrm{post}}}{\\sigma_0}",
+  "tags": [
+    "model-comparison",
+    "bayes-factor",
+    "occam-factor",
+    "marginal-likelihood",
+    "laplace-approximation",
+    "bent-coin",
+    "mackay",
+    "jaynes"
+  ],
+  "edges": [
+    {
+      "to": "continuous-bayes-updating",
+      "type": "prereq",
+      "label": "normalizing constant IS model evidence"
+    },
+    {
+      "to": "bias-variance-tradeoff",
+      "type": "bridge",
+      "label": "discrete twin to polynomial Occam’s razor"
+    },
+    {
+      "to": "ab-testing-and-power",
+      "type": "bridge",
+      "label": "Bayes factors & prior-width sensitivity"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "bridge",
+      "label": "log-likelihood peak curvature"
+    },
+    {
+      "to": "fisher-information-cramer-rao",
+      "type": "bridge",
+      "label": "Hessian curvature sets Laplace width"
+    }
+  ]
+}

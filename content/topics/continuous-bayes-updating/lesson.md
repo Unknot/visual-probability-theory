@@ -13,8 +13,10 @@
     Watch a Beta prior bend toward incoming coin flips below. Press <strong>Play</strong>
     to stream the flips one by one, flip between <strong>H-first</strong> and
     <strong>T-first</strong> to watch two completely different mid-stream paths collide
-    at the exact same posterior, and then click <strong>Cromwell Trap</strong> to witness
-    what happens when a dogmatic prior sets $p(\theta) = 0$ on $\theta > 0.5$:
+    at the exact same posterior, click <strong>Laplace Sunrise</strong> to see how a flat
+    $\mathrm{Beta}(1, 1)$ prior avoids declaring zero-count outcomes impossible, and then
+    click <strong>Cromwell Trap</strong> to witness what happens when a dogmatic prior
+    sets $p(\theta) = 0$ on $\theta > 0.5$:
   </p>
 
   <div class="viz-stage">
@@ -22,6 +24,7 @@
       <span class="viz-title">Beta&ndash;Binomial Update &mdash; Order Invariance &amp; Cromwell&rsquo;s Rule</span>
       <div class="viz-presets" role="group" aria-label="Prior presets and flip arrival order">
         <button type="button" class="pill beta-preset" data-preset="flat">Flat Beta(1,1)</button>
+        <button type="button" class="pill beta-preset" data-preset="laplace">Laplace Sunrise (10H, 0T)</button>
         <button type="button" class="pill beta-preset" data-preset="skeptical">Skeptical Beta(6,6)</button>
         <button type="button" class="pill beta-preset" data-preset="cromwell">Cromwell Trap</button>
         <button type="button" class="pill beta-preset" data-preset="escape">Escape (+&epsilon; floor)</button>
@@ -86,8 +89,10 @@
     <span class="aha-label">Pseudo-Counts, Order Invariance &amp; Cromwell&rsquo;s Rule</span>
     A $\mathrm{Beta}(\alpha, \beta)$ prior behaves just like having already observed
     $\alpha$ Heads and $\beta$ Tails before the experiment begins (with flat
-    $\mathrm{Beta}(1, 1)$ adding one ghost coin of each side, keeping Laplace&rsquo;s
-    classic rule of succession away from zero). Because multiplication commutes,
+    $\mathrm{Beta}(1, 1)$ adding one ghost coin of each side&mdash;click
+    <strong>Laplace Sunrise (10H, 0T)</strong> to see 10 straight successes land at
+    $\frac{10 + 1}{10 + 2} = \frac{11}{12} \approx 0.917$ instead of naive certainty
+    $1.000$). Because multiplication commutes,
     updating one flip at a time in <em>any</em> order&mdash;<strong>H-first</strong>,
     <strong>T-first</strong>, or shuffled&mdash;must land on the exact same final
     posterior (an insight E.&nbsp;T. Jaynes links to <em>exchangeability</em> in

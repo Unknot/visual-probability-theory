@@ -36,13 +36,13 @@ const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
     color: 'amber',
   },
   'prior-odds': {
-    label: 'Prior Log-Odds',
-    tip: 'Your starting evidence hole in decibels before testing, capturing background information $I$ such as the base rate $\\mathbb{P}(D)$.',
+    label: 'Prior Odds',
+    tip: 'Starting ratio of $D$ to $\\text{not } D$ before testing, $\\mathbb{P}(D)/\\mathbb{P}(\\text{not } D)$ (e.g., $1{:}99$ on Medical 1%).',
     color: 'gold',
   },
   'evidence-step': {
-    label: 'Log-Likelihood Step (dB)',
-    tip: 'The additive evidence boost per positive test in decibels; each independent positive test climbs by this fixed step regardless of base rate.',
+    label: 'Likelihood Ratio',
+    tip: 'Odds multiplier $\\mathbb{P}(+ \\mid D)/\\mathbb{P}(+ \\mid \\text{not } D)$ applied by each independent positive test.',
     color: 'teal',
   },
 };
@@ -734,9 +734,10 @@ export function mountToys(root: HTMLElement): () => void {
   });
   sqScenarioEl.innerHTML = SQ_PRESETS.rain_umbrella.desc;
 
-  function fmtDb(v: number): string {
-    const abs = Math.abs(v).toFixed(1);
-    return v >= 0 ? `+${abs} dB` : `\u2212${abs} dB`;
+  function fmtOdds(o: number): string {
+    if (o >= 100) return `${Math.round(o)}:1`;
+    if (o >= 1) return `${o.toFixed(2)}:1`;
+    return `${o.toFixed(3)}:1`;
   }
 
   function syncBayesTestButtons() {
@@ -757,10 +758,10 @@ export function mountToys(root: HTMLElement): () => void {
     const effTP = pD * Math.pow(sens, numPosTests);
     const effFP = (1 - pD) * Math.pow(fpr, numPosTests);
     const post = effTP + effFP > 0 ? effTP / (effTP + effFP) : 0;
-    const priorDb = 10 * Math.log10(pD / (1 - pD));
-    const stepDb = 10 * Math.log10(sens / fpr);
-    const postDb = priorDb + numPosTests * stepDb;
-    return { pD, sens, fpr, TP, FN, FP, TN, pPos, singlePost, effTP, effFP, post, priorDb, stepDb, postDb };
+    const priorOdds = pD / (1 - pD);
+    const lr = sens / fpr;
+    const postOdds = priorOdds * Math.pow(lr, numPosTests);
+    return { pD, sens, fpr, TP, FN, FP, TN, pPos, singlePost, effTP, effFP, post, priorOdds, lr, postOdds };
   }
 
   function drawBayes() {
@@ -773,8 +774,8 @@ export function mountToys(root: HTMLElement): () => void {
     valFPR.textContent = `${(b.fpr * 100).toFixed(1)}%`;
     bayesReadout.textContent =
       numPosTests === 1
-        ? `P(D | +) = ${(b.post * 100).toFixed(1)}% (${fmtDb(b.postDb)})`
-        : `P(D | ${numPosTests}\u00d7+) = ${(b.post * 100).toFixed(1)}% (${fmtDb(b.postDb)})`;
+        ? `P(D | +) = ${(b.post * 100).toFixed(1)}% (odds ${fmtOdds(b.postOdds)})`
+        : `P(D | ${numPosTests}\u00d7+) = ${(b.post * 100).toFixed(1)}% (odds ${fmtOdds(b.postOdds)})`;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -899,7 +900,7 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(divX, by);
         ctx.lineTo(divX, by + 4);
         ctx.stroke();
-        const badgeText = `Prior D: ${(b.pD * 100).toFixed(1)}% (${fmtDb(b.priorDb)})`;
+        const badgeText = `Prior D: ${(b.pD * 100).toFixed(1)}% (odds ${fmtOdds(b.priorOdds)})`;
         ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
         const bw = ctx.measureText(badgeText).width + 14;
         const bx = Math.min(w - bw - 8, Math.max(padX, divX + 8));
@@ -914,7 +915,7 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.textBaseline = 'middle';
         ctx.fillText(badgeText, bx + 7, byPill + 11);
       } else {
-        const badgeText = `Prior odds: ${fmtDb(b.priorDb)}`;
+        const badgeText = `Prior odds: ${fmtOdds(b.priorOdds)}`;
         ctx.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         const bw = ctx.measureText(badgeText).width + 16;
         const bx = w / 2 - bw / 2;
@@ -963,7 +964,7 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.strokeRect(padX - 3, barY - 3, boxW + 6, barH + 6);
         ctx.setLineDash([]);
       }
-      const badgeText = `LR = ${(b.sens / b.fpr).toFixed(1)}\u00d7  (${fmtDb(b.stepDb)} per +)`;
+      const badgeText = `LR = ${b.lr.toFixed(1)}\u00d7 odds per (+)`;
       ctx.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       const bw = ctx.measureText(badgeText).width + 16;
       const bx = w / 2 - bw / 2;
@@ -1033,11 +1034,10 @@ export function mountToys(root: HTMLElement): () => void {
       numPosTests === 1
         ? `\\displaystyle \\mathbb{P}(D \\mid +) = \\frac{\\hl{true-positive}{crimson}{\\mathrm{TP}}}{\\hl{true-positive}{crimson}{\\mathrm{TP}}+\\hl{false-positive}{amber}{\\mathrm{FP}}} = \\frac{\\hl{true-positive}{crimson}{${(b.pD * 100).toFixed(1)}\\% \\times ${(b.sens * 100).toFixed(1)}\\%}}{\\hl{true-positive}{crimson}{${(b.TP * 100).toFixed(2)}\\%} + \\hl{false-positive}{amber}{${(b.FP * 100).toFixed(2)}\\%}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`
         : `\\displaystyle \\mathbb{P}(D \\mid ${numPosTests}\\times{+}) = \\frac{\\hl{true-positive}{crimson}{p_D\\cdot\\mathrm{sens}^{${numPosTests}}}}{\\hl{true-positive}{crimson}{p_D\\cdot\\mathrm{sens}^{${numPosTests}}} + \\hl{false-positive}{amber}{(1-p_D)\\cdot\\mathrm{fpr}^{${numPosTests}}}} = \\mathbf{${(b.post * 100).toFixed(1)}\\%}`;
-    const fmtDbTex = (v: number) => `${v >= 0 ? '+' : '-'}${Math.abs(v).toFixed(1)}\\text{ dB}`;
-    const dbTex = `e = \\hl{prior-odds}{gold}{${fmtDbTex(b.priorDb)}} + ${numPosTests}\\times\\hl{evidence-step}{teal}{(${fmtDbTex(b.stepDb)})} = \\mathbf{${fmtDbTex(b.postDb)}}`;
+    const oddsTex = `\\text{Odds} = \\hl{prior-odds}{gold}{${b.priorOdds.toFixed(3)}} \\times \\hl{evidence-step}{teal}{(${b.lr.toFixed(1)})}^{${numPosTests}} = \\mathbf{${fmtOdds(b.postOdds)}}`;
     bayesEq.innerHTML =
       `<div class="eq-bridge-row">${renderInlineMath(areaTex, false)}</div>` +
-      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Jaynes (dB)</span>${renderInlineMath(dbTex, false)}<span style="font-size:0.78rem;color:var(--muted)">(0 dB = 50/50 odds)</span></div>`;
+      `<div class="eq-bridge-row"><span class="eq-bridge-tag">Odds</span>${renderInlineMath(oddsTex, false)}<span style="font-size:0.78rem;color:var(--muted)">(TP : FP ratio)</span></div>`;
   }
 
   function animateScissors(target: 0 | 1) {

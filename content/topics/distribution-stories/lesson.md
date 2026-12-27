@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">3.1</span>Chop the Timeline Finer: From Binomial Coins to the Poisson Limit</h2>
+  <h2><span class="sec-num">01</span>Chop the Timeline Finer: From Binomial Coins to the Poisson Limit</h2>
   <p>
     Probability distributions are not a random zoo of formulas to memorize. Almost
     every classic family is just a <strong>simple story</strong> played on a timeline.
@@ -73,18 +73,13 @@
     events are no longer independent coin flips.
   </div>
 
-  <div class="aha-box">
-    <span class="aha-label">MacKay&rsquo;s Laplace Rule of Succession (Zero-Count Smoothing)</span>
-    Suppose you observe $k$ clicks or successes in $n$ independent coin-flip trials. What
-    probability should you assign to the next trial? Naive frequency $k/n$ declares
-    <em>exact impossibility</em> whenever $k = 0$&mdash;a fatal blunder in rare-event
-    prediction. As David MacKay shows in <em>Information Theory, Inference, and Learning
-    Algorithms</em> (Ch.&nbsp;3), starting from a flat $\mathrm{Beta}(1, 1)$ prior
-    updates smoothly to $\frac{k + 1}{n + 2}$, the exact root of Laplace smoothing in
-    Naive Bayes and language models. Watch that prior-to-posterior shift directly in
-    <a href="#/topic/likelihood-and-surprise">Turning Probability Backwards: Likelihood, Surprise &amp; Information</a>
-    and <a href="#/topic/continuous-bayes-updating">Continuous Bayes Updating: Sliding Beliefs</a>.
-  </div>
+  <p>
+    Observing $k = 0$ rare successes in $n$ coin flips also invites a subtle trap: naive
+    frequency $k/n = 0$ declares future events impossible. See how a flat Beta prior fixes
+    that via Laplace&rsquo;s rule of succession ($(k+1)/(n+2)$) using the <strong>Laplace
+    Sunrise</strong> preset in
+    <a href="#/topic/continuous-bayes-updating">Continuous Bayes Updating</a>.
+  </p>
 
   <details class="code-drawer">
     <summary>Code Twin &mdash; Compare Bin($n, \lambda/n$) and Pois($\lambda$) in 6 lines</summary>
@@ -114,7 +109,7 @@ print(f"max_diff={np.max(np.abs(bin_p - pois_p)):.5f}  TV={0.5*np.sum(np.abs(bin
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">3.2</span>Turn the Camera Sideways: Waiting Clocks ($\mathrm{Exp}$ &amp; $\mathrm{Gamma}$)</h2>
+  <h2><span class="sec-num">02</span>Turn the Camera Sideways: Waiting Clocks ($\mathrm{Exp}$ &amp; $\mathrm{Gamma}$)</h2>
   <p>
     Once arrivals run continuously at rate $\lambda$, you can ask <strong>two different
     questions about the exact same timeline</strong>:
@@ -216,7 +211,7 @@ print(f"count_exact={count_exact:.4f}  sim_wait={(T_k &gt; t).mean():.4f}  mean=
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">3.3</span>Twin Bells &amp; Maximum Entropy: Normal vs. Logistic</h2>
+  <h2><span class="sec-num">03</span>Twin Bells: Normal vs. Logistic</h2>
   <p>
     At first glance, the <strong>Normal</strong> bell $\mathcal{N}(0, 1)$ and the
     <strong>Logistic</strong> bell (the derivative of the sigmoid curve
@@ -263,22 +258,18 @@ print(f"count_exact={count_exact:.4f}  sim_wait={(T_k &gt; t).mean():.4f}  mean=
   </div>
 
   <div class="aha-box">
-    <span class="aha-label">Jaynes&rsquo; Maximum Entropy &amp; Why Statisticians Love Both Bells</span>
-    In <em>Probability Theory: The Logic of Science</em>, E.&nbsp;T. Jaynes shows that
-    many &ldquo;classic&rdquo; distributions are simply the <strong>least-presumptuous
-    (maximum-entropy)</strong> shapes compatible with one or two facts:
-    <ul style="margin: 0.45rem 0 0; padding-left: 1.25rem;">
-      <li>Only bounded range $[a, b]$ &rarr; <strong>Uniform</strong>.</li>
-      <li>Positive line $[0, \infty)$ + known mean &rarr; <strong>Exponential</strong>.</li>
-      <li>Entire real line $\mathbb{R}$ + known mean &amp; variance &rarr; <strong>Normal</strong> ($\log p(z) \sim \hl{normal-quad-tail}{blue}{-\tfrac{1}{2}z^2}$, super-thin tails).</li>
-    </ul>
-    The Logistic curve gives up the Normal&rsquo;s quadratic tail drop for linear log-tails
-    ($\log p(z) \sim \hl{logistic-lin-tail}{amber}{-|z|/s}$, mildly heavier outliers)&mdash;and earns a priceless gift: its
-    exact CDF is the elementary sigmoid $(1 + e^{-z/s})^{-1}$, which powers
+    <span class="aha-label">Why Statisticians Love Both Bells</span>
+    Switch to <strong>Log-Density</strong> and watch the two tails separate immediately:
+    the Normal drops as a sharp downward parabola ($\log p(z) \sim \hl{normal-quad-tail}{blue}{-\tfrac{1}{2}z^2}$,
+    super-thin tails), while the Logistic decays as a straight line
+    ($\log p(z) \sim \hl{logistic-lin-tail}{amber}{-|z|/s}$, mildly heavier outliers).
+    In exchange for slightly thicker tails, the Logistic earns a priceless gift: its exact
+    CDF is the elementary sigmoid $(1 + e^{-z/s})^{-1}$, which powers
     <a href="#/topic/regression-odds-and-roc">Probability Meets Decisions: Regression, Odds &amp; Classification</a>.
-    Explore the unifying algebra behind all these families in
-    <a href="#/topic/exponential-families">Exponential Families</a> and
-    <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
+    To discover why classic shapes like Uniform, Exponential, and Normal also arise as
+    maximum-entropy defaults, continue to
+    <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a> and
+    <a href="#/topic/exponential-families">Exponential Families</a>.
   </div>
 
   <details class="code-drawer">
@@ -311,7 +302,7 @@ for z in (1, 2, 3, 4):
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">3.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
   <p>
     Picture the timeline, the waiting clock, and the log-density zoom before clicking:
   </p>

@@ -1,0 +1,48 @@
+{
+  "id": "robust-inference-outliers",
+  "title": "Outlier Robustness & Heavy-Tailed Likelihoods",
+  "shortTitle": "Robust Inference",
+  "category": "statistical-inference",
+  "status": "live",
+  "metaphor": "Redescending springs that let go of wild points",
+  "summary": "Drag one wild outlier across a clean dataset to watch a Gaussian posterior get dragged off-target while Jaynes’ heavy-tailed Student-t/Cauchy likelihood smoothly lets go, see mixture likelihoods split honestly into bimodal belief, and compare OLS against robust Huber regression.",
+  "signatureVisual": "Draggable outlier comparing Gaussian vs. redescending Student-t posteriors and influence curves, bimodal conflict-of-evidence mixture posterior, and OLS vs. Huber IRLS regression lever arm",
+  "keyFormula": "p(x_i \\mid \\mu) \\propto \\left(1 + \\frac{(x_i - \\mu)^2}{\\nu}\\right)^{-(\\nu+1)/2}",
+  "tags": [
+    "robust-statistics",
+    "outliers",
+    "student-t",
+    "cauchy",
+    "huber-loss",
+    "influence-function",
+    "mixture-likelihood",
+    "jaynes"
+  ],
+  "edges": [
+    {
+      "to": "expectation-balance-beam",
+      "type": "prereq",
+      "label": "mean lever-arm sensitivity vs. median"
+    },
+    {
+      "to": "linear-regression-geometry",
+      "type": "prereq",
+      "label": "OLS leverage & squared residuals"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "bridge",
+      "label": "likelihood choice shapes posterior robustness"
+    },
+    {
+      "to": "likelihood-and-surprise",
+      "type": "bridge",
+      "label": "quadratic vs. logarithmic tail penalties"
+    },
+    {
+      "to": "bayesian-decision-theory",
+      "type": "bridge",
+      "label": "L1/Huber loss vs. L2 mean"
+    }
+  ]
+}

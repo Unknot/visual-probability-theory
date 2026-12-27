@@ -1,0 +1,43 @@
+{
+  "id": "marginalization-and-nuisance",
+  "title": "Nuisance Parameters, Marginalization & Student-t",
+  "shortTitle": "Marginalization & t",
+  "category": "statistical-inference",
+  "status": "live",
+  "metaphor": "2D ridge flashlight projection vs. rigid plug-in knife slice",
+  "summary": "Compare overconfident plug-in MLE slices against integrating out nuisance parameters (Jaynes Ch. 15 & MacKay Ch. 24): watch unknown noise σ integrate into heavy-tailed Student-t and see marginalization cure the Neyman–Scott 50% variance bias.",
+  "signatureVisual": "Coupled 2D ridge plug-in slice vs. marginal projection, joint (μ, σ) funnel integrating into Student-t, and Neyman–Scott MLE bias vs. exact marginalization",
+  "keyFormula": "p(\\theta \\mid D) = \\int p(\\theta, \\nu \\mid D)\\,d\\nu",
+  "tags": [
+    "marginalization",
+    "nuisance-parameters",
+    "student-t",
+    "neyman-scott",
+    "plug-in",
+    "reml",
+    "jaynes",
+    "mackay"
+  ],
+  "edges": [
+    {
+      "to": "joint-marginal-landscapes",
+      "type": "prereq",
+      "label": "marginal projection vs. slice"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "prereq",
+      "label": "posterior density & 1/σ prior"
+    },
+    {
+      "to": "interval-rainstorms-and-shuffles",
+      "type": "bridge",
+      "label": "why small-n uncertainty has Student-t tails"
+    },
+    {
+      "to": "fisher-information-cramer-rao",
+      "type": "bridge",
+      "label": "profile curvature vs. full marginal width"
+    }
+  ]
+}

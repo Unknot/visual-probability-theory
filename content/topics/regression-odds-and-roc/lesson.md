@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">9.1</span>Sliding a Bell Past a Cliff: Logistic Regression &amp; the Divide-by-4 Rule</h2>
+  <h2><span class="sec-num">01</span>Sliding a Bell Past a Cliff: Logistic Regression &amp; the Divide-by-4 Rule</h2>
   <p>
     How do you predict a binary outcome ($Y = 0$ or $Y = 1$) from a continuous feature $x$?
     Imagine an unseen <strong>latent stress score</strong>
@@ -117,7 +117,7 @@ print(f"sim={np.round(sim_p,3)} exact={np.round(sig(b0+b1*xs),3)} slope={slope_m
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">9.2</span>The Log-Odds Ledger: Turning Multiplication Into Addition</h2>
+  <h2><span class="sec-num">02</span>The Log-Odds Ledger: Turning Multiplication Into Addition</h2>
   <p>
     In probability space, evidence combines awkwardly because probabilities are trapped
     inside $[0, 1]$. Switch to <strong>odds</strong> ($\frac{p}{1 - p}$) and Bayes&rsquo;
@@ -187,7 +187,7 @@ print(f"sim={np.round(sim_p,3)} exact={np.round(sig(b0+b1*xs),3)} slope={slope_m
     In <em>Probability Theory: The Logic of Science</em> (Ch.&nbsp;4), E.&nbsp;T. Jaynes
     highlights how natural the logit scale is for human reasoning: measuring evidence in
     <strong>decibels</strong> ($10\log_{10}\frac{p}{1-p}$) turns Bayes&rsquo; rule from
-    <a href="#/topic/area-and-scissors">Probability as Area &amp; Conditioning as Scissors</a>
+    <a href="#/topic/probability-as-extended-logic">Probability as Extended Logic</a>
     into a running balance sheet where every independent clue simply adds or subtracts
     points&mdash;exactly the linear geometry of
     <a href="#/topic/linear-regression-geometry">Linear Regression as Orthogonal Shadow Projection</a>,
@@ -226,7 +226,7 @@ print(f"odds={odds_post:.2f} db={10*math.log10(odds_post):.2f} p_odds={p_from_od
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">9.3</span>The Sweeping Gate: Thresholds, ROC/AUC &amp; the Rare Base-Rate Trap</h2>
+  <h2><span class="sec-num">03</span>The Sweeping Gate: Thresholds, ROC/AUC &amp; the Rare Base-Rate Trap</h2>
   <p>
     A logistic model outputs a probability or score $S$&mdash;not yet a decision. To act,
     you must place a <strong>cutoff gate $\tau$</strong> between two overlapping score
@@ -342,7 +342,7 @@ print(f"TPR={tpr:.3f} FPR={fpr:.3f} PPV_50={ppv(0.5):.3f} PPV_1={ppv(0.01):.3f} 
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">9.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">

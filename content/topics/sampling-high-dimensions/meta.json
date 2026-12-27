@@ -1,0 +1,48 @@
+{
+  "id": "sampling-high-dimensions",
+  "title": "Monte Carlo in High Dimensions: Rejection, Importance & Slice Sampling",
+  "shortTitle": "High-D Sampling",
+  "category": "limit-laws-and-processes",
+  "status": "live",
+  "metaphor": "Roof-envelope darts, weighted particle bubbles & self-sizing horizontal slices",
+  "summary": "Throw darts under a proposal roof (Rejection Sampling) and reweight particles (Importance Sampling) to sample unnormalized targets—then crank dimension $D$ up to watch both collapse exponentially, motivating MacKay’s tuning-free Slice Sampling and MCMC.",
+  "signatureVisual": "Rejection-sampling roof darts with exponential high-D acceptance collapse, importance-sampling weighted bubbles with Effective Sample Size (ESS) crash, and MacKay’s self-adapting horizontal slice sampler",
+  "keyFormula": "\\mathrm{ESS} = \\frac{\\left(\\sum_{i=1}^N w_i\\right)^2}{\\sum_{i=1}^N w_i^2}, \\qquad w_i = \\frac{\\tilde{p}(x_i)}{q(x_i)}",
+  "tags": [
+    "monte-carlo",
+    "rejection-sampling",
+    "importance-sampling",
+    "slice-sampling",
+    "effective-sample-size",
+    "curse-of-dimensionality",
+    "mackay",
+    "mcmc"
+  ],
+  "edges": [
+    {
+      "to": "lln-and-clt",
+      "type": "prereq",
+      "label": "Monte Carlo averages converge"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "prereq",
+      "label": "unnormalized posterior p̃(θ)"
+    },
+    {
+      "to": "markov-chains-and-mixing",
+      "type": "unlocks",
+      "label": "why MCMC & HMC beat direct sampling in high D"
+    },
+    {
+      "to": "multivariate-normal-ellipses",
+      "type": "bridge",
+      "label": "high-D volume shells crush naive envelopes"
+    },
+    {
+      "to": "area-and-scissors",
+      "type": "bridge",
+      "label": "generalizes the 2D Monte Carlo dartboard"
+    }
+  ]
+}

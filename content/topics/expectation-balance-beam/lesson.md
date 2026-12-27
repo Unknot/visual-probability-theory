@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">2.1</span>Probability Mass on a Beam: Expectation as the Balance Point</h2>
+  <h2><span class="sec-num">01</span>Probability Mass on a Beam: Expectation as the Balance Point</h2>
   <p>
     If events are painted areas inside a unit square (as in
     <a href="#/topic/area-and-scissors">Probability as Area &amp; Conditioning as Scissors</a>),
@@ -62,16 +62,15 @@
 
   $$\sum_i \hl{beam-torque}{crimson}{p_i(x_i - c)} = 0 \iff c = \sum_i x_i p_i = \hl{expectation-fulcrum}{amber}{\mathbb{E}[X]}$$
 
-  <div class="aha-box">
-    <span class="aha-label">The Fulcrum Need Not Touch a Block &mdash; &amp; Linearity Is Free</span>
-    Click <strong>Fair Die 1&ndash;6</strong> or <strong>Twin Peaks</strong>: the beam
-    balances cleanly at 3.5 or right over the empty gap at 5.0—an outcome that
+  <p>
+    Notice on <strong>Fair Die 1&ndash;6</strong> or <strong>Twin Peaks</strong> that the
+    fulcrum balances cleanly at 3.5 or right over the empty gap at 5.0—an outcome that
     literally <em>never happens</em>. Even better, because center of mass adds linearly
     across coordinates, <strong>expectation always obeys linearity</strong>:
     $$\mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b, \qquad \mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]$$
     That sum rule holds <strong>even when $X$ and $Y$ are strongly dependent</strong>—no
     independence required!
-  </div>
+  </p>
 
   <div class="aha-box">
     <span class="aha-label">Mean vs. Median &amp; Where the Beam Breaks</span>
@@ -118,7 +117,7 @@ print(f"mean={mu:.2f}, median={med:.1f}, torque={torque:.12f}")</code></pre>
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">2.2</span>Variance as Rotational Inertia &amp; the Parallel-Axis Bowl</h2>
+  <h2><span class="sec-num">02</span>Variance as Rotational Inertia &amp; the Parallel-Axis Bowl</h2>
   <p>
     Two beams can balance at the exact same fulcrum $\mu = 5.0$ and still feel completely
     different if you try to spin them. Weights hugged tightly near the pivot resist
@@ -225,7 +224,7 @@ print(f"var={var_def:.3f} ({var_alt:.3f}), mse={mse_c:.3f}, parallel={var_def+(m
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">2.3</span>Pythagorean Standard Deviations &amp; the Law of Cosines</h2>
+  <h2><span class="sec-num">03</span>Pythagorean Standard Deviations &amp; the Law of Cosines</h2>
   <p>
     Means add plainly: if $\mathbb{E}[X] = 0$ and $\mathbb{E}[Y] = 0$, then
     $\mathbb{E}[X + Y] = 0$. What about their <strong>standard deviations</strong>
@@ -303,19 +302,9 @@ print(f"var={var_def:.3f} ({var_alt:.3f}), mse={mse_c:.3f}, parallel={var_def+(m
     engine powering <a href="#/topic/convolution-and-clt">Convolution &amp; the CLT</a> and
     <a href="#/topic/lln-and-clt">The Law of Large Numbers &amp; the CLT Microscope</a>.
     To explore what happens when $\rho \ne 0$ in real point clouds, continue to
-    <a href="#/topic/covariance-and-correlation">Covariance &amp; Correlation as Shadow Geometry</a>.
-  </div>
-
-  <div class="aha-box">
-    <span class="aha-label">MacKay&rsquo;s High-Dimensional Gaussian Soap Bubble</span>
-    Extend that $n$-dimensional Pythagoras straight to $n$ independent
-    $\mathcal{N}(0, 1)$ coordinates: the squared radius $R^2 = \sum_{i=1}^n X_i^2$ has
-    mean $\mathbb{E}[R^2] = n$ and standard deviation $\mathrm{SD}(R^2) = \sqrt{2n}$,
-    which puts the radius itself at $R \approx \sqrt{n} \pm 1/\sqrt{2}$. As David MacKay
-    highlights in <em>Information Theory, Inference, and Learning Algorithms</em>
-    (Ch.&nbsp;29), almost all probability mass of a high-dimensional Gaussian sits in a
-    thin hollow shell at radius $\sqrt{n}$&mdash;far away from the peak density at the
-    origin! Explore that geometry in
+    <a href="#/topic/covariance-and-correlation">Covariance &amp; Correlation as Shadow Geometry</a>;
+    to see how this exact $\sqrt{n}$ radius pushes high-dimensional Gaussian mass into a
+    thin hollow shell, jump to
     <a href="#/topic/multivariate-normal-ellipses">Multivariate Normal &amp; Precision Ellipses</a>.
   </div>
 
@@ -353,7 +342,7 @@ for rho in (0.0, 0.8):
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">2.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
   <p>
     Answer from the <em>picture in your head</em>—torques, inertia squares, and right
     triangles—before clicking:

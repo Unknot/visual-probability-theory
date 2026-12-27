@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">7.1</span>One Surface, Two Perpendicular Slices: Probability vs. Likelihood</h2>
+  <h2><span class="sec-num">01</span>One Surface, Two Perpendicular Slices: Probability vs. Likelihood</h2>
   <p>
     Flip a coin with unknown Heads probability $\theta$ for $n = 12$ tosses and count
     how many Heads land. As sketched in
@@ -109,7 +109,7 @@ print(f"prob_sum={prob_sum:.3f} lik_area={lik_bin.mean():.4f} ratio=[{ratio.min(
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">7.2</span>Surprise as a Bankruptcy Penalty: Why &minus;log p Beats Squared Error</h2>
+  <h2><span class="sec-num">02</span>Surprise as a Bankruptcy Penalty: Why &minus;log p Beats Squared Error</h2>
   <p>
     Suppose a model assigns probability $p$ to the event that actually happened.
     How harshly should we punish it?
@@ -207,7 +207,7 @@ print(f"prod_1000={0.3**1000:.1e}  loglik_1000={1000 * np.log(0.3):.2f}")</code>
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">7.3</span>Zoom Into the Hilltop: Quadratic Peaks &amp; Emergent Normal Bells</h2>
+  <h2><span class="sec-num">03</span>Zoom Into the Hilltop: Quadratic Peaks &amp; Emergent Normal Bells</h2>
   <p>
     Walk right up to the summit $\hat{\theta}$ of almost any smooth log-likelihood
     $\ell(\theta)$. Because the slope vanishes at the peak ($\ell'(\hat{\theta}) = 0$),
@@ -323,7 +323,7 @@ print(f"I_obs={I_obs:.1f}  SE={se:.4f}  max_gap={np.max(np.abs(rel_exact - rel_l
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">7.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">

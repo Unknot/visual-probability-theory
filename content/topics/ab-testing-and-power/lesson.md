@@ -319,7 +319,7 @@ print(dict(power=round(float(sig.mean()), 3),
 
   $$\begin{aligned}
     \mathrm{BF}_{10}(n) &= \hl{occam-penalty}{purple}{\sqrt{\frac{s_n^2}{s_n^2 + \tau^2}}}\,\exp\!\left(\frac{\bar{D}_n^2}{2 s_n^2}\cdot\frac{\tau^2}{s_n^2 + \tau^2}\right), \qquad s_n^2 = \frac{2}{n}, \\
-    e_n &= 10\log_{10}\mathrm{BF}_{10}(n), \qquad \hl{ville-bound}{teal}{\mathbb{P}_{H_0}\!\left(\sup_{n \ge 1} \mathrm{BF}_{10}(n) \ge K\right) \le \frac{1}{K}}
+    E_{\mathrm{dB}}(n) &= 10\log_{10}\mathrm{BF}_{10}(n), \qquad \hl{ville-bound}{teal}{\mathbb{P}_{H_0}\!\left(\sup_{n \ge 1} \mathrm{BF}_{10}(n) \ge K\right) \le \frac{1}{K}}
   \end{aligned}$$
 
   <div class="aha-box">

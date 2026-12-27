@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">5.1</span>The Law of Large Numbers: Dilution, Not &ldquo;Making Up for Luck&rdquo;</h2>
+  <h2><span class="sec-num">01</span>The Law of Large Numbers: Dilution, Not &ldquo;Making Up for Luck&rdquo;</h2>
   <p>
     If you flip a fair coin and see <strong>8 Heads in a row</strong>, the coin does not
     start owing you Tails. The running average $\bar{X}_n$ settles
@@ -54,17 +54,11 @@
     <strong>average</strong> (dividing by $n$) that gets pinched toward $\mu$.
   </div>
 
-  <div class="aha-box">
-    <span class="aha-label">MacKay&rsquo;s Typical Set: Why LLN Powers Data Compression</span>
-    Flip a biased coin (<code>90%</code> Heads) 1,000 times. The <em>single most probable</em>
-    sequence is 1,000 Heads in a row &mdash; yet you will never see it! Instead, the Law of
-    Large Numbers concentrates nearly 100% of probability mass onto the <strong>typical
-    set</strong> of sequences with roughly <code>900</code> Heads and <code>100</code> Tails.
-    As David MacKay emphasizes in <em>Information Theory, Inference, and Learning
-    Algorithms</em> (Ch.&nbsp;4), that typical set holds only about $2^{n H(p)}$ sequences
-    out of $2^n$ &mdash; the exact reason Shannon&rsquo;s source coding theorem lets us
-    compress real data in <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
-  </div>
+  <p>
+    That exact concentration of probability mass around the true average also drives
+    data compression via MacKay&rsquo;s <em>typical set</em>&mdash;explore it interactively in
+    <a href="#/topic/entropy-kl-divergence">Entropy, Cross-Entropy &amp; KL Divergence</a>.
+  </p>
 
   <details class="code-drawer">
     <summary>Code Twin &mdash; Plot a running average converging to &mu; (6 lines)</summary>
@@ -97,7 +91,7 @@ plt.ylim(0, 1); plt.xlabel("Sample size (n)"); plt.ylabel("Running mean")</code>
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">5.2</span>The Microscope Trick: How LLN and CLT Can Both Be True</h2>
+  <h2><span class="sec-num">02</span>The Microscope Trick: How LLN and CLT Can Both Be True</h2>
   <p>
     In <a href="#/topic/convolution-and-clt">What Really Is a Convolution?</a>, we saw that adding <em>n</em>
     independent copies convolves their distribution <em>n</em> times. Now divide that sum
@@ -188,7 +182,7 @@ ax[1].plot(xs, np.exp(-0.5 * xs**2) / np.sqrt(2 * np.pi), "--", color="#D95F02")
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">5.3</span>The Square-Root Tax: Why Halving Error Costs 4&times; the Data</h2>
+  <h2><span class="sec-num">03</span>The Square-Root Tax: Why Halving Error Costs 4&times; the Data</h2>
   <p>
     Why does the microscope zoom by $\sqrt{n}$ instead of $n$? Because
     independent random errors partly cancel: the spread of the <strong>sum</strong> grows
@@ -269,7 +263,7 @@ for n in [25, 100, 400, 1600]:
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">5.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">

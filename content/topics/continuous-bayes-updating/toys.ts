@@ -688,6 +688,12 @@ export function mountToys(root: HTMLElement): () => void {
         betaB = 1;
         betaK = 7;
         betaM = 3;
+      } else if (preset === 'laplace') {
+        priorMode = 'beta';
+        betaA = 1;
+        betaB = 1;
+        betaK = 10;
+        betaM = 0;
       } else if (preset === 'skeptical') {
         priorMode = 'beta';
         betaA = 6;

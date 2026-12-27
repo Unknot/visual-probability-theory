@@ -25,8 +25,10 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Joint, Marginal & Conditional 2D Landscapes** (`joint-marginal-landscapes`) — Turn the discrete unit square into a continuous 2D density surface; shine flashlights along axes to project marginals and slice ribbons to condition.
 - [x] **Covariance & Correlation as Shadow Geometry** (`covariance-and-correlation`) — Tilt a 2D point cloud and watch signed corner rectangles sum to covariance; contrast `r = 0` on a circle against MacKay's nonlinear Mutual Information `I(X; Y) > 0`.
 - [x] **Transformations & Jacobians** (`transformations-and-jacobians`) — Stretch and warp rubber probability paper (`Y = g(X)`) so density height divides by `|g'(x)|`, plus Jaynes' Bertrand Paradox (`1/3` vs. `1/2` vs. `1/4`) resolved by invariance.
-- [x] **Continuous Bayes Updating** (`continuous-bayes-updating`) — Watch a prior density physically multiply pointwise by a likelihood curve and re-normalize as observations stream in (Beta–Binomial & Normal–Normal conjugate updates).
+- [x] **Continuous Bayes Updating** (`continuous-bayes-updating`) — Watch a prior density physically multiply pointwise by a likelihood curve and re-normalize as observations stream in (Beta–Binomial & Normal–Normal conjugate updates, including Laplace's Rule of Succession).
+- [x] **Probability as Extended Logic** (`probability-as-extended-logic`) — Cox's order-of-facts consistency switchboard, Jaynes' additive decibel evidence thermometer (`E_dB`) vs. MacKay's bits across differing background information (`I₁` vs. `I₂`) with Wald gates, and covered-urn exchangeability vs. the Mind Projection Fallacy.
 - [x] **Markov Chains & Mixing** (`markov-chains-and-mixing`) — Pour glowing probability sand across state nodes until the stationary equilibrium stops changing; contrast ergodic chains with absorbing/periodic traps, spectral gap mixing, and MacKay's RWM vs. HMC ridge sampling.
+- [x] **Monte Carlo in High Dimensions: Rejection, Importance & Slice Sampling** (`sampling-high-dimensions`) — Roof-envelope rejection darts collapsing exponentially as $(\sigma_p/\sigma_q)^D$, importance-sampling bubbles with Kish's Effective Sample Size collapse, and MacKay's tuning-free stepping-out & shrinkage slice sampler.
 - [x] **Random Walks to Brownian Motion** (`random-walks-brownian-motion`) — Zoom out on coin-flip walks with diffusive `√t` rescaling to birth continuous Brownian paths.
 - [x] **MGFs & Characteristic Functions** (`mgfs-and-characteristic-functions`) — Show why convolution turns into effortless multiplication in frequency space (bridge to CLT proof without measure theory).
 
@@ -49,6 +51,9 @@ A living checklist tracking what is **live**, what is **planned** from the core 
 - [x] **Linear Regression as Orthogonal Projection** (`linear-regression-geometry`) — Drop a perpendicular shadow from outcome vector `y` onto the span of predictors so residuals literally stand at 90°.
 - [x] **Ridge vs. Lasso Regularization** (`regularization-ridge-lasso`) — Expand elliptical loss contours until they kiss an `L2` circle (smooth shrinkage) vs. an `L1` diamond (sparse corner zeros), plus MacKay's Bayesian evidence and ARD.
 - [x] **Bayesian Decision Theory** (`bayesian-decision-theory`) — Slide a decision point across a skewed posterior under L2 (mean), L1 (median), 0–1 (mode), and asymmetric loss cradles (Jaynes Ch. 13–14 & MacKay Ch. 36).
+- [x] **Nuisance Parameters, Marginalization & Student-t** (`marginalization-and-nuisance`) — Coupled 2D ridge plug-in slice vs. marginal projection, unknown `σ` integrating into heavy-tailed Student-`t`, and Neyman–Scott MLE bias cured by marginalization / REML.
+- [x] **Bayesian Model Comparison: The Bent Coin, Occam Factors & Laplace's Method** (`bayesian-model-comparison`) — MacKay's exact bent-coin Bayes factor (`E_dB`) over `k = 0…N`, best-fit vs. Occam shrinkage decomposition, and Laplace's Gaussian integral vs. skewed and bimodal targets.
+- [x] **Outlier Robustness & Heavy-Tailed Likelihoods** (`robust-inference-outliers`) — Redescending Student-`t`/Cauchy influence curve vs. Gaussian drag, bimodal conflict-of-evidence mixture likelihoods, and OLS vs. Huber IRLS regression under leverage.
 
 ---
 

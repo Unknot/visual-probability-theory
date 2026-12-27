@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">6.1</span>Add: $\alpha$-Stable Attractors (When Variance Explodes)</h2>
+  <h2><span class="sec-num">01</span>Add: $\alpha$-Stable Attractors (When Variance Explodes)</h2>
   <p>
     In <a href="#/topic/lln-and-clt">The Law of Large Numbers &amp; the CLT Microscope</a>,
     adding independent random numbers under a $\sqrt{n}\times$ microscope funneled every
@@ -124,7 +124,7 @@ print(round(q_span(s_norm/np.sqrt(n)), 2), round(q_span(s_cauchy/np.sqrt(n)), 2)
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">6.2</span>Max: Extreme Value Theory (Fisher&ndash;Tippett&ndash;Gnedenko)</h2>
+  <h2><span class="sec-num">02</span>Max: Extreme Value Theory (Fisher&ndash;Tippett&ndash;Gnedenko)</h2>
   <p>
     Addition is not the only way to combine $n$ observations. What if you are a civil
     engineer designing a floodwall, or a machine-learning model picking the winning logit,
@@ -233,7 +233,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">6.3</span>Multiply &amp; Ergodic Mixing: Log-Normal and Sticky Chains</h2>
+  <h2><span class="sec-num">03</span>Multiply &amp; Ergodic Mixing: Log-Normal and Sticky Chains</h2>
   <p>
     Compound growth, biological sizes, and multiplicative noise combine by
     <strong>multiplication</strong> rather than addition:
@@ -267,6 +267,7 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
     </div>
     <div class="viz-actions">
       <div class="action-group">
+        <button type="button" class="btn-primary" id="mul-kelly-btn">Snap to Kelly f*</button>
         <button type="button" class="btn-secondary" id="mul-reroll-btn">Resample</button>
       </div>
       <div class="viz-readout" id="mul-readout"></div>
@@ -279,20 +280,28 @@ print(f"gum={np.median(gum):.3f} fre={np.median(fre):.3f} "
         </div>
         <input id="sl-mul-n" type="range" min="5" max="60" step="1" value="30" />
       </div>
+      <div class="control-item">
+        <div class="control-label">
+          <span>Bet fraction $f$ (stake risked per flip)</span>
+          <span class="control-val" id="val-mul-f">f = 1.00 (100%)</span>
+        </div>
+        <input id="sl-mul-f" type="range" min="0.05" max="1.00" step="0.01" value="1.00" />
+      </div>
     </div>
     <div class="eq-bridge" id="mul-eq"></div>
   </div>
 
   <div class="aha-box">
     <span class="aha-label">MacKay&rsquo;s Kelly Criterion: Why Typical Growth Maximizes $\mathbb{E}[\log R]$</span>
-    On <strong>Trap (0.7&times; / 1.4&times;)</strong>, the arithmetic mean factor is
-    $\mathbb{E}[R] = 1.05 > 1$, yet typical wealth shrinks toward 0 because long-run
-    compounding tracks the <em>geometric</em> rate
+    On <strong>Trap (0.7&times; / 1.4&times;)</strong> at full stake ($f = 1.00$), the
+    arithmetic mean factor is $\mathbb{E}[R] = 1.05 > 1$, yet typical wealth shrinks toward
+    0 because long-run compounding tracks the <em>geometric</em> rate
     $\mathbb{E}[\log R] = \frac{1}{2}\log(0.98) < 0$. As David MacKay shows in
     <em>Information Theory, Inference, and Learning Algorithms</em> (Ch.&nbsp;1 &amp; 4),
-    avoiding ruin means maximizing $\mathbb{E}[\log R]$ rather than $\mathbb{E}[R]$:
-    betting only an optimal <strong>Kelly fraction</strong> $f^*$ of wealth flips the
-    log-growth rate positive and drives the fastest sustainable compounding.
+    avoiding ruin means maximizing $\mathbb{E}[\log R(f)]$ rather than $\mathbb{E}[R(f)]$.
+    Click <strong>Snap to Kelly $f^*$</strong> (or drag $f$ down to $\approx 0.42$): the
+    teal median line flips from shrinking ($0.74$ after 30 flips) straight up to
+    compounding ($1.36$)!
   </div>
 
   <p>
@@ -402,7 +411,7 @@ print(f"mult_mean={w.mean():.2f} mult_med={np.median(w):.3f} "
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">6.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
 
   <div class="quiz-card" data-answer="b">
     <p class="quiz-q">

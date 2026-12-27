@@ -23,6 +23,11 @@
   ],
   "edges": [
     {
+      "to": "probability-as-extended-logic",
+      "type": "unlocks",
+      "label": "Cox consistency, decibels & exchangeability"
+    },
+    {
       "to": "expectation-balance-beam",
       "type": "unlocks",
       "label": "adds numerical weights"

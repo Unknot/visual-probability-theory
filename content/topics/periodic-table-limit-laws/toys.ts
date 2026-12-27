@@ -1,6 +1,6 @@
 import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib/canvas';
 import { renderInlineMath } from '../../../src/lib/markdown';
-import { createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
+import { clamp, createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
 import { type MathHighlightDef, wireCodeDrawers, wireMathHighlights, wireQuizCards } from '../../../src/components/VizStage';
 
@@ -1014,21 +1014,40 @@ export function mountToys(root: HTMLElement): () => void {
   const mulPresetBtns = qa<HTMLButtonElement>('.mul-preset');
   const slMulN = q<HTMLInputElement>('#sl-mul-n');
   const valMulN = q<HTMLElement>('#val-mul-n');
+  const slMulF = q<HTMLInputElement>('#sl-mul-f');
+  const valMulF = q<HTMLElement>('#val-mul-f');
+  const mulKellyBtn = q<HTMLButtonElement>('#mul-kelly-btn');
   const mulReadout = q<HTMLElement>('#mul-readout');
   const mulEq = q<HTMLElement>('#mul-eq');
 
   let mulPreset: MulPreset = 'trap';
   let mulN = 30;
+  let mulFrac = 1.0;
   let mulSeed = 2101;
   let mulEqKey = '';
   let mulLogVals = new Float64Array(MUL_TRIALS);
   let mulRawVals = new Float64Array(MUL_TRIALS);
 
+  function kellyOpt(lo: number, hi: number): number {
+    const a = 1 - lo;
+    const b = hi - 1;
+    if (a <= 0 || b <= 0) return 1.0;
+    return clamp((b - a) / (2 * a * b), 0.05, 1.0);
+  }
+
+  function effectiveFactors(lo: number, hi: number, f: number): { effLo: number; effHi: number } {
+    return {
+      effLo: 1 - f * (1 - lo),
+      effHi: 1 + f * (hi - 1),
+    };
+  }
+
   function computeMulData() {
     const rng = createSeededRng(mulSeed);
     const { lo, hi } = MUL_CFGS[mulPreset];
-    const logLo = Math.log(lo);
-    const logHi = Math.log(hi);
+    const { effLo, effHi } = effectiveFactors(lo, hi, mulFrac);
+    const logLo = Math.log(effLo);
+    const logHi = Math.log(effHi);
     mulLogVals = new Float64Array(MUL_TRIALS);
     mulRawVals = new Float64Array(MUL_TRIALS);
     for (let i = 0; i < MUL_TRIALS; i++) {
@@ -1048,12 +1067,14 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.clearRect(0, 0, w, h);
 
     const { lo, hi } = MUL_CFGS[mulPreset];
-    const muL = 0.5 * (Math.log(lo) + Math.log(hi));
-    const sdL = 0.5 * Math.abs(Math.log(hi) - Math.log(lo));
+    const { effLo, effHi } = effectiveFactors(lo, hi, mulFrac);
+    const fStar = kellyOpt(lo, hi);
+    const muL = 0.5 * (Math.log(effLo) + Math.log(effHi));
+    const sdL = 0.5 * Math.abs(Math.log(effHi) - Math.log(effLo));
     const meanLog = mulN * muL;
     const sdLog = Math.sqrt(mulN) * sdL;
     const theoMed = Math.exp(meanLog);
-    const theoMean = Math.pow(0.5 * (lo + hi), mulN);
+    const theoMean = Math.pow(0.5 * (effLo + effHi), mulN);
 
     const padL = 16;
     const padR = 16;
@@ -1260,15 +1281,16 @@ export function mountToys(root: HTMLElement): () => void {
     );
 
     valMulN.textContent = `n = ${mulN}`;
+    valMulF.textContent = `f = ${mulFrac.toFixed(2)} (${Math.round(mulFrac * 100)}%)`;
     const fracBelow1 = mulRawVals.reduce((s, v) => s + (v < 1 ? 1 : 0), 0) / MUL_TRIALS;
-    mulReadout.textContent = `med = ${theoMed.toFixed(2)} | mean = ${theoMean.toFixed(2)} | ${Math.round(fracBelow1 * 100)}% < 1`;
+    mulReadout.textContent = `med = ${theoMed.toFixed(2)} | mean = ${theoMean.toFixed(2)} | f* = ${fStar.toFixed(2)} | ${Math.round(fracBelow1 * 100)}% < 1`;
 
-    const eqKey = `${mulPreset}|${mulN}`;
+    const eqKey = `${mulPreset}|${mulN}|${mulFrac.toFixed(2)}`;
     if (eqKey !== mulEqKey) {
       mulEqKey = eqKey;
       mulEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Log space</span>${renderInlineMath(`\\log W_{${mulN}} \\approx \\mathcal{N}(\\hl{log-drift}{teal}{${meanLog.toFixed(2)}},\\, ${(sdLog * sdLog).toFixed(2)})`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wedge</span>${renderInlineMath(`\\mathrm{Median}(W_{${mulN}}) = e^{\\hl{log-drift}{teal}{${meanLog.toFixed(2)}}} = ${theoMed.toFixed(2)}`, false)} &nbsp;vs.&nbsp; ${renderInlineMath(`\\mathbb{E}[W_{${mulN}}] = ${theoMean.toFixed(2)}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Log space</span>${renderInlineMath(`\\log W_{${mulN}}(f=${mulFrac.toFixed(2)}) \\approx \\mathcal{N}(\\hl{log-drift}{teal}{${meanLog.toFixed(2)}},\\, ${(sdLog * sdLog).toFixed(2)})`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Wedge</span>${renderInlineMath(`\\mathrm{Median}(W_{${mulN}}) = e^{\\hl{log-drift}{teal}{${meanLog.toFixed(2)}}} = ${theoMed.toFixed(2)}`, false)} &nbsp;vs.&nbsp; ${renderInlineMath(`\\mathbb{E}[W_{${mulN}}] = ${theoMean.toFixed(2)}`, false)} &nbsp;(Kelly ${renderInlineMath(`f^* \\approx ${fStar.toFixed(2)}`, false)})</div>`;
     }
   }
 
@@ -1281,6 +1303,14 @@ export function mountToys(root: HTMLElement): () => void {
     });
   });
 
+  mulKellyBtn.addEventListener('click', () => {
+    const { lo, hi } = MUL_CFGS[mulPreset];
+    mulFrac = kellyOpt(lo, hi);
+    slMulF.value = mulFrac.toFixed(2);
+    computeMulData();
+    drawMult();
+  });
+
   q('#mul-reroll-btn').addEventListener('click', () => {
     mulSeed += 23;
     computeMulData();
@@ -1289,6 +1319,12 @@ export function mountToys(root: HTMLElement): () => void {
 
   slMulN.addEventListener('input', () => {
     mulN = Number(slMulN.value);
+    computeMulData();
+    drawMult();
+  });
+
+  slMulF.addEventListener('input', () => {
+    mulFrac = Number(slMulF.value);
     computeMulData();
     drawMult();
   });

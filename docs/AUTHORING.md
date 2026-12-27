@@ -55,6 +55,11 @@ Automated scripts catch syntax, links, DOM contracts, runnable code, and runtime
 - [ ] **Minimal Calculus, Zero Lies:** Explicitly shows where approximations break (boundary cases, caveats, or cross-correlation vs. convolution distinctions).
 - [ ] **Prerequisite Leakage:** Read the topic along *every* path in `content/paths.json` that contains it — no earlier-unintroduced concept is assumed silently without a brief plain-English reminder or foreshadowing link.
 - [ ] **Framing & Citations:** References to Needham, Kunin, 3B1B, Jaynes, or MacKay add genuine conceptual clarity (never forced name-dropping) and match canonical spellings/URLs in [NOTATION.md](./NOTATION.md).
+- [ ] **Editorial Recension Rules:**
+  - Max **1 `.aha-box` per section**, tied directly to the interactive stage above.
+  - Define every symbol in plain English before or at first use (no bare `e` for evidence).
+  - Use path-agnostic `<span class="sec-num">01</span>`&ndash;`04` (never hardcoded chapter prefixes like `1.1`).
+  - Apply the **Deletion Test** on citation paragraphs: if an idea belongs to a different metaphor or already has a dedicated visual elsewhere, use a 1-sentence link instead of a mini-lecture.
 - [ ] **Code-Twin Parity:** The `R` and `Python` snippets compute the same concept/distribution/numbers and agree on conventions (e.g., R `convolve(p1, rev(p2))` vs. `np.convolve(p1, p2)`).
 - [ ] **Visual Craft:** Checked Light & Dark screenshots (canvas contrast, overlapping labels, readability at `360px`, working sliders/presets/quizzes).
 

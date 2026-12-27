@@ -1,5 +1,5 @@
 <section class="prose">
-  <h2><span class="sec-num">8.1</span>100 Falling Nets: Confidence Intervals &amp; Heavy Student-$t$ Tails</h2>
+  <h2><span class="sec-num">01</span>100 Falling Nets: Confidence Intervals &amp; Heavy Student-$t$ Tails</h2>
   <p>
     A single sample mean $\bar{x}$ bounces around the true population mean $\mu$ with
     standard error $\sigma/\sqrt{n}$ (the shrinking funnel from
@@ -103,7 +103,7 @@ print(f"t_star={t_crit:.3f} cov_t={(t_stat &lt;= t_crit).mean():.3f}  "
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">8.2</span>Shuffled Decks: Exact Permutation Nulls Without Formulas</h2>
+  <h2><span class="sec-num">02</span>Shuffled Decks: Exact Permutation Nulls Without Formulas</h2>
   <p>
     How do you tell whether an observed difference between <strong>Treatment</strong> and
     <strong>Control</strong> is real or just lucky sorting? Pretend the treatment had
@@ -198,7 +198,7 @@ print(f"obs_diff={obs:.3f}  p_perm={p_perm:.4f}")</code></pre>
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">8.3</span>Where Frequentist &amp; Bayesian Views Split: Jaynes&rsquo; Paradox &amp; Stopping Rules</h2>
+  <h2><span class="sec-num">03</span>Where Frequentist &amp; Bayesian Views Split: Jaynes&rsquo; Paradox &amp; Stopping Rules</h2>
   <p>
     On ordinary bell-shaped data, frequentist confidence intervals and Bayesian credible
     intervals usually agree closely. To see the deep conceptual fault line between them,
@@ -305,7 +305,7 @@ print(f"freq={[round(v,2) for v in freq_ci]} hpd={[round(v,2) for v in hpd_90]} 
 </section>
 
 <section class="prose">
-  <h2><span class="sec-num">8.4</span>Check Your Intuition</h2>
+  <h2><span class="sec-num">04</span>Check Your Intuition</h2>
 
   <div class="quiz-card" data-answer="c">
     <p class="quiz-q">

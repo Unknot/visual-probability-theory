@@ -65,11 +65,15 @@
     "colorDark": "#34c39a",
     "topics": [
       "area-and-scissors",
+      "probability-as-extended-logic",
       "joint-marginal-landscapes",
       "continuous-bayes-updating",
+      "marginalization-and-nuisance",
+      "bayesian-model-comparison",
       "bayesian-decision-theory",
       "lln-and-clt",
       "random-walks-brownian-motion",
+      "sampling-high-dimensions",
       "markov-chains-and-mixing",
       "expectation-maximization",
       "factor-graphs-belief-propagation"
@@ -87,6 +91,7 @@
       "covariance-and-correlation",
       "multivariate-normal-ellipses",
       "linear-regression-geometry",
+      "robust-inference-outliers",
       "regularization-ridge-lasso",
       "bias-variance-tradeoff",
       "bootstrap-and-resampling"

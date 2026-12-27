@@ -1,0 +1,50 @@
+{
+  "id": "probability-as-extended-logic",
+  "title": "Probability as Extended Logic: Cox, Decibels & Exchangeability",
+  "shortTitle": "Extended Logic",
+  "category": "probability-foundations",
+  "status": "live",
+  "metaphor": "Consistency switchboard, decibel evidence thermometer & covered urn",
+  "summary": "See why Cox’s consistency rule forces any coherent reasoner onto Bayes’ product and sum rules, track Jaynes’ additive decibel evidence (E_dB) and MacKay’s bits across two doctors with different background information, and separate physical dependence from knowledge using urn exchangeability.",
+  "signatureVisual": "Cox order-of-facts consistency split, two-doctor Jaynes decibel / MacKay bits evidence thermometer with Wald gates, and covered-urn exchangeability simulator",
+  "keyFormula": "E_{\\mathrm{dB}}(H \\mid D, I) = E_{\\mathrm{dB}}(H \\mid I) + 10\\log_{10}\\frac{\\mathbb{P}(D \\mid H, I)}{\\mathbb{P}(D \\mid \\text{not } H, I)}",
+  "tags": [
+    "jaynes",
+    "cox-theorem",
+    "decibels",
+    "log-odds",
+    "bits",
+    "mackay",
+    "exchangeability",
+    "mind-projection",
+    "extended-logic",
+    "bayes"
+  ],
+  "edges": [
+    {
+      "to": "area-and-scissors",
+      "type": "prereq",
+      "label": "area & scissors foundation"
+    },
+    {
+      "to": "continuous-bayes-updating",
+      "type": "unlocks",
+      "label": "continuous prior × likelihood"
+    },
+    {
+      "to": "regression-odds-and-roc",
+      "type": "bridge",
+      "label": "additive log-odds ledger"
+    },
+    {
+      "to": "ab-testing-and-power",
+      "type": "bridge",
+      "label": "decibel Bayes factors & sequential evidence"
+    },
+    {
+      "to": "entropy-kl-divergence",
+      "type": "bridge",
+      "label": "MacKay bits link odds to information"
+    }
+  ]
+}
