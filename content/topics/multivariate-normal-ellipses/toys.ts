@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -141,8 +146,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Pointwise density $p(\\mathbf{x}) \\propto e^{-r^2/2}$ is highest at $r = 0$, but spherical shell volume grows like $r^{99}$. Their product $p_R(r) \\propto r^{99} e^{-r^2/2}$ concentrates into a narrow shell around radius $\\sqrt{100} = 10$ with $\\mathrm{SD}(R) \\approx 0.706$, putting roughly $84.3\\%$ of draws inside $9 \\le r \\le 11$ and almost none near the origin.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'cond-mean-shift': {
+    label: 'Conditional Mean Line',
+    tip: 'Slicing at $x_1$ shifts $\\mathbb{E}[X_2 \\mid x_1]$ linearly with slope $\\rho\\,\\sigma_2/\\sigma_1$; standardizing reveals regression to the mean because $|\\rho| < 1$.',
+    color: 'amber',
+  },
+  'cond-variance': {
+    label: 'Conditional Slice Variance',
+    tip: 'Notice $x_1$ disappears here: every vertical knife slice shares the same variance $\\sigma_2^2(1 - \\rho^2)$, which collapses toward zero as $|\\rho| \\to 1$.',
+    color: 'teal',
+  },
+  'spring-coupling': {
+    label: 'Pairwise Spring Coupling',
+    tip: 'Each rubber spring penalizes disagreement $(x_i - x_j)^2$ and sets $\\Lambda_{ij} = -\\kappa_{ij}$; setting $\\kappa_{13} = 0$ removes the direct link between $X_1$ and $X_3$.',
+    color: 'amber',
+  },
+  'partial-corr': {
+    label: 'Partial Correlation',
+    tip: 'The minus sign turns negative off-diagonal precision $\\Lambda_{13} = -\\kappa_{13}$ into positive correlation; $\\Lambda_{13} = 0$ makes $X_1$ and $X_3$ independent given $X_2$.',
+    color: 'teal',
+  },
+  'shell-volume': {
+    label: 'Shell Volume Factor',
+    tip: 'Spherical shell area grows like $r^{D-1}$ in $D$ dimensions, overwhelming the peak near zero and pushing random draws out toward $\\sqrt{D}$.',
+    color: 'amber',
+  },
+  'point-density': {
+    label: 'Pointwise Density Decay',
+    tip: 'Pointwise density always peaks at the origin $r = 0$ and drops like $e^{-r^2/2}$, yet almost no volume lives there in high dimensions.',
+    color: 'blue',
+  },
+  'shell-thickness': {
+    label: 'Constant Shell Thickness',
+    tip: 'Even as the bubble radius grows like $\\sqrt{D}$, its radial spread $\\mathrm{SD}(R)$ stays near $1/\\sqrt{2} \\approx 0.707$, thinning the shell relatively.',
+    color: 'teal',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -240,6 +284,9 @@ export function mountToys(root: HTMLElement): () => void {
     const s12 = rho * s1 * s2;
 
     // Filled Mahalanobis contours: c = 2.448 (95%), 1.515 (68.3%), 1.0 (39.3%)
+    const hlMean = activeHl === 'cond-mean-shift';
+    const hlVar = activeHl === 'cond-variance';
+    const dimSlice = hlMean || hlVar;
     const contours: Array<{ c: number; alpha: number; dash: number[]; label: string }> = [
       { c: 2.448, alpha: 0.08, dash: [4, 4], label: '95%' },
       { c: 1.515, alpha: 0.14, dash: [], label: '68%' },
@@ -247,10 +294,10 @@ export function mountToys(root: HTMLElement): () => void {
     ];
     for (const ct of contours) {
       traceEllipse(ctx, s11, s12, s22, ct.c, toLX, toLY);
-      ctx.fillStyle = rgba(T.blue, ct.alpha);
+      ctx.fillStyle = rgba(T.blue, dimSlice ? ct.alpha * 0.5 : ct.alpha);
       ctx.fill();
       ctx.setLineDash(ct.dash);
-      ctx.strokeStyle = rgba(T.blue, ct.c === 1.0 ? 0.92 : 0.62);
+      ctx.strokeStyle = rgba(T.blue, (ct.c === 1.0 ? 0.92 : 0.62) * (dimSlice ? 0.5 : 1));
       ctx.lineWidth = ct.c === 1.0 ? 2 : 1.3;
       ctx.stroke();
     }
@@ -258,7 +305,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Dots
     const root1m = Math.sqrt(Math.max(1e-6, 1 - rho * rho));
-    ctx.fillStyle = rgba(T.blue, 0.34);
+    ctx.fillStyle = rgba(T.blue, dimSlice ? 0.18 : 0.34);
     for (let i = 0; i < SLICE_DOTS; i++) {
       const sx = s1 * sliceZ1[i];
       const sy = s2 * (rho * sliceZ1[i] + root1m * sliceZ2[i]);
@@ -270,9 +317,17 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Regression line E[X2 | X1 = x1]
+    if (hlMean) {
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(toLX(-spanX), toLY(rho * (s2 / s1) * -spanX));
+      ctx.lineTo(toLX(spanX), toLY(rho * (s2 / s1) * spanX));
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(T.amber, hlVar ? 0.35 : hlMean ? 1 : 0.95);
+    ctx.lineWidth = hlMean ? 3.0 : 2;
     ctx.beginPath();
     ctx.moveTo(toLX(-spanX), toLY(rho * (s2 / s1) * -spanX));
     ctx.lineTo(toLX(spanX), toLY(rho * (s2 / s1) * spanX));
@@ -281,15 +336,15 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Knife slice vertical line and ±1 cond SD highlight ribbon
     const kx = toLX(x1);
-    ctx.strokeStyle = rgba(T.teal, 0.3);
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = rgba(T.teal, hlVar ? 0.34 : hlMean ? 0.14 : 0.3);
+    ctx.lineWidth = hlVar ? 16 : 10;
     ctx.beginPath();
     ctx.moveTo(kx, lBox.y);
     ctx.lineTo(kx, lBox.y + lBox.h);
     ctx.stroke();
 
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = rgba(T.teal, hlMean ? 0.5 : 0.98);
+    ctx.lineWidth = hlVar ? 2.8 : 2.2;
     ctx.beginPath();
     ctx.moveTo(kx, lBox.y);
     ctx.lineTo(kx, lBox.y + lBox.h);
@@ -298,16 +353,30 @@ export function mountToys(root: HTMLElement): () => void {
     // ±1 conditional SD bracket & conditional mean dot
     const ymTop = toLY(condMean + condSd);
     const ymBot = toLY(condMean - condSd);
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 3;
+    if (hlVar) {
+      ctx.strokeStyle = rgba(T.teal, 0.38);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(kx, ymTop);
+      ctx.lineTo(kx, ymBot);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlMean ? 0.45 : 0.98);
+    ctx.lineWidth = hlVar ? 4.4 : 3;
     ctx.beginPath();
     ctx.moveTo(kx, ymTop);
     ctx.lineTo(kx, ymBot);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.teal, 1);
+    if (hlMean) {
+      ctx.fillStyle = rgba(T.amber, 0.32);
+      ctx.beginPath();
+      ctx.arc(kx, toLY(condMean), 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = hlMean ? rgba(T.amber, 1) : rgba(T.teal, 1);
     ctx.beginPath();
-    ctx.arc(kx, toLY(condMean), 5.5, 0, Math.PI * 2);
+    ctx.arc(kx, toLY(condMean), hlMean || hlVar ? 6.2 : 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.6;
@@ -381,9 +450,9 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(baseRX, toLY(spanY));
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, 0.16);
+      ctx.fillStyle = rgba(T.blue, dimSlice ? 0.07 : 0.16);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.blue, 0.9);
+      ctx.strokeStyle = rgba(T.blue, dimSlice ? 0.38 : 0.9);
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -396,23 +465,38 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(baseRX, toLY(spanY));
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, 0.25);
+      ctx.fillStyle = rgba(T.teal, hlVar ? 0.38 : hlMean ? 0.12 : 0.25);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.4;
+      if (hlVar) {
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, hlMean ? 0.5 : 1);
+      ctx.lineWidth = hlVar ? 3.2 : 2.4;
       ctx.stroke();
 
       // Mean guide lines inside right panel
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(T.blue, 0.7);
+      ctx.strokeStyle = rgba(T.blue, dimSlice ? 0.3 : 0.7);
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(baseRX, toLY(0));
       ctx.lineTo(toRXd(normalPdf(0, 0, s2)), toLY(0));
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.strokeStyle = rgba(T.amber, 0.95);
-      ctx.lineWidth = 1.8;
+      if (hlMean) {
+        ctx.strokeStyle = rgba(T.amber, 0.3);
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(baseRX, toLY(condMean));
+        ctx.lineTo(toRXd(normalPdf(condMean, condMean, condSd)), toLY(condMean));
+        ctx.stroke();
+      }
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.amber, hlVar ? 0.35 : hlMean ? 1 : 0.95);
+      ctx.lineWidth = hlMean ? 2.8 : 1.8;
       ctx.beginPath();
       ctx.moveTo(baseRX, toLY(condMean));
       ctx.lineTo(toRXd(normalPdf(condMean, condMean, condSd)), toLY(condMean));
@@ -423,9 +507,17 @@ export function mountToys(root: HTMLElement): () => void {
       // Horizontal projection guide ray from left conditional mean dot across gap to right bell peak
       const projY = toLY(condMean);
       if (projY > lBox.y + 4 && projY < lBox.y + lBox.h - 4) {
+        if (hlMean) {
+          ctx.strokeStyle = rgba(T.amber, 0.24);
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(kx + 6, projY);
+          ctx.lineTo(baseRX, projY);
+          ctx.stroke();
+        }
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = rgba(T.teal, 0.65);
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = hlMean ? rgba(T.amber, 0.95) : rgba(T.teal, hlVar ? 0.5 : 0.65);
+        ctx.lineWidth = hlMean ? 2.2 : 1.4;
         ctx.beginPath();
         ctx.moveTo(kx + 6, projY);
         ctx.lineTo(baseRX, projY);
@@ -476,9 +568,9 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toRX(spanY), baseR);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, 0.16);
+      ctx.fillStyle = rgba(T.blue, dimSlice ? 0.07 : 0.16);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.blue, 0.9);
+      ctx.strokeStyle = rgba(T.blue, dimSlice ? 0.38 : 0.9);
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -490,22 +582,37 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toRX(spanY), baseR);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, 0.25);
+      ctx.fillStyle = rgba(T.teal, hlVar ? 0.38 : hlMean ? 0.12 : 0.25);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.4;
+      if (hlVar) {
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, hlMean ? 0.5 : 1);
+      ctx.lineWidth = hlVar ? 3.2 : 2.4;
       ctx.stroke();
 
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(T.blue, 0.7);
+      ctx.strokeStyle = rgba(T.blue, dimSlice ? 0.3 : 0.7);
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(toRX(0), baseR);
       ctx.lineTo(toRX(0), toRY(normalPdf(0, 0, s2)));
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.strokeStyle = rgba(T.amber, 0.95);
-      ctx.lineWidth = 1.8;
+      if (hlMean) {
+        ctx.strokeStyle = rgba(T.amber, 0.3);
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(toRX(condMean), baseR);
+        ctx.lineTo(toRX(condMean), toRY(normalPdf(condMean, condMean, condSd)));
+        ctx.stroke();
+      }
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.amber, hlVar ? 0.35 : hlMean ? 1 : 0.95);
+      ctx.lineWidth = hlMean ? 2.8 : 1.8;
       ctx.beginPath();
       ctx.moveTo(toRX(condMean), baseR);
       ctx.lineTo(toRX(condMean), toRY(normalPdf(condMean, condMean, condSd)));
@@ -536,7 +643,7 @@ export function mountToys(root: HTMLElement): () => void {
     const varPct = ((1 - rho * rho) * 100).toFixed(0);
     sliceReadout.textContent = `E[X₂|x₁]=${condMean.toFixed(2)} · SD=${condSd.toFixed(2)} · Var kept=${varPct}% · 2D c=1 mass=39.3%`;
     sliceEq.innerHTML = renderInlineMath(
-      `X_2 \\mid (X_1 = ${x1.toFixed(2)}) \\sim \\mathcal{N}\\!\\left(${condMean.toFixed(2)},\\; ${(condSd * condSd).toFixed(2)}\\right), \\qquad \\frac{\\mathrm{Var}(X_2 \\mid x_1)}{\\mathrm{Var}(X_2)} = 1 - \\rho^2 = ${(1 - rho * rho).toFixed(2)}`,
+      `X_2 \\mid (X_1 = ${x1.toFixed(2)}) \\sim \\mathcal{N}\\!\\left(\\hl{cond-mean-shift}{amber}{${condMean.toFixed(2)}},\\; \\hl{cond-variance}{teal}{${(condSd * condSd).toFixed(2)}}\\right), \\qquad \\frac{\\mathrm{Var}(X_2 \\mid x_1)}{\\mathrm{Var}(X_2)} = \\hl{cond-variance}{teal}{1 - \\rho^2} = ${(1 - rho * rho).toFixed(2)}`,
     );
   }
 
@@ -628,6 +735,7 @@ export function mountToys(root: HTMLElement): () => void {
     y2: number,
     stiffness: number,
     color: string,
+    extraWidth = 0,
   ) {
     const dx = x2 - x1;
     const dy = y2 - y1;
@@ -638,7 +746,7 @@ export function mountToys(root: HTMLElement): () => void {
     const nx = -uy;
     const ny = ux;
     ctx.strokeStyle = color;
-    ctx.lineWidth = clamp(1.2 + stiffness * 0.75, 1.2, 4.2);
+    ctx.lineWidth = clamp(1.2 + stiffness * 0.75, 1.2, 4.2) + extraWidth;
     ctx.beginPath();
     const coils = 7;
     const amp = 6;
@@ -664,6 +772,7 @@ export function mountToys(root: HTMLElement): () => void {
     y: number,
     w: number,
     highlightZero: boolean,
+    focusMode: 'none' | 'spring' | 'partial' = 'none',
   ) {
     const cellW = Math.floor(w / 3);
     const cellH = 26;
@@ -677,8 +786,13 @@ export function mountToys(root: HTMLElement): () => void {
         const cx = x + c * cellW;
         const cy = y + r * cellH;
         const isOff13 = (r === 0 && c === 2) || (r === 2 && c === 0);
+        const isDiag13 = (r === 0 && c === 0) || (r === 2 && c === 2);
         const isZero = Math.abs(v) < 1e-4;
-        if (highlightZero && isOff13 && isZero) {
+        if (highlightZero && isOff13 && focusMode === 'partial') {
+          ctx.fillStyle = rgba(T.teal, 0.36);
+        } else if (isOff13 && focusMode === 'spring') {
+          ctx.fillStyle = rgba(T.amber, isZero ? 0.22 : 0.3);
+        } else if (highlightZero && isOff13 && isZero) {
           ctx.fillStyle = rgba(T.teal, 0.25);
         } else if (isOff13) {
           ctx.fillStyle = rgba(T.amber, 0.16);
@@ -686,12 +800,30 @@ export function mountToys(root: HTMLElement): () => void {
           ctx.fillStyle = rgba(T.card, 0.85);
         }
         ctx.fillRect(cx + 1, cy + 1, cellW - 2, cellH - 2);
-        ctx.strokeStyle =
-          highlightZero && isOff13 && isZero ? rgba(T.teal, 0.9) : rgba(T.border, 0.85);
-        ctx.lineWidth = highlightZero && isOff13 && isZero ? 1.5 : 1;
+        const emphTeal = highlightZero && isOff13 && (focusMode === 'partial' || isZero);
+        const emphAmber = isOff13 && focusMode === 'spring';
+        ctx.strokeStyle = emphTeal
+          ? rgba(T.teal, focusMode === 'partial' ? 1 : 0.9)
+          : emphAmber
+            ? rgba(T.amber, 1)
+            : highlightZero && isDiag13 && focusMode === 'partial'
+              ? rgba(T.teal, 0.7)
+              : rgba(T.border, 0.85);
+        ctx.lineWidth =
+          (emphTeal && focusMode === 'partial') || emphAmber
+            ? 2.2
+            : highlightZero && isOff13 && isZero
+              ? 1.5
+              : highlightZero && isDiag13 && focusMode === 'partial'
+                ? 1.6
+                : 1;
         ctx.strokeRect(cx + 1, cy + 1, cellW - 2, cellH - 2);
 
-        ctx.fillStyle = highlightZero && isOff13 && isZero ? rgba(T.teal, 1) : rgba(T.fg, 0.92);
+        ctx.fillStyle = emphTeal
+          ? rgba(T.teal, 1)
+          : emphAmber
+            ? rgba(T.amber, 1)
+            : rgba(T.fg, 0.92);
         ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
         ctx.textAlign = 'center';
         const txt = isZero ? '0.00' : v.toFixed(2);
@@ -764,22 +896,54 @@ export function mountToys(root: HTMLElement): () => void {
     prN1 = { x: n1.x, y: n1.y, baseY: nY };
 
     // Draw springs
+    const hlCouple = activeHl === 'spring-coupling';
+    const hlPartial = activeHl === 'partial-corr';
+    const prFocus: 'none' | 'spring' | 'partial' = hlCouple
+      ? 'spring'
+      : hlPartial
+        ? 'partial'
+        : 'none';
     if (k12 > 0.01) {
-      drawSpring(ctx, n1.x, n1.y, n2.x, n2.y, k12, rgba(T.blue, pinned ? 0.35 : 0.85));
-      drawSpring(ctx, n2.x, n2.y, n3.x, n3.y, k12, rgba(T.blue, pinned ? 0.35 : 0.85));
+      const bridgeAlpha = hlPartial ? (pinned ? 0.2 : 0.38) : hlCouple ? (pinned ? 0.4 : 0.95) : (pinned ? 0.35 : 0.85);
+      if (hlCouple && !pinned) {
+        drawSpring(ctx, n1.x, n1.y, n2.x, n2.y, k12, rgba(T.blue, 0.24), 6);
+        drawSpring(ctx, n2.x, n2.y, n3.x, n3.y, k12, rgba(T.blue, 0.24), 6);
+      }
+      drawSpring(ctx, n1.x, n1.y, n2.x, n2.y, k12, rgba(T.blue, bridgeAlpha));
+      drawSpring(ctx, n2.x, n2.y, n3.x, n3.y, k12, rgba(T.blue, bridgeAlpha));
     }
     if (k13 > 0.01) {
-      drawSpring(ctx, n1.x, n1.y, n3.x, n3.y, k13, rgba(T.amber, 0.95));
+      if (hlCouple) {
+        drawSpring(ctx, n1.x, n1.y, n3.x, n3.y, k13, rgba(T.amber, 0.32), 8);
+      }
+      drawSpring(
+        ctx,
+        n1.x,
+        n1.y,
+        n3.x,
+        n3.y,
+        k13,
+        rgba(T.amber, hlPartial ? 0.42 : 1),
+        hlCouple ? 1.2 : 0,
+      );
     } else {
+      if (hlCouple || hlPartial) {
+        ctx.strokeStyle = hlCouple ? rgba(T.amber, 0.26) : rgba(T.teal, 0.26);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(n1.x + 22, n1.y);
+        ctx.lineTo(n3.x - 22, n3.y);
+        ctx.stroke();
+      }
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.65);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = hlCouple ? rgba(T.amber, 0.95) : rgba(T.teal, hlPartial ? 1 : 0.65);
+      ctx.lineWidth = hlCouple || hlPartial ? 2.2 : 1.4;
       ctx.beginPath();
       ctx.moveTo(n1.x + 22, n1.y);
       ctx.lineTo(n3.x - 22, n3.y);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = hlCouple ? rgba(T.amber, 1) : rgba(T.teal, 1);
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('no direct spring (Λ₁₃=0)', (n1.x + n3.x) / 2, n1.y + 18);
@@ -828,8 +992,8 @@ export function mountToys(root: HTMLElement): () => void {
     const totalMatW = matW * 2 + matGap;
     const mx0 = lBox.x + Math.floor((lBox.w - totalMatW) / 2);
     const my0 = lBox.y + lBox.h - 94;
-    drawMiniMatrix(ctx, S, 'Covariance Σ', mx0, my0, matW, false);
-    drawMiniMatrix(ctx, L, 'Precision Λ = Σ⁻¹', mx0 + matW + matGap, my0, matW, true);
+    drawMiniMatrix(ctx, S, 'Covariance Σ', mx0, my0, matW, false, hlCouple ? 'spring' : 'none');
+    drawMiniMatrix(ctx, L, 'Precision Λ = Σ⁻¹', mx0 + matW + matGap, my0, matW, true, prFocus);
 
     // Right panel: (X1, X3) Marginal vs Conditional ellipse
     ctx.fillStyle = rgba(T.surface, 0.55);
@@ -863,29 +1027,39 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Marginal ellipse (Σ_{13})
     traceEllipse(ctx, S[0][0], S[0][2], S[2][2], 1.515, toRX, toRY);
-    ctx.fillStyle = rgba(T.amber, pinned ? 0.08 : 0.16);
+    ctx.fillStyle = rgba(T.amber, hlCouple ? 0.25 : hlPartial ? 0.05 : pinned ? 0.08 : 0.16);
     ctx.fill();
+    if (hlCouple) {
+      ctx.strokeStyle = rgba(T.amber, 0.25);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.amber, pinned ? 0.55 : 0.95);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(T.amber, hlPartial ? 0.3 : hlCouple ? 1 : pinned ? 0.55 : 0.95);
+    ctx.lineWidth = hlCouple ? 2.8 : 2;
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Conditional ellipse (inv(Λ_{13}))
     traceEllipse(ctx, Sc[0][0], Sc[0][1], Sc[1][1], 1.515, toRX, toRY);
-    ctx.fillStyle = rgba(T.teal, pinned ? 0.28 : 0.16);
+    ctx.fillStyle = rgba(T.teal, hlPartial ? 0.38 : hlCouple ? 0.07 : pinned ? 0.28 : 0.16);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.teal, pinned ? 1 : 0.85);
-    ctx.lineWidth = pinned ? 2.8 : 2.1;
+    if (hlPartial) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlCouple ? 0.42 : hlPartial ? 1 : pinned ? 1 : 0.85);
+    ctx.lineWidth = hlPartial ? 3.2 : pinned ? 2.8 : 2.1;
     ctx.stroke();
 
     ctx.restore();
 
-    ctx.fillStyle = rgba(T.amber, 0.98);
+    ctx.fillStyle = rgba(T.amber, hlPartial ? 0.45 : 0.98);
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`Marginal r₁₃ = ${rMarg.toFixed(3)}`, rBox.x + 10, rBox.y + 18);
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillStyle = rgba(T.teal, hlCouple ? 0.45 : 1);
     ctx.fillText(`Cond r₁₃|₂ = ${rCond.toFixed(3)}`, rBox.x + 10, rBox.y + 34);
 
     ctx.fillStyle = rgba(T.subtle, 1);
@@ -903,7 +1077,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     prReadout.textContent = `Σ₁₃=${S[0][2].toFixed(2)} (r=${rMarg.toFixed(3)}) · Λ₁₃=${(-k13).toFixed(2)} (r₁₃|₂=${rCond.toFixed(3)})`;
     prEq.innerHTML = renderInlineMath(
-      `\\Sigma_{13} = ${S[0][2].toFixed(2)} \\;\\;(\\rho_{13} = ${rMarg.toFixed(3)}), \\qquad \\Lambda_{13} = ${Math.abs(k13) < 1e-4 ? '0' : (-k13).toFixed(2)} \\;\\;(\\rho_{13 \\mid 2} = ${rCond.toFixed(3)})`,
+      `\\Sigma_{13} = ${S[0][2].toFixed(2)} \\;\\;(\\rho_{13} = ${rMarg.toFixed(3)}), \\qquad \\hl{spring-coupling}{amber}{\\Lambda_{13} = ${Math.abs(k13) < 1e-4 ? '0' : (-k13).toFixed(2)}} \\;\\;(\\hl{partial-corr}{teal}{\\rho_{13 \\mid 2} = ${rCond.toFixed(3)}})`,
     );
   }
 
@@ -1047,40 +1221,80 @@ export function mountToys(root: HTMLElement): () => void {
     const maxPxR = Math.min(lBox.w, lBox.h) * 0.44;
     const pxOf = (r: number) => (r / rMax) * maxPxR;
 
+    const hlVol = activeHl === 'shell-volume';
+    const hlPdf = activeHl === 'point-density';
+    const hlThick = activeHl === 'shell-thickness';
+    const dimSb = hlVol || hlPdf || hlThick;
+
     // Band annulus [sqrt(D)-1, sqrt(D)+1]
     const rIn = Math.max(0, rRms - 1);
     const rOut = rRms + 1;
     ctx.beginPath();
     ctx.arc(cx, cy, pxOf(rOut), 0, Math.PI * 2);
     if (rIn > 0) ctx.arc(cx, cy, pxOf(rIn), 0, Math.PI * 2, true);
-    ctx.fillStyle = rgba(T.teal, 0.14);
+    ctx.fillStyle = rgba(T.teal, hlThick ? 0.3 : dimSb ? 0.05 : 0.14);
     ctx.fill();
+    if (hlThick) {
+      ctx.strokeStyle = rgba(T.teal, 0.85);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pxOf(rOut), 0, Math.PI * 2);
+      ctx.stroke();
+      if (rIn > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, pxOf(rIn), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
 
     // Inner half-radius warning ring
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = rgba(T.crimson, 0.45);
+    ctx.strokeStyle = rgba(T.crimson, dimSb ? 0.2 : 0.45);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(cx, cy, pxOf(rRms / 2), 0, Math.PI * 2);
     ctx.stroke();
 
     // sqrt(D) ring
+    ctx.setLineDash([]);
+    if (hlVol) {
+      ctx.strokeStyle = rgba(T.amber, 0.3);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, pxOf(rRms), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(T.amber, hlVol ? 1 : dimSb ? 0.3 : 0.95);
+    ctx.lineWidth = hlVol ? 3 : 2;
     ctx.beginPath();
     ctx.arc(cx, cy, pxOf(rRms), 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Origin peak dot
-    ctx.fillStyle = rgba(T.blue, 0.85);
+    if (hlPdf) {
+      ctx.fillStyle = rgba(T.blue, 0.25);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(T.blue, 0.46);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.blue, hlPdf ? 1 : dimSb ? 0.35 : 0.85);
     ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, hlPdf ? 5.5 : 4, 0, Math.PI * 2);
     ctx.fill();
+    if (hlPdf) {
+      ctx.strokeStyle = rgba(T.bg, 1);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
 
     // Samples
-    ctx.fillStyle = rgba(T.teal, 0.62);
+    ctx.fillStyle = rgba(T.teal, hlThick ? 0.8 : dimSb ? 0.26 : 0.62);
     for (let i = 0; i < SB_DOTS; i++) {
       const r = Math.sqrt(sbCumR2[i * SB_MAX_D + (d - 1)]);
       if (r > rMax) continue;
@@ -1092,12 +1306,12 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fill();
     }
 
-    ctx.fillStyle = rgba(T.amber, 0.98);
+    ctx.fillStyle = rgba(T.amber, hlVol ? 1 : dimSb ? 0.38 : 0.98);
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`√D = ${rRms.toFixed(2)}`, cx, lBox.y + lBox.h - 10);
-    ctx.fillStyle = rgba(T.blue, 0.95);
-    ctx.fillText('peak r=0', cx, cy - 8);
+    ctx.fillStyle = rgba(T.blue, hlPdf ? 1 : dimSb ? 0.38 : 0.95);
+    ctx.fillText('peak r=0', cx, cy - (hlPdf ? 18 : 8));
     ctx.font = '600 10px system-ui, -apple-system, sans-serif';
     const pHint = 'radius = ‖x‖, angle random';
     const phW = ctx.measureText(pHint).width + 10;
@@ -1125,8 +1339,20 @@ export function mountToys(root: HTMLElement): () => void {
     const toRY = (val: number) => baseR - val * plotH;
 
     // Band shading [sqrt(D)-1, sqrt(D)+1]
-    ctx.fillStyle = rgba(T.teal, 0.14);
+    ctx.fillStyle = rgba(T.teal, hlThick ? 0.28 : dimSb ? 0.05 : 0.14);
     ctx.fillRect(toRX(rIn), rBox.y + 8, toRX(Math.min(rMax, rOut)) - toRX(rIn), baseR - (rBox.y + 8));
+    if (hlThick) {
+      ctx.strokeStyle = rgba(T.teal, 0.72);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(toRX(rIn), rBox.y + 8);
+      ctx.lineTo(toRX(rIn), baseR);
+      if (rOut <= rMax) {
+        ctx.moveTo(toRX(rOut), rBox.y + 8);
+        ctx.lineTo(toRX(rOut), baseR);
+      }
+      ctx.stroke();
+    }
 
     // Peak chiPdf for normalization
     const peakChi = Math.max(chiPdf(rMode, d), chiPdf(0.05, d), 1e-6);
@@ -1138,22 +1364,38 @@ export function mountToys(root: HTMLElement): () => void {
       const v = d === 1 ? 1 : Math.pow(Math.max(r / rMax, 0), d - 1);
       ctx.lineTo(toRX(r), toRY(clamp(v, 0, 1)));
     }
-    ctx.strokeStyle = rgba(T.amber, 0.85);
-    ctx.lineWidth = 1.8;
+    if (hlVol) {
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlVol ? 1 : dimSb ? 0.25 : 0.85);
+    ctx.lineWidth = hlVol ? 3.2 : 1.8;
     ctx.stroke();
 
     // Pointwise density e^{-r^2/2}
-    ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(toRX(0), toRY(1));
     for (let i = 1; i <= 120; i++) {
       const r = (i / 120) * rMax;
       ctx.lineTo(toRX(r), toRY(Math.exp(-0.5 * r * r)));
     }
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2;
+    if (hlPdf) {
+      ctx.strokeStyle = rgba(T.blue, 0.26);
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+    }
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = rgba(T.blue, hlPdf ? 1 : dimSb ? 0.25 : 0.95);
+    ctx.lineWidth = hlPdf ? 3.2 : 2;
     ctx.stroke();
     ctx.setLineDash([]);
+    if (hlPdf) {
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.beginPath();
+      ctx.arc(toRX(0), toRY(1), 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Radial mass p_R(r)
     ctx.beginPath();
@@ -1164,11 +1406,33 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toRX(rMax), baseR);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.25);
+    ctx.fillStyle = rgba(T.teal, hlThick ? 0.36 : dimSb ? 0.07 : 0.25);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlThick) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlThick ? 1 : dimSb ? 0.32 : 0.98);
+    ctx.lineWidth = hlThick ? 3.2 : 2.4;
     ctx.stroke();
+
+    if (hlThick) {
+      // ±SD(R) horizontal width indicator across the bell
+      const wy = toRY(0.61);
+      const xLo = toRX(Math.max(0, rMean - rSd));
+      const xHi = toRX(Math.min(rMax, rMean + rSd));
+      ctx.strokeStyle = rgba(T.teal, 1);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(xLo, wy);
+      ctx.lineTo(xHi, wy);
+      ctx.moveTo(xLo, wy - 5);
+      ctx.lineTo(xLo, wy + 5);
+      ctx.moveTo(xHi, wy - 5);
+      ctx.lineTo(xHi, wy + 5);
+      ctx.stroke();
+    }
 
     // Axis ticks right
     ctx.fillStyle = rgba(T.subtle, 1);
@@ -1219,7 +1483,7 @@ export function mountToys(root: HTMLElement): () => void {
     sbReadout.textContent = `√D=${rRms.toFixed(2)} · mode=${rMode.toFixed(2)} · SD(R)=${rSd.toFixed(3)} (${relSd}%) · P(r<√D/2)=${halfFmt}`;
     const logRatio = -0.5 * d;
     sbEq.innerHTML = renderInlineMath(
-      `D = ${d}:\\quad r_{\\mathrm{rms}} = \\sqrt{${d}} \\approx ${rRms.toFixed(2)}, \\quad \\mathrm{SD}(R) \\approx ${rSd.toFixed(3)}, \\quad \\frac{p(\\sqrt{D})}{p(\\mathbf{0})} = e^{${logRatio.toFixed(1)}}`,
+      `D = ${d}:\\quad \\hl{shell-volume}{amber}{r_{\\mathrm{rms}} = \\sqrt{${d}} \\approx ${rRms.toFixed(2)}}, \\quad \\hl{shell-thickness}{teal}{\\mathrm{SD}(R) \\approx ${rSd.toFixed(3)}}, \\quad \\hl{point-density}{blue}{\\frac{p(\\sqrt{D})}{p(\\mathbf{0})} = e^{${logRatio.toFixed(1)}}}`,
     );
   }
 
@@ -1265,6 +1529,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawSlice();
+    drawPrecision();
+    drawBubble();
+  });
   let lastW = Math.max(260, Math.floor(sliceCanvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1288,6 +1558,7 @@ export function mountToys(root: HTMLElement): () => void {
     prCanvas.removeEventListener('pointermove', onPrMove);
     prCanvas.removeEventListener('pointerup', onPrUp);
     prCanvas.removeEventListener('pointercancel', onPrUp);
+    offMathHl();
     offTheme();
     offResize();
   };

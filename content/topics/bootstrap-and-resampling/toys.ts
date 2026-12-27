@@ -9,7 +9,12 @@ import {
   standardNormalSample,
 } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -220,6 +225,44 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Resampling individual time points IID shatters the positive serial correlation that keeps neighboring AR(1) observations high or low together. Asymptotically, true long-run $\\mathrm{Var}(\\bar{X}_n)$ is inflated by $(1+\\phi)/(1-\\phi) = 9\\times$ at $\\phi = 0.80$ ($3\\times$ larger $\\mathrm{SE}$); a moving block bootstrap keeps contiguous chunks intact to recover that spread.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'boot-se': {
+    label: 'Bootstrap Standard Error',
+    color: 'blue',
+    tip: 'Taking the sample $\\mathrm{SD}$ across $B$ simulated estimates replaces missing textbook formulas, measuring variability as if $\\hat{F}_n$ were the true population.',
+  },
+  'oob-prob': {
+    label: 'Out-of-Bag Probability',
+    color: 'gold',
+    tip: 'Each marble dodges a draw with chance $1 - 1/n$, leaving roughly $e^{-1} \\approx 36.8\\%$ untouched per resample for free out-of-bag validation.',
+  },
+  'clt-interval': {
+    label: 'Symmetric CLT Interval',
+    color: 'amber',
+    tip: 'Multiplying $\\widehat{\\mathrm{SE}}$ by $\\pm z_{1-\\alpha/2}$ enforces equal left and right arms, which overreaches low floors and stops short on skewed upper tails.',
+  },
+  'pct-interval': {
+    label: 'Percentile CI Quantiles',
+    color: 'teal',
+    tip: 'Reading empirical cutoffs directly off the resample cloud lets both interval arms stretch asymmetrically to track skewed or lumpy estimators.',
+  },
+  'bca-bias': {
+    label: 'BCa Median-Bias Shift',
+    color: 'purple',
+    tip: 'When resamples drift below $\\hat{\\theta}$ instead of splitting 50/50, $z_0$ passes that fraction through $\\Phi^{-1}$ to recenter the quantile lookups.',
+  },
+  'boundary-spike': {
+    label: 'Boundary Mass Spike',
+    color: 'crimson',
+    tip: 'Whenever $M_{\\mathrm{obs}}$ is drawn at least once, the resample max sticks at $M_{\\mathrm{obs}}$, piling $1 - e^{-1} \\approx 63.2\\%$ mass on one point.',
+  },
+  'dead-zone': {
+    label: 'Unreachable Upper Tail',
+    color: 'blue',
+    tip: 'Because resampling only copies values already seen, zero probability can ever land above $M_{\\mathrm{obs}}$ to reach an unseen upper bound $\\theta$.',
+  },
+};
+
 const SALARIES_16 = [48, 52, 55, 58, 60, 62, 65, 68, 72, 76, 82, 91, 108, 125, 168, 245];
 const LATENCY_16 = [14, 17, 19, 21, 22, 24, 26, 29, 98, 108, 112, 116, 119, 123, 128, 136];
 const NORMAL_16 = [81, 86, 89, 91, 93, 96, 98, 99, 101, 102, 104, 107, 109, 111, 114, 119];
@@ -231,6 +274,7 @@ const LOGNORM_12 = [4.2, 5.1, 5.8, 6.4, 7.5, 8.6, 10.2, 13.4, 17.8, 24.5, 39.0, 
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -405,6 +449,9 @@ export function mountToys(root: HTMLElement): () => void {
     const n = meta.vals.length;
     const thetaObs = s1ObservedStat();
     const hasResample = s1Boot.length > 0;
+    const hlBootSe = activeHl === 'boot-se';
+    const hlOob = activeHl === 'oob-prob';
+    const hlPct = activeHl === 'pct-interval';
 
     const padL = 16;
     const padR = 16;
@@ -465,14 +512,22 @@ export function mountToys(root: HTMLElement): () => void {
       const mCol = hasResample ? multiplicityColor(c) : T.blue;
 
       ctx.save();
+      const isOob = hasResample && c === 0;
+      if (hlOob && !isOob) ctx.globalAlpha = 0.3;
+      if (hlOob && isOob) {
+        ctx.beginPath();
+        ctx.arc(mx, my, mr + 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.gold, T.dark ? 0.24 : 0.2);
+        ctx.fill();
+      }
       ctx.beginPath();
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
-      if (hasResample && c === 0) {
-        ctx.fillStyle = rgba(T.subtle, 0.12);
+      if (isOob) {
+        ctx.fillStyle = hlOob ? rgba(T.gold, T.dark ? 0.22 : 0.16) : rgba(T.subtle, 0.12);
         ctx.fill();
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = rgba(T.subtle, 0.72);
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = hlOob ? rgba(T.gold, 1) : rgba(T.subtle, 0.72);
+        ctx.lineWidth = hlOob ? 2.4 : 1.4;
         ctx.stroke();
         ctx.setLineDash([]);
       } else {
@@ -485,7 +540,7 @@ export function mountToys(root: HTMLElement): () => void {
 
       const rawV = meta.vals[i];
       const lbl = s1Preset === 'ratio' ? `${rawV.toFixed(0)}%` : `${Math.round(rawV)}`;
-      ctx.fillStyle = hasResample && c === 0 ? rgba(T.muted, 0.78) : rgba(T.fg, 0.96);
+      ctx.fillStyle = isOob ? (hlOob ? rgba(T.fg, 0.98) : rgba(T.muted, 0.78)) : rgba(T.fg, 0.96);
       ctx.font = `700 ${mr < 16 ? 9.5 : 10.5}px ui-monospace, SFMono-Regular, monospace`;
       ctx.textAlign = 'center';
       ctx.fillText(lbl, mx, my + 3.5);
@@ -497,12 +552,12 @@ export function mountToys(root: HTMLElement): () => void {
         const by = my - mr * 0.72;
         ctx.beginPath();
         ctx.arc(bx, by, 7.8, 0, Math.PI * 2);
-        ctx.fillStyle = c === 0 ? rgba(T.surface, 1) : rgba(mCol, 1);
+        ctx.fillStyle = c === 0 ? (hlOob ? rgba(T.gold, 1) : rgba(T.surface, 1)) : rgba(mCol, 1);
         ctx.fill();
         ctx.strokeStyle = rgba(T.bg, 1);
         ctx.lineWidth = 1;
         ctx.stroke();
-        ctx.fillStyle = c === 0 ? rgba(T.muted, 1) : '#ffffff';
+        ctx.fillStyle = c === 0 && !hlOob ? rgba(T.muted, 1) : '#ffffff';
         ctx.font = '700 8.5px system-ui, -apple-system, sans-serif';
         ctx.fillText(badge, bx, by + 3);
       }
@@ -512,12 +567,19 @@ export function mountToys(root: HTMLElement): () => void {
     // Urn top summary line
     const oobPct = hasResample ? ((oobCount / n) * 100).toFixed(1) : '—';
     const oobTheory = (Math.pow(1 - 1 / n, n) * 100).toFixed(1);
-    ctx.fillStyle = rgba(T.muted, 1);
+    if (hlOob) {
+      ctx.fillStyle = rgba(T.gold, T.dark ? 0.18 : 0.15);
+      ctx.fillRect(urnX, lBox.y + 8, urnW, 17);
+      ctx.strokeStyle = rgba(T.gold, 0.85);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(urnX, lBox.y + 8, urnW, 17);
+    }
+    ctx.fillStyle = hlOob ? rgba(T.gold, 1) : rgba(T.muted, 1);
     ctx.font = '600 10.5px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'left';
     ctx.fillText(`OOB last: ${oobCount}/${n} (${oobPct}%)`, urnX + 2, lBox.y + 20);
     ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(T.subtle, 1);
+    ctx.fillStyle = hlOob ? rgba(T.gold, 1) : rgba(T.subtle, 1);
     ctx.fillText(`(1-1/n)ⁿ = ${oobTheory}%`, urnX + urnW - 2, lBox.y + 20);
 
     // Resample tray showing the 16 poured marbles
@@ -593,7 +655,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText('Click "Draw 1" or "Pour 500" to build histogram', plot.x + plot.w / 2, plot.y + plot.h / 2);
       bt1Readout.textContent = `B=0 · Observed ${statName}=${meta.fmt(thetaObs)} · Exact OOB=${oobTheory}%`;
       bt1Eq.innerHTML = renderInlineMath(
-        `\\hat{\\theta} = ${fmtTex(meta.fmt(thetaObs))}, \\qquad B = 0, \\qquad (1 - 1/${n})^{${n}} = ${(Math.pow(1 - 1 / n, n)).toFixed(3)}`,
+        `\\hat{\\theta} = ${fmtTex(meta.fmt(thetaObs))}, \\qquad B = 0, \\qquad \\hl{oob-prob}{gold}{(1 - 1/${n})^{${n}}} = ${(Math.pow(1 - 1 / n, n)).toFixed(3)}`,
       );
       return;
     }
@@ -612,7 +674,7 @@ export function mountToys(root: HTMLElement): () => void {
     // 95% CI translucent backdrop
     const span = Math.max(1e-9, xMax - xMin);
     const toPX = (v: number) => plot.x + ((v - xMin) / span) * plot.w;
-    ctx.fillStyle = rgba(T.teal, 0.11);
+    ctx.fillStyle = rgba(T.teal, hlPct ? (T.dark ? 0.24 : 0.19) : hlBootSe ? 0.05 : 0.11);
     ctx.fillRect(toPX(ciLo), plot.y, Math.max(2, toPX(ciHi) - toPX(ciLo)), plot.h);
 
     const hist = drawHistogram(
@@ -622,9 +684,58 @@ export function mountToys(root: HTMLElement): () => void {
       xMin,
       xMax,
       nBins,
-      rgba(T.blue, T.dark ? 0.52 : 0.42),
-      rgba(T.blue, 0.88),
+      rgba(T.blue, hlBootSe ? (T.dark ? 0.66 : 0.56) : hlPct ? (T.dark ? 0.24 : 0.18) : (T.dark ? 0.52 : 0.42)),
+      rgba(T.blue, hlBootSe ? 1 : hlPct ? 0.36 : 0.88),
     );
+
+    if (hlBootSe) {
+      const bootMean = arrMean(s1Boot);
+      const sx1 = clamp(toPX(bootMean - seBoot), plot.x, plot.x + plot.w);
+      const sx2 = clamp(toPX(bootMean + seBoot), plot.x, plot.x + plot.w);
+      ctx.save();
+      ctx.fillStyle = rgba(T.blue, T.dark ? 0.16 : 0.12);
+      ctx.fillRect(sx1, plot.y, Math.max(2, sx2 - sx1), plot.h);
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.blue, 0.9);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx1, plot.y);
+      ctx.lineTo(sx1, plot.y + plot.h);
+      ctx.moveTo(sx2, plot.y);
+      ctx.lineTo(sx2, plot.y + plot.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const calY = plot.y + 18;
+      ctx.strokeStyle = rgba(T.blue, 0.98);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(sx1, calY - 5);
+      ctx.lineTo(sx1, calY + 5);
+      ctx.moveTo(sx1, calY);
+      ctx.lineTo(sx2, calY);
+      ctx.moveTo(sx2, calY - 5);
+      ctx.lineTo(sx2, calY + 5);
+      ctx.stroke();
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('±1 SE_boot', (sx1 + sx2) / 2, calY - 6);
+      ctx.restore();
+    }
+
+    if (hlPct) {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.teal, 0.95);
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(toPX(ciLo), plot.y);
+      ctx.lineTo(toPX(ciLo), plot.y + plot.h);
+      ctx.moveTo(toPX(ciHi), plot.y);
+      ctx.lineTo(toPX(ciHi), plot.y + plot.h);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Baseline axis
     ctx.strokeStyle = rgba(T.border, 1);
@@ -636,8 +747,18 @@ export function mountToys(root: HTMLElement): () => void {
 
     // 95% percentile CI bracket on bottom
     const brY = plot.y + plot.h + 12;
+    ctx.save();
+    if (hlBootSe) ctx.globalAlpha = 0.35;
+    if (hlPct) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.32 : 0.25);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(toPX(ciLo), brY);
+      ctx.lineTo(toPX(ciHi), brY);
+      ctx.stroke();
+    }
     ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = hlPct ? 3.4 : 2.6;
     ctx.beginPath();
     ctx.moveTo(toPX(ciLo), brY - 5);
     ctx.lineTo(toPX(ciLo), brY + 3);
@@ -646,6 +767,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.moveTo(toPX(ciHi), brY - 5);
     ctx.lineTo(toPX(ciHi), brY + 3);
     ctx.stroke();
+    ctx.restore();
 
     // Observed statistic dashed vertical line
     const obsX = hist.toX(thetaObs);
@@ -696,13 +818,13 @@ export function mountToys(root: HTMLElement): () => void {
       rBox.x + rBox.w - 10,
       rBox.y + 8,
       rgba(T.bg, 0.9),
-      rgba(T.border, 0.8),
+      hlBootSe ? rgba(T.blue, 0.95) : hlPct ? rgba(T.teal, 0.95) : rgba(T.border, 0.8),
       'right',
     );
 
     bt1Readout.textContent = `B=${s1Boot.length} · ${statName}=${meta.fmt(thetaObs)} · SE_boot=${meta.fmt(seBoot)} · 95% CI=[${meta.fmt(ciLo)}, ${meta.fmt(ciHi)}] · avg OOB=${(avgOob * 100).toFixed(1)}%`;
     bt1Eq.innerHTML = renderInlineMath(
-      `\\hat{\\theta} = ${fmtTex(meta.fmt(thetaObs))}, \\quad \\widehat{\\mathrm{SE}}_{\\mathrm{boot}} = ${fmtTex(meta.fmt(seBoot))}, \\quad \\mathrm{CI}_{95\\%} = [${fmtTex(meta.fmt(ciLo))},\\; ${fmtTex(meta.fmt(ciHi))}]`,
+      `\\hat{\\theta} = ${fmtTex(meta.fmt(thetaObs))}, \\quad \\hl{boot-se}{blue}{\\widehat{\\mathrm{SE}}_{\\mathrm{boot}}} = ${fmtTex(meta.fmt(seBoot))}, \\quad \\hl{pct-interval}{teal}{\\mathrm{CI}_{95\\%} = [${fmtTex(meta.fmt(ciLo))},\\; ${fmtTex(meta.fmt(ciHi))}]}`,
     );
   }
 
@@ -872,6 +994,10 @@ export function mountToys(root: HTMLElement): () => void {
     const histPlot = { x: lBox.x + 16, y: lBox.y + 24, w: lBox.w - 30, h: lBox.h - 116 };
     const peakClt = normalPdf(thetaObs, thetaObs, Math.max(1e-6, seClt));
     const nBins = meta.stat === 'median' ? 20 : 28;
+    const hlClt = activeHl === 'clt-interval';
+    const hlPct = activeHl === 'pct-interval';
+    const hlBca = activeHl === 'bca-bias';
+    const s2Dim = hlClt || hlPct || hlBca;
     const hist = drawHistogram(
       ctx,
       s2Boot,
@@ -879,14 +1005,69 @@ export function mountToys(root: HTMLElement): () => void {
       xMin,
       xMax,
       nBins,
-      rgba(T.teal, T.dark ? 0.44 : 0.36),
-      rgba(T.teal, 0.88),
+      rgba(T.teal, hlPct ? (T.dark ? 0.62 : 0.52) : s2Dim ? (T.dark ? 0.16 : 0.13) : (T.dark ? 0.44 : 0.36)),
+      rgba(T.teal, hlPct ? 1 : s2Dim ? 0.32 : 0.88),
       peakClt * 1.15,
     );
 
+    if (hlBca) {
+      const obsClipX = clamp(hist.toX(thetaObs), histPlot.x, histPlot.x + histPlot.w);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(histPlot.x, histPlot.y, Math.max(0, obsClipX - histPlot.x), histPlot.h);
+      ctx.clip();
+      ctx.fillStyle = rgba(T.purple, T.dark ? 0.28 : 0.2);
+      ctx.fillRect(histPlot.x, histPlot.y, Math.max(0, obsClipX - histPlot.x), histPlot.h);
+      drawHistogram(
+        ctx,
+        s2Boot,
+        histPlot,
+        xMin,
+        xMax,
+        nBins,
+        rgba(T.purple, T.dark ? 0.58 : 0.48),
+        rgba(T.purple, 0.95),
+        peakClt * 1.15,
+      );
+      ctx.restore();
+      ctx.fillStyle = rgba(T.purple, 1);
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${((below / s2Boot.length) * 100).toFixed(1)}% < θ̂`, histPlot.x + 6, histPlot.y + 14);
+    }
+
+    if (hlPct) {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.teal, 0.96);
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(hist.toX(pctLo), histPlot.y);
+      ctx.lineTo(hist.toX(pctLo), histPlot.y + histPlot.h);
+      ctx.moveTo(hist.toX(pctHi), histPlot.y);
+      ctx.lineTo(hist.toX(pctHi), histPlot.y + histPlot.h);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Gaussian CLT overlay
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.4;
+    ctx.save();
+    if (hlClt) {
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.3 : 0.24);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const xv = xMin + (i / 120) * span;
+        const yv = normalPdf(xv, thetaObs, Math.max(1e-6, seClt));
+        const px = hist.toX(xv);
+        const py = hist.toY(yv);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlClt ? 1 : s2Dim ? 0.3 : 0.96);
+    ctx.lineWidth = hlClt ? 3.2 : s2Dim ? 1.6 : 2.4;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const xv = xMin + (i / 120) * span;
@@ -897,6 +1078,7 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+    ctx.restore();
 
     // Baseline & observed stat line
     ctx.strokeStyle = rgba(T.border, 1);
@@ -935,16 +1117,27 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Stacked CI tracks beneath axis
     const tracks = [
-      { label: 'CLT', lo: cltLo, hi: cltHi, col: T.amber },
-      { label: 'Pct', lo: pctLo, hi: pctHi, col: T.teal },
-      ...(s2ShowBca ? [{ label: accValid ? 'BCa' : 'BC', lo: bcaLo, hi: bcaHi, col: T.purple }] : []),
+      { key: 'clt-interval', label: 'CLT', lo: cltLo, hi: cltHi, col: T.amber },
+      { key: 'pct-interval', label: 'Pct', lo: pctLo, hi: pctHi, col: T.teal },
+      ...(s2ShowBca ? [{ key: 'bca-bias', label: accValid ? 'BCa' : 'BC', lo: bcaLo, hi: bcaHi, col: T.purple }] : []),
     ];
     tracks.forEach((tr, idx) => {
       const ty = histPlot.y + histPlot.h + 29 + idx * 21;
       const x1 = hist.toX(tr.lo);
       const x2 = hist.toX(tr.hi);
-      ctx.strokeStyle = rgba(tr.col, 0.96);
-      ctx.lineWidth = 3.0;
+      const isTrHl = activeHl === tr.key;
+      ctx.save();
+      if (s2Dim && !isTrHl) ctx.globalAlpha = 0.28;
+      if (isTrHl) {
+        ctx.strokeStyle = rgba(tr.col, T.dark ? 0.32 : 0.24);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(x1, ty);
+        ctx.lineTo(x2, ty);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(tr.col, isTrHl ? 1 : 0.96);
+      ctx.lineWidth = isTrHl ? 3.6 : 3.0;
       ctx.beginPath();
       ctx.moveTo(x1, ty - 4);
       ctx.lineTo(x1, ty + 4);
@@ -956,12 +1149,13 @@ export function mountToys(root: HTMLElement): () => void {
 
       ctx.fillStyle = rgba(tr.col, 1);
       ctx.beginPath();
-      ctx.arc(obsX, ty, 3.1, 0, Math.PI * 2);
+      ctx.arc(obsX, ty, isTrHl ? 4.0 : 3.1, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.font = '700 9.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(tr.label, Math.max(lBox.x + 28, x1 - 5), ty + 3.2);
+      ctx.restore();
     });
 
     // Right panel: Lower vs Upper Arm Asymmetry Gauge & BCa Diagnostics
@@ -1005,7 +1199,10 @@ export function mountToys(root: HTMLElement): () => void {
       const loArm = Math.max(0, thetaObs - tr.lo);
       const hiArm = Math.max(0, tr.hi - thetaObs);
       const ratio = loArm > 1e-6 ? hiArm / loArm : 0;
+      const isTrHl = activeHl === tr.key;
 
+      ctx.save();
+      if (s2Dim && !isTrHl) ctx.globalAlpha = 0.28;
       // Label row
       ctx.fillStyle = rgba(tr.col, 1);
       ctx.font = '700 10.5px system-ui, -apple-system, sans-serif';
@@ -1017,19 +1214,25 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(`R = ${ratio.toFixed(2)}`, rBox.x + rBox.w - 12, y - 3);
 
       // Bars
-      ctx.fillStyle = rgba(tr.col, 0.72);
+      ctx.fillStyle = rgba(tr.col, isTrHl ? 0.86 : 0.72);
       ctx.fillRect(gCenter - loArm * armScale, y + 2, loArm * armScale, 11);
-      ctx.fillStyle = rgba(tr.col, 0.96);
+      ctx.fillStyle = rgba(tr.col, isTrHl ? 1 : 0.96);
       ctx.fillRect(gCenter, y + 2, hiArm * armScale, 11);
+      if (isTrHl) {
+        ctx.strokeStyle = rgba(tr.col, 1);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(gCenter - loArm * armScale, y + 1.5, (loArm + hiArm) * armScale, 12);
+      }
+      ctx.restore();
     });
 
     // BCa diagnostic card at bottom of right panel
     const diagY = rBox.y + 142;
     const diagH = rBox.h - 154;
-    ctx.fillStyle = rgba(T.card, 0.9);
+    ctx.fillStyle = hlBca ? rgba(T.purple, T.dark ? 0.16 : 0.08) : rgba(T.card, 0.9);
     ctx.fillRect(rBox.x + 12, diagY, rBox.w - 24, diagH);
-    ctx.strokeStyle = rgba(T.purple, 0.55);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = hlBca ? rgba(T.purple, 1) : rgba(T.purple, s2Dim ? 0.25 : 0.55);
+    ctx.lineWidth = hlBca ? 2.2 : 1;
     ctx.strokeRect(rBox.x + 12, diagY, rBox.w - 24, diagH);
 
     ctx.fillStyle = rgba(T.purple, 1);
@@ -1052,7 +1255,7 @@ export function mountToys(root: HTMLElement): () => void {
     const pctRatio = thetaObs - pctLo > 1e-6 ? (pctHi - thetaObs) / (thetaObs - pctLo) : 0;
     bt2Readout.textContent = `CLT=[${meta.fmt(cltLo)}, ${meta.fmt(cltHi)}] (R=1.00) · Pct=[${meta.fmt(pctLo)}, ${meta.fmt(pctHi)}] (R=${pctRatio.toFixed(2)}) · ${accValid ? 'BCa' : 'BC'}=[${meta.fmt(bcaLo)}, ${meta.fmt(bcaHi)}]`;
     bt2Eq.innerHTML = renderInlineMath(
-      `\\mathrm{Pct}_{${s2Conf}\\%} = [${fmtTex(meta.fmt(pctLo))},\\; ${fmtTex(meta.fmt(pctHi))}], \\quad z_0 = ${z0.toFixed(3)}, \\quad a = ${acc.toFixed(3)}`,
+      `\\hl{pct-interval}{teal}{\\mathrm{Pct}_{${s2Conf}\\%} = [${fmtTex(meta.fmt(pctLo))},\\; ${fmtTex(meta.fmt(pctHi))}]}, \\quad \\hl{bca-bias}{purple}{z_0 = ${z0.toFixed(3)}}, \\quad a = ${acc.toFixed(3)}`,
     );
   }
 
@@ -1317,6 +1520,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const d = computeBreakData();
     const n = s3N;
+    const hlSpike = activeHl === 'boundary-spike' && s3Mode === 'max';
+    const hlDead = activeHl === 'dead-zone' && s3Mode === 'max';
 
     const padL = 16;
     const padR = 16;
@@ -1348,8 +1553,16 @@ export function mountToys(root: HTMLElement): () => void {
       const toX = (v: number) => axL + (clamp(v, 0, 100) / 100) * (axR - axL);
 
       // Forbidden dead zone (M_obs, 100]
-      ctx.fillStyle = rgba(T.crimson, 0.14);
+      ctx.fillStyle = hlDead ? rgba(T.blue, T.dark ? 0.24 : 0.16) : rgba(T.crimson, 0.14);
       ctx.fillRect(toX(mObs), lBox.y + 40, Math.max(2, toX(100) - toX(mObs)), lBox.h - 92);
+      if (hlDead) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = rgba(T.blue, 0.95);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(toX(mObs), lBox.y + 40, Math.max(2, toX(100) - toX(mObs)), lBox.h - 92);
+        ctx.restore();
+      }
 
       // Axis
       ctx.strokeStyle = rgba(T.border, 1);
@@ -1364,18 +1577,35 @@ export function mountToys(root: HTMLElement): () => void {
         const px = toX(d.sample[i]);
         const py = axisY - ((i % 3) - 1) * 11;
         const isMax = d.sample[i] === mObs;
+        if (hlSpike && isMax) {
+          ctx.beginPath();
+          ctx.arc(px, py, 13, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(T.crimson, T.dark ? 0.34 : 0.26);
+          ctx.fill();
+        }
+        ctx.save();
+        if ((hlSpike && !isMax) || hlDead) ctx.globalAlpha = 0.45;
         ctx.beginPath();
-        ctx.arc(px, py, isMax ? 7.2 : 5.0, 0, Math.PI * 2);
+        ctx.arc(px, py, isMax ? (hlSpike ? 8.2 : 7.2) : 5.0, 0, Math.PI * 2);
         ctx.fillStyle = isMax ? rgba(T.crimson, 1) : rgba(T.blue, 0.85);
         ctx.fill();
         ctx.strokeStyle = rgba(T.bg, 1);
         ctx.lineWidth = 1;
         ctx.stroke();
+        ctx.restore();
       }
 
       // M_obs wall
-      ctx.strokeStyle = rgba(T.crimson, 0.95);
-      ctx.lineWidth = 2.4;
+      if (hlSpike) {
+        ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.32 : 0.24);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(toX(mObs), lBox.y + 36);
+        ctx.lineTo(toX(mObs), lBox.y + lBox.h - 46);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlDead ? 0.55 : 0.95);
+      ctx.lineWidth = hlSpike ? 3.0 : 2.4;
       ctx.beginPath();
       ctx.moveTo(toX(mObs), lBox.y + 36);
       ctx.lineTo(toX(mObs), lBox.y + lBox.h - 46);
@@ -1383,9 +1613,17 @@ export function mountToys(root: HTMLElement): () => void {
 
       // True theta = 100 dashed line
       ctx.save();
+      if (hlDead) {
+        ctx.strokeStyle = rgba(T.blue, T.dark ? 0.32 : 0.24);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(toX(100), lBox.y + 36);
+        ctx.lineTo(toX(100), lBox.y + lBox.h - 46);
+        ctx.stroke();
+      }
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(T.blue, 0.95);
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = rgba(T.blue, hlSpike ? 0.45 : 0.95);
+      ctx.lineWidth = hlDead ? 2.8 : 2;
       ctx.beginPath();
       ctx.moveTo(toX(100), lBox.y + 36);
       ctx.lineTo(toX(100), lBox.y + lBox.h - 46);
@@ -1393,10 +1631,10 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.restore();
 
       ctx.font = '700 10.5px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.fillStyle = rgba(T.crimson, hlDead ? 0.6 : 1);
       ctx.textAlign = 'right';
       ctx.fillText(`M_obs = ${mObs.toFixed(1)}`, toX(mObs) - 6, lBox.y + 52);
-      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.fillStyle = rgba(T.blue, hlSpike ? 0.5 : 1);
       ctx.textAlign = 'right';
       ctx.fillText('θ=100', toX(100) - 2, lBox.y + lBox.h - 32);
 
@@ -1408,13 +1646,13 @@ export function mountToys(root: HTMLElement): () => void {
       drawTextPill(
         ctx,
         [
-          { text: `P(M* = M_obs) = ${(d.pAtMax! * 100).toFixed(1)}% (theory ${(d.pAtMaxTheory! * 100).toFixed(1)}%)`, color: rgba(T.crimson, 1) },
-          { text: `P(M* > M_obs) = 0.0%  (cannot reach θ!)`, color: rgba(T.muted, 1) },
+          { text: `P(M* = M_obs) = ${(d.pAtMax! * 100).toFixed(1)}% (theory ${(d.pAtMaxTheory! * 100).toFixed(1)}%)`, color: rgba(T.crimson, hlDead ? 0.5 : 1) },
+          { text: `P(M* > M_obs) = 0.0%  (cannot reach θ!)`, color: hlDead ? rgba(T.blue, 1) : rgba(T.muted, hlSpike ? 0.5 : 1) },
         ],
         lBox.x + 10,
         lBox.y + lBox.h - 44,
         rgba(T.bg, 0.9),
-        rgba(T.border, 0.7),
+        hlSpike ? rgba(T.crimson, 0.95) : hlDead ? rgba(T.blue, 0.95) : rgba(T.border, 0.7),
       );
     } else if (s3Mode === 'ar1') {
       // Time series wave vs IID shuffle or Block resample
@@ -1562,10 +1800,31 @@ export function mountToys(root: HTMLElement): () => void {
       d.xMin,
       d.xMax,
       nBins,
-      rgba(T.crimson, T.dark ? 0.52 : 0.42),
-      rgba(T.crimson, 0.9),
+      rgba(T.crimson, hlDead ? 0.16 : hlSpike ? (T.dark ? 0.58 : 0.48) : (T.dark ? 0.52 : 0.42)),
+      rgba(T.crimson, hlDead ? 0.35 : 0.9),
       trueMaxD * 1.12,
     );
+
+    if (hlSpike) {
+      const spikeBi = Math.min(nBins - 1, Math.max(0, Math.floor((d.obsStat - d.xMin) / binW)));
+      const spikeCount = hist.counts[spikeBi];
+      if (spikeCount > 0) {
+        const den = spikeCount / (d.bootStats.length * binW);
+        const bx = hist.toX(d.xMin + spikeBi * binW);
+        const bw = Math.max(2, rPlot.w / nBins - 1);
+        const by = hist.toY(den);
+        const bh = rPlot.y + rPlot.h - by;
+        ctx.save();
+        ctx.fillStyle = rgba(T.crimson, T.dark ? 0.3 : 0.22);
+        ctx.fillRect(bx - 3, by - 3, bw + 7, bh + 3);
+        ctx.fillStyle = rgba(T.crimson, 0.88);
+        ctx.fillRect(bx + 0.5, by, bw, bh);
+        ctx.strokeStyle = rgba(T.crimson, 1);
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(bx + 0.5, by, bw, bh);
+        ctx.restore();
+      }
+    }
 
     // Optional Moving Block Bootstrap overlay on AR(1)
     if (s3Mode === 'ar1' && s3ShowBlockFix && d.blockStats.length > 0) {
@@ -1593,10 +1852,41 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Dashed True Sampling Distribution outline
+    if (hlDead) {
+      const mXClip = clamp(hist.toX(d.obsStat), rPlot.x, rPlot.x + rPlot.w);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(mXClip, rPlot.y, Math.max(0, rPlot.x + rPlot.w - mXClip), rPlot.h);
+      ctx.clip();
+      ctx.fillStyle = rgba(T.blue, T.dark ? 0.34 : 0.24);
+      ctx.beginPath();
+      ctx.moveTo(rPlot.x, rPlot.y + rPlot.h);
+      for (let i = 0; i < nBins; i++) {
+        const cx = rPlot.x + ((i + 0.5) / nBins) * rPlot.w;
+        const den = trueCounts[i] / (d.trueStats.length * binW);
+        ctx.lineTo(cx, hist.toY(den));
+      }
+      ctx.lineTo(rPlot.x + rPlot.w, rPlot.y + rPlot.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
+    if (hlDead) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.28 : 0.22);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      for (let i = 0; i < nBins; i++) {
+        const cx = rPlot.x + ((i + 0.5) / nBins) * rPlot.w;
+        const den = trueCounts[i] / (d.trueStats.length * binW);
+        if (i === 0) ctx.moveTo(cx, hist.toY(den));
+        else ctx.lineTo(cx, hist.toY(den));
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.98);
-    ctx.lineWidth = 2.3;
+    ctx.strokeStyle = rgba(T.blue, hlSpike ? 0.38 : 0.98);
+    ctx.lineWidth = hlDead ? 3.0 : 2.3;
     ctx.beginPath();
     for (let i = 0; i < nBins; i++) {
       const cx = rPlot.x + ((i + 0.5) / nBins) * rPlot.w;
@@ -1618,16 +1908,24 @@ export function mountToys(root: HTMLElement): () => void {
     // Hatch empty zone above M_obs on max mode
     if (s3Mode === 'max') {
       const mX = hist.toX(d.obsStat);
-      ctx.fillStyle = rgba(T.crimson, 0.1);
+      ctx.fillStyle = hlDead ? rgba(T.blue, T.dark ? 0.16 : 0.11) : rgba(T.crimson, 0.1);
       ctx.fillRect(mX, rPlot.y, Math.max(0, rPlot.x + rPlot.w - mX), rPlot.h);
-      ctx.strokeStyle = rgba(T.crimson, 0.95);
-      ctx.lineWidth = 1.8;
+      if (hlSpike) {
+        ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.32 : 0.24);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(mX, rPlot.y);
+        ctx.lineTo(mX, rPlot.y + rPlot.h);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlDead ? 0.55 : 0.95);
+      ctx.lineWidth = hlSpike ? 2.6 : 1.8;
       ctx.beginPath();
       ctx.moveTo(mX, rPlot.y);
       ctx.lineTo(mX, rPlot.y + rPlot.h);
       ctx.stroke();
 
-      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.fillStyle = hlDead ? rgba(T.blue, 1) : rgba(T.crimson, 1);
       ctx.font = '700 9.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       const deadMid = (mX + rPlot.x + rPlot.w) / 2;
@@ -1649,8 +1947,8 @@ export function mountToys(root: HTMLElement): () => void {
     const diagLines =
       s3Mode === 'max'
         ? [
-            { text: `Spike at M_obs: ${(d.pAtMax! * 100).toFixed(1)}%`, color: rgba(T.crimson, 1) },
-            { text: `Mass > M_obs: 0.0%`, color: rgba(T.muted, 1) },
+            { text: `Spike at M_obs: ${(d.pAtMax! * 100).toFixed(1)}%`, color: rgba(T.crimson, hlDead ? 0.5 : 1) },
+            { text: `Mass > M_obs: 0.0%`, color: hlDead ? rgba(T.blue, 1) : rgba(T.muted, hlSpike ? 0.5 : 1) },
           ]
         : s3Mode === 'cauchy'
         ? [
@@ -1665,13 +1963,21 @@ export function mountToys(root: HTMLElement): () => void {
               : []),
           ];
 
-    drawTextPill(ctx, diagLines, rBox.x + 10, rBox.y + 8, rgba(T.bg, 0.9), rgba(T.border, 0.8), 'left');
+    drawTextPill(
+      ctx,
+      diagLines,
+      rBox.x + 10,
+      rBox.y + 8,
+      rgba(T.bg, 0.9),
+      hlSpike ? rgba(T.crimson, 0.95) : hlDead ? rgba(T.blue, 0.95) : rgba(T.border, 0.8),
+      'left',
+    );
 
     valBt3N.textContent = `n = ${n}`;
     if (s3Mode === 'max') {
       bt3Readout.textContent = `Unif(0,100) n=${n} · M_obs=${d.obsStat.toFixed(2)} · P(M*=M_obs)=${(d.pAtMax! * 100).toFixed(1)}% (theory ${(d.pAtMaxTheory! * 100).toFixed(1)}%) · P(M*>M_obs)=0.0%`;
       bt3Eq.innerHTML = renderInlineMath(
-        `\\mathbb{P}(M^*_{${n}} = M_{\\mathrm{obs}}) = ${(d.pAtMax! * 100).toFixed(1)}\\%\\;(\\text{theory } ${(d.pAtMaxTheory! * 100).toFixed(1)}\\%), \\qquad \\mathbb{P}(M^*_{${n}} > M_{\\mathrm{obs}}) = 0`,
+        `\\hl{boundary-spike}{crimson}{\\mathbb{P}(M^*_{${n}} = M_{\\mathrm{obs}})} = ${(d.pAtMax! * 100).toFixed(1)}\\%\\;(\\text{theory } ${(d.pAtMaxTheory! * 100).toFixed(1)}\\%), \\qquad \\hl{dead-zone}{blue}{\\mathbb{P}(M^*_{${n}} > M_{\\mathrm{obs}}) = 0}`,
       );
     } else if (s3Mode === 'ar1') {
       bt3Readout.textContent = `AR(1) φ=0.80, n=${n} · True SE=${d.seTrue.toFixed(3)} · Naive IID SE=${d.seBoot.toFixed(3)} (${(d.seTrue / Math.max(1e-6, d.seBoot)).toFixed(2)}× underestimate)${s3ShowBlockFix ? ` · Block SE=${d.seBlock.toFixed(3)}` : ''}`;
@@ -1754,6 +2060,10 @@ export function mountToys(root: HTMLElement): () => void {
   redrawAll();
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
     redrawAll();
@@ -1768,6 +2078,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   return () => {
     cancelS1Anim();
+    offMathHl();
     offTheme();
     offResize();
   };

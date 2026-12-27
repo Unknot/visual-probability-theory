@@ -51,7 +51,7 @@
         </div>
         <input id="sl-cov1-rho" type="range" min="-0.95" max="0.95" step="0.05" value="0.85" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="unit-scale">
         <div class="control-label">
           <span>Horizontal scale $\sigma_X$ (units of $X$)</span>
           <span class="control-val" id="val-cov1-sx">1.0</span>
@@ -62,7 +62,7 @@
     <div class="eq-bridge" id="cov1-eq"></div>
   </div>
 
-  $$\mathrm{Cov}(X, Y) = \mathbb{E}\bigl[(X - \mu_X)(Y - \mu_Y)\bigr], \qquad r = \frac{\mathrm{Cov}(X, Y)}{\mathrm{SD}(X)\,\mathrm{SD}(Y)}$$
+  $$\mathrm{Cov}(X, Y) = \mathbb{E}\bigl[\hl{signed-area}{teal}{(X - \mu_X)(Y - \mu_Y)}\bigr], \qquad r = \frac{\mathrm{Cov}(X, Y)}{\hl{unit-scale}{blue}{\mathrm{SD}(X)\,\mathrm{SD}(Y)}}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Divide by Both Spreads&mdash;and Why One Outlier Can Lie</span>
@@ -151,22 +151,22 @@ print(f"base: cov={c0:.3f} r={r0:.3f} | 2.5x: cov={c2:.3f} r={r2:.3f} | +outlier
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-cov2-x"></span>Centered $\tilde{\mathbf{x}}$</span>
         <span class="legend-item"><span class="swatch" id="sw-cov2-y"></span>Centered $\tilde{\mathbf{y}}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cov2-proj"></span>Shadow $\hat{\mathbf{y}} = \beta_1 \tilde{\mathbf{x}}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cov2-res"></span>Residual $\mathbf{e} = \tilde{\mathbf{y}} - \hat{\mathbf{y}}$</span>
+        <span class="legend-item" data-hl="shadow-proj"><span class="swatch" id="sw-cov2-proj"></span>Shadow $\hat{\mathbf{y}} = \beta_1 \tilde{\mathbf{x}}$</span>
+        <span class="legend-item" data-hl="resid-orth"><span class="swatch" id="sw-cov2-res"></span>Residual $\mathbf{e} = \tilde{\mathbf{y}} - \hat{\mathbf{y}}$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="cov2-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="cos-angle">
         <div class="control-label">
           <span>Vector angle $\theta$ (sets $r = \cos\theta$)</span>
           <span class="control-val" id="val-cov2-theta">53&deg;</span>
         </div>
         <input id="sl-cov2-theta" type="range" min="0" max="180" step="1" value="53" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="unit-scale">
         <div class="control-label">
           <span>Axis scale $\sigma_X$ (stretches $\tilde{\mathbf{x}}$, freezes $\theta$)</span>
           <span class="control-val" id="val-cov2-sx">1.0</span>
@@ -177,7 +177,7 @@ print(f"base: cov={c0:.3f} r={r0:.3f} | 2.5x: cov={c2:.3f} r={r2:.3f} | +outlier
     <div class="eq-bridge" id="cov2-eq"></div>
   </div>
 
-  $$r = \cos\theta = \frac{\tilde{\mathbf{x}} \cdot \tilde{\mathbf{y}}}{\|\tilde{\mathbf{x}}\|\,\|\tilde{\mathbf{y}}\|}, \qquad \beta_1 = \frac{\widehat{\mathrm{Cov}}(X, Y)}{\widehat{\mathrm{Var}}(X)} = r\,\frac{\sigma_Y}{\sigma_X}, \qquad \|\tilde{\mathbf{y}}\|^2 = \underbrace{\|\hat{\mathbf{y}}\|^2}_{r^2\|\tilde{\mathbf{y}}\|^2} + \underbrace{\|\mathbf{e}\|^2}_{(1-r^2)\|\tilde{\mathbf{y}}\|^2}$$
+  $$r = \hl{cos-angle}{amber}{\cos\theta} = \frac{\tilde{\mathbf{x}} \cdot \tilde{\mathbf{y}}}{\|\tilde{\mathbf{x}}\|\,\|\tilde{\mathbf{y}}\|}, \qquad \beta_1 = \frac{\widehat{\mathrm{Cov}}(X, Y)}{\widehat{\mathrm{Var}}(X)} = r\,\frac{\sigma_Y}{\sigma_X}, \qquad \|\tilde{\mathbf{y}}\|^2 = \underbrace{\hl{shadow-proj}{teal}{\|\hat{\mathbf{y}}\|^2}}_{r^2\|\tilde{\mathbf{y}}\|^2} + \underbrace{\hl{resid-orth}{crimson}{\|\mathbf{e}\|^2}}_{(1-r^2)\|\tilde{\mathbf{y}}\|^2}$$
 
   <div class="aha-box">
     <span class="aha-label">Pythagoras Connects Angle, Slope, and Explained Variance</span>
@@ -287,7 +287,7 @@ print(f"r={np.corrcoef(x,y)[0,1]:.3f} cos_th={cos_th:.3f} th={theta:.1f}deg b1={
     <div class="eq-bridge" id="cov3-eq"></div>
   </div>
 
-  $$I(X; Y) = D_{\mathrm{KL}}(P_{XY} \parallel P_X P_Y) = \sum_{i=1}^{K}\sum_{j=1}^{K} p_{ij}\,\log_2\!\left(\frac{p_{ij}}{p_{i\cdot}\,p_{\cdot j}}\right)$$
+  $$I(X; Y) = \hl{mutual-info}{teal}{D_{\mathrm{KL}}(P_{XY} \parallel P_X P_Y)} = \sum_{i=1}^{K}\sum_{j=1}^{K} p_{ij}\,\log_2\!\left(\frac{p_{ij}}{\hl{indep-product}{blue}{p_{i\cdot}\,p_{\cdot j}}}\right)$$
 
   <div class="aha-box">
     <span class="aha-label">Zero Correlation &ne; Independence (Except for Joint Gaussians)</span>

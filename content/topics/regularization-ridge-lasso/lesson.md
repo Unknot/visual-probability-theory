@@ -31,8 +31,8 @@
       <canvas id="canvas-reg-geo" class="viz-canvas" style="height: 345px;"
         aria-label="Interactive two-panel visualization comparing elliptical squared-error contours around a draggable OLS center expanding to touch a circular L2 Ridge budget on the left versus a diamond L1 Lasso budget on the right, highlighting exact corner sparsity"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-reg-l2"></span>Ridge $L_2$ ball ($\|\boldsymbol{\beta}\|_2 \le t$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-reg-l1"></span>Lasso $L_1$ diamond ($\|\boldsymbol{\beta}\|_1 \le t$)</span>
+        <span class="legend-item" data-hl="ridge-shrink"><span class="swatch" id="sw-reg-l2"></span>Ridge $L_2$ ball ($\|\boldsymbol{\beta}\|_2 \le t$)</span>
+        <span class="legend-item" data-hl="soft-threshold"><span class="swatch" id="sw-reg-l1"></span>Lasso $L_1$ diamond ($\|\boldsymbol{\beta}\|_1 \le t$)</span>
         <span class="legend-item"><span class="swatch" id="sw-reg-ols"></span>OLS center $\hat{\boldsymbol{\beta}}_{\mathrm{OLS}}$ (drag!)</span>
       </div>
     </div>
@@ -40,14 +40,14 @@
       <div class="viz-readout" id="reg-geo-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="budget-radius">
         <div class="control-label">
           <span>Budget radius $t$ (smaller = stronger penalty)</span>
           <span class="control-val" id="val-reg-t">1.25</span>
         </div>
         <input id="sl-reg-t" type="range" min="0.40" max="2.60" step="0.05" value="1.25" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="hessian-tilt">
         <div class="control-label">
           <span>Feature correlation $r$ (tilts ellipses)</span>
           <span class="control-val" id="val-reg-r">+0.65</span>
@@ -58,7 +58,7 @@
     <div class="eq-bridge" id="reg-geo-eq"></div>
   </div>
 
-  $$\min_{\boldsymbol{\beta}}\; (\boldsymbol{\beta} - \hat{\boldsymbol{\beta}}_{\mathrm{OLS}})^\top H (\boldsymbol{\beta} - \hat{\boldsymbol{\beta}}_{\mathrm{OLS}}) \quad \text{subject to} \quad \|\boldsymbol{\beta}\|_p \le t \quad (p = 2 \;\text{Ridge},\;\; p = 1 \;\text{Lasso})$$
+  $$\min_{\boldsymbol{\beta}}\; (\boldsymbol{\beta} - \hat{\boldsymbol{\beta}}_{\mathrm{OLS}})^\top \hl{hessian-tilt}{amber}{H} (\boldsymbol{\beta} - \hat{\boldsymbol{\beta}}_{\mathrm{OLS}}) \quad \text{subject to} \quad \hl{budget-radius}{purple}{\|\boldsymbol{\beta}\|_p \le t} \quad (p = 2 \;\text{Ridge},\;\; p = 1 \;\text{Lasso})$$
 
   <div class="aha-box">
     <span class="aha-label">Corners Create Exact Zeros &mdash; Smoothness Shrinks Gently</span>
@@ -148,14 +148,14 @@ print(f"Ridge=({br[0]:.3f}, {br[1]:.3f})  Lasso=({bl[0]:.3f}, {bl[1]:.3f})")</co
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-rp-sig"></span>True signals ($x_1, x_2$)</span>
         <span class="legend-item"><span class="swatch" id="sw-rp-noise"></span>Noise features ($x_3, x_4, x_5$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-rp-cur" style="height:2px;border-top:2px dashed;background:none;"></span>Active penalty $\lambda$ / dead-zone</span>
+        <span class="legend-item" data-hl="penalty-lambda"><span class="swatch" id="sw-rp-cur" style="height:2px;border-top:2px dashed;background:none;"></span>Active penalty $\lambda$ / dead-zone</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="rp-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="penalty-lambda">
         <div class="control-label">
           <span>Penalty strength $\lambda$</span>
           <span class="control-val" id="val-rp-lam">0.35</span>
@@ -173,7 +173,7 @@ print(f"Ridge=({br[0]:.3f}, {br[1]:.3f})  Lasso=({bl[0]:.3f}, {bl[1]:.3f})")</co
     <div class="eq-bridge" id="rp-eq"></div>
   </div>
 
-  $$\hat{\beta}_{\mathrm{Ridge}} = \frac{\hat{\beta}_{\mathrm{OLS}}}{1 + \lambda}, \qquad \hat{\beta}_{\mathrm{Lasso}} = \mathrm{sign}(\hat{\beta}_{\mathrm{OLS}})\max\!\bigl(0,\; |\hat{\beta}_{\mathrm{OLS}}| - \lambda\bigr)$$
+  $$\hl{ridge-shrink}{blue}{\hat{\beta}_{\mathrm{Ridge}}} = \frac{\hat{\beta}_{\mathrm{OLS}}}{1 + \hl{penalty-lambda}{crimson}{\lambda}}, \qquad \hat{\beta}_{\mathrm{Lasso}} = \mathrm{sign}(\hat{\beta}_{\mathrm{OLS}})\hl{soft-threshold}{teal}{\max\!\bigl(0,\; |\hat{\beta}_{\mathrm{OLS}}| - \lambda\bigr)}$$
 
   <div class="aha-box">
     <span class="aha-label">Soft-Thresholding vs. Proportional Scaling</span>
@@ -288,7 +288,7 @@ print("ridge:", np.round(b_r, 3), "lasso:", np.round(b_l, 3))</code></pre>
     <div class="eq-bridge" id="ard-eq"></div>
   </div>
 
-  $$\gamma_j = 1 - \alpha_j \Sigma_{jj}, \qquad \alpha_j^{\mathrm{new}} = \frac{\gamma_j}{\mu_j^2}, \qquad \Sigma = \bigl(\mathrm{diag}(\boldsymbol{\alpha}) + \sigma^{-2} X^\top X\bigr)^{-1}$$
+  $$\hl{eff-params}{teal}{\gamma_j} = 1 - \alpha_j \Sigma_{jj}, \qquad \hl{ard-precision}{crimson}{\alpha_j^{\mathrm{new}}} = \frac{\gamma_j}{\mu_j^2}, \qquad \Sigma = \bigl(\mathrm{diag}(\boldsymbol{\alpha}) + \sigma^{-2} X^\top X\bigr)^{-1}$$
 
   <div class="aha-box">
     <span class="aha-label">One Evidence Integral, Two Superpowers</span>

@@ -40,8 +40,8 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-ce1-top"></span>Leading class spring</span>
         <span class="legend-item"><span class="swatch" id="sw-ce1-other"></span>Competing class springs</span>
-        <span class="legend-item"><span class="swatch" id="sw-ce1-ent"></span>Entropy $H(p)$ vs. $\log 4$</span>
-        <span class="legend-item"><span class="swatch" id="sw-ce1-shift"></span>Shift-invariant factor $e^{c/\tau}$</span>
+        <span class="legend-item" data-hl="softmax-entropy"><span class="swatch" id="sw-ce1-ent"></span>Entropy $H(p)$ vs. $\log 4$</span>
+        <span class="legend-item" data-hl="shift-anchor"><span class="swatch" id="sw-ce1-shift"></span>Shift-invariant factor $e^{c/\tau}$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -87,7 +87,7 @@
     <div class="eq-bridge" id="ce1-eq"></div>
   </div>
 
-  $$p_k = \frac{e^{z_k / \tau}}{\sum_{j=1}^K e^{z_j / \tau}} = \frac{e^{(z_k - m)/\tau}}{\sum_{j=1}^K e^{(z_j - m)/\tau}}, \qquad m = \max_j z_j, \qquad H(p) = -\sum_{k=1}^K p_k \log p_k$$
+  $$p_k = \frac{e^{z_k / \tau}}{\sum_{j=1}^K e^{z_j / \tau}} = \frac{e^{(z_k - m)/\tau}}{\sum_{j=1}^K e^{(z_j - m)/\tau}}, \qquad \hl{shift-anchor}{gold}{m = \max_j z_j}, \qquad \hl{softmax-entropy}{purple}{H(p) = -\sum_{k=1}^K p_k \log p_k}$$
 
   <div class="aha-box">
     <span class="aha-label">Only Logit Differences Matter &mdash; Temperatures Stretch Them</span>
@@ -181,9 +181,9 @@ print(f"max|softmax(z+5)-softmax(z)| = {np.max(np.abs(softmax(z + 5.0) - p1)):.2
       <canvas id="canvas-ce-grad" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel cross-entropy gradient visualization showing loss L(z_y) = -log(p_y) with a draggable current-logit handle and tangent slope line on the left, paired with signed negative-gradient force vectors y_k - p_k and a zero-sum conservation balance bar on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-ce2-loss"></span>Loss curve $\mathcal{L}(z_y) = -\log p_y$</span>
-        <span class="legend-item"><span class="swatch" id="sw-ce2-pull"></span>Upward pull $+(1 - p_y)$ on true class</span>
-        <span class="legend-item"><span class="swatch" id="sw-ce2-push"></span>Downward push $-p_k$ on wrong classes</span>
+        <span class="legend-item" data-hl="nll-surprise"><span class="swatch" id="sw-ce2-loss"></span>Loss curve $\mathcal{L}(z_y) = -\log p_y$</span>
+        <span class="legend-item" data-hl="true-pull"><span class="swatch" id="sw-ce2-pull"></span>Upward pull $+(1 - p_y)$ on true class</span>
+        <span class="legend-item" data-hl="imposter-push"><span class="swatch" id="sw-ce2-push"></span>Downward push $-p_k$ on wrong classes</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -208,7 +208,7 @@ print(f"max|softmax(z+5)-softmax(z)| = {np.max(np.abs(softmax(z + 5.0) - p1)):.2
     <div class="eq-bridge" id="ce2-eq"></div>
   </div>
 
-  $$\mathcal{L}(\mathbf{z}, \mathbf{y}) = -\log p_y, \qquad \frac{\partial \mathcal{L}}{\partial z_k} = p_k - y_k, \qquad \sum_{k=1}^K \left(-\frac{\partial \mathcal{L}}{\partial z_k}\right) = (1 - p_y) - \sum_{k \ne y} p_k = 0$$
+  $$\mathcal{L}(\mathbf{z}, \mathbf{y}) = \hl{nll-surprise}{blue}{-\log p_y}, \qquad \frac{\partial \mathcal{L}}{\partial z_k} = p_k - y_k, \qquad \sum_{k=1}^K \left(-\frac{\partial \mathcal{L}}{\partial z_k}\right) = \hl{true-pull}{teal}{(1 - p_y)} - \hl{imposter-push}{amber}{\sum_{k \ne y} p_k} = 0$$
 
   <div class="aha-box">
     <span class="aha-label">The Cancellation That Powers Deep Classification</span>
@@ -298,8 +298,8 @@ print(f"sum(force)={np.sum(-grad):.2e} max|grad-fd|={np.max(np.abs(grad - fd)):.
         aria-label="Two-panel calibration and sampling visualization showing hard versus label-smoothed cross-entropy loss across logit margins from -6 to +6 with optimal finite margin Delta* marked on the left, paired with exact softmax probabilities versus empirical Gumbel-max frequencies on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-ce3-hard"></span>Hard target ($\varepsilon = 0$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-ce3-smooth"></span>Smoothed target ($\tilde{\mathbf{y}}$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-ce3-gumbel"></span>Gumbel-max empirical freq.</span>
+        <span class="legend-item" data-hl="margin-penalty"><span class="swatch" id="sw-ce3-smooth"></span>Smoothed target ($\tilde{\mathbf{y}}$)</span>
+        <span class="legend-item" data-hl="gumbel-max"><span class="swatch" id="sw-ce3-gumbel"></span>Gumbel-max empirical freq.</span>
         <span class="legend-item"><span class="swatch" id="sw-ce3-exact"></span>Exact softmax $p_k$</span>
       </div>
     </div>
@@ -307,7 +307,7 @@ print(f"sum(force)={np.sum(-grad):.2e} max|grad-fd|={np.max(np.abs(grad - fd)):.
       <div class="viz-readout" id="ce3-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="margin-penalty">
         <div class="control-label">
           <span>Label smoothing $\varepsilon$ (uniform floor)</span>
           <span class="control-val" id="val-ce3-eps">0.10</span>
@@ -325,7 +325,7 @@ print(f"sum(force)={np.sum(-grad):.2e} max|grad-fd|={np.max(np.abs(grad - fd)):.
     <div class="eq-bridge" id="ce3-eq"></div>
   </div>
 
-  $$\tilde{y}_k = (1 - \varepsilon) y_k + \frac{\varepsilon}{K}, \qquad \tilde{\mathcal{L}}(\mathbf{z}, y) = -\log p_y + \varepsilon(z_y - \bar{z}), \qquad \arg\max_k (z_k + G_k) \sim \mathrm{Cat}(\mathbf{p})$$
+  $$\tilde{y}_k = (1 - \varepsilon) y_k + \frac{\varepsilon}{K}, \qquad \tilde{\mathcal{L}}(\mathbf{z}, y) = -\log p_y + \hl{margin-penalty}{teal}{\varepsilon(z_y - \bar{z})}, \qquad \hl{gumbel-max}{amber}{\arg\max_k (z_k + G_k)} \sim \mathrm{Cat}(\mathbf{p})$$
 
   <div class="aha-box">
     <span class="aha-label">A Finite Margin Bowl &amp; Noise That Replaces Normalization</span>

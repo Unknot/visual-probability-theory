@@ -30,9 +30,9 @@
       <canvas id="canvas-bv-archery" class="viz-canvas" style="height: 335px;"
         aria-label="Interactive two-panel visualization showing a 2D bullseye target with 40 seeded arrow impacts and a draggable aim vector b on the left, paired with a stacked theoretical and empirical mean squared error decomposition into bias squared, variance, and irreducible noise on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bva-bias"></span>$\mathrm{Bias}^2 = \|\mathbf{b}\|^2$ (off-center aim)</span>
-        <span class="legend-item"><span class="swatch" id="sw-bva-var"></span>$\mathrm{Var} = 2s^2$ (2D hand scatter)</span>
-        <span class="legend-item"><span class="swatch" id="sw-bva-noise"></span>Noise $\sigma^2$ (target gusts)</span>
+        <span class="legend-item" data-hl="bias-squared"><span class="swatch" id="sw-bva-bias"></span>$\mathrm{Bias}^2 = \|\mathbf{b}\|^2$ (off-center aim)</span>
+        <span class="legend-item" data-hl="variance-scatter"><span class="swatch" id="sw-bva-var"></span>$\mathrm{Var} = 2s^2$ (2D hand scatter)</span>
+        <span class="legend-item" data-hl="irreducible-noise"><span class="swatch" id="sw-bva-noise"></span>Noise $\sigma^2$ (target gusts)</span>
         <span class="legend-item"><span class="swatch" id="sw-bva-mean" style="transform:rotate(45deg);width:8px;height:8px;"></span>Sample mean $\bar{\boldsymbol{\theta}}$</span>
       </div>
     </div>
@@ -40,21 +40,21 @@
       <div class="viz-readout" id="bva-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="bias-squared">
         <div class="control-label">
           <span>Aim offset $b = \|\mathbf{b}\|$ (drag bullseye!)</span>
           <span class="control-val" id="val-bva-b">1.20</span>
         </div>
         <input id="sl-bva-b" type="range" min="0.00" max="1.80" step="0.05" value="1.20" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="variance-scatter">
         <div class="control-label">
           <span>Hand scatter $s$ (per-axis SD)</span>
           <span class="control-val" id="val-bva-s">0.50</span>
         </div>
         <input id="sl-bva-s" type="range" min="0.10" max="1.20" step="0.05" value="0.50" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="irreducible-noise">
         <div class="control-label">
           <span>Target noise $\sigma$ (irreducible)</span>
           <span class="control-val" id="val-bva-sig">0.40</span>
@@ -65,7 +65,7 @@
     <div class="eq-bridge" id="bva-eq"></div>
   </div>
 
-  $$\mathbb{E}\!\left[\|y - \hat{f}\|^2\right] \;=\; \underbrace{\|\mathbb{E}[\hat{f}] - f\|^2}_{\mathrm{Bias}^2} \;+\; \underbrace{\mathbb{E}\!\left[\|\hat{f} - \mathbb{E}[\hat{f}]\|^2\right]}_{\mathrm{Var}} \;+\; \underbrace{\sigma^2}_{\text{irreducible noise}}$$
+  $$\mathbb{E}\!\left[\|y - \hat{f}\|^2\right] \;=\; \hl{bias-squared}{teal}{\underbrace{\|\mathbb{E}[\hat{f}] - f\|^2}_{\mathrm{Bias}^2}} \;+\; \hl{variance-scatter}{amber}{\underbrace{\mathbb{E}\!\left[\|\hat{f} - \mathbb{E}[\hat{f}]\|^2\right]}_{\mathrm{Var}}} \;+\; \hl{irreducible-noise}{purple}{\underbrace{\sigma^2}_{\text{irreducible noise}}}$$
 
   <div class="aha-box">
     <span class="aha-label">The Parallel-Axis Theorem on a Target</span>
@@ -150,9 +150,9 @@ print(f"mse={mse:.3f} bias2={bias2:.3f} var={var2d:.3f} sum={bias2+var2d+sig**2:
       <canvas id="canvas-bv-ucurve" class="viz-canvas" style="height: 345px;"
         aria-label="Two-panel visualization showing 30 translucent polynomial fits from parallel noisy training worlds against the true sine wave and their exact mean curve on the left, paired with the stacked Bias squared, Variance, and Noise U-curve for Test MSE alongside falling Training MSE across degrees 0 through 9 on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bvu-world"></span>30 world fits $\hat{f}_d^{(w)}$ / $\mathrm{Var}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bvu-mean"></span>Average fit $\bar{f}_d(x)$ / $\mathrm{Bias}^2$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bvu-noise"></span>Noise floor $\sigma^2$</span>
+        <span class="legend-item" data-hl="variance-scatter"><span class="swatch" id="sw-bvu-world"></span>30 world fits $\hat{f}_d^{(w)}$ / $\mathrm{Var}$</span>
+        <span class="legend-item" data-hl="bias-squared"><span class="swatch" id="sw-bvu-mean"></span>Average fit $\bar{f}_d(x)$ / $\mathrm{Bias}^2$</span>
+        <span class="legend-item" data-hl="irreducible-noise"><span class="swatch" id="sw-bvu-noise"></span>Noise floor $\sigma^2$</span>
         <span class="legend-item"><span class="swatch" id="sw-bvu-train" style="height:2px;border-top:2px dashed;background:none;"></span>Train MSE (falls forever!)</span>
       </div>
     </div>
@@ -167,7 +167,7 @@ print(f"mse={mse:.3f} bias2={bias2:.3f} var={var2d:.3f} sum={bias2+var2d+sig**2:
         </div>
         <input id="sl-bvu-d" type="range" min="0" max="9" step="1" value="3" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="irreducible-noise">
         <div class="control-label">
           <span>Observation noise $\sigma$</span>
           <span class="control-val" id="val-bvu-sig">0.40</span>
@@ -185,7 +185,7 @@ print(f"mse={mse:.3f} bias2={bias2:.3f} var={var2d:.3f} sum={bias2+var2d+sig**2:
     <div class="eq-bridge" id="bvu-eq"></div>
   </div>
 
-  $$\overline{\mathrm{MSE}}_{\mathrm{test}}(d) \;=\; \frac{1}{m}\sum_{j=1}^{m}\Bigl(\bar{f}_d(x_j) - f(x_j)\Bigr)^2 \;+\; \sigma^2 \cdot \frac{1}{m}\sum_{j=1}^{m}\|H_d(x_j)\|^2 \;+\; \sigma^2$$
+  $$\overline{\mathrm{MSE}}_{\mathrm{test}}(d) \;=\; \hl{bias-squared}{teal}{\frac{1}{m}\sum_{j=1}^{m}\Bigl(\bar{f}_d(x_j) - f(x_j)\Bigr)^2} \;+\; \sigma^2 \cdot \frac{1}{m}\sum_{j=1}^{m}\hl{hat-leverage}{amber}{\|H_d(x_j)\|^2} \;+\; \hl{irreducible-noise}{purple}{\sigma^2}$$
 
   <div class="aha-box">
     <span class="aha-label">Training Error Lies &mdash; Shrinkage Buys Variance Cheaply</span>
@@ -274,9 +274,9 @@ for d in (0, 1, 3, 9):
       <canvas id="canvas-bv-occam" class="viz-canvas" style="height: 345px;"
         aria-label="Two-panel visualization showing MacKay's conceptual Occam razor curves where a simple model stacks unit probability narrowly and a complex model spreads it widely over all possible datasets with a draggable observation marker on the left, paired with exact Bayesian marginal log-likelihood versus rising OLS log-likelihood across polynomial degrees 0 through 8 on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bvo-simple"></span>Simple $H_1$ / Log Evidence $\log p(\mathbf{y} \mid M_d)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bvo-complex"></span>Complex $H_2$ / Best-fit $\log p(\mathbf{y} \mid \hat{\mathbf{w}}_{\mathrm{OLS}})$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bvo-gap"></span>Occam penalty (wasted volume)</span>
+        <span class="legend-item" data-hl="marginal-evidence"><span class="swatch" id="sw-bvo-simple"></span>Simple $H_1$ / Log Evidence $\log p(\mathbf{y} \mid M_d)$</span>
+        <span class="legend-item" data-hl="prior-covariance"><span class="swatch" id="sw-bvo-complex"></span>Complex $H_2$ / Best-fit $\log p(\mathbf{y} \mid \hat{\mathbf{w}}_{\mathrm{OLS}})$</span>
+        <span class="legend-item" data-hl="occam-volume"><span class="swatch" id="sw-bvo-gap"></span>Occam penalty (wasted volume)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -290,7 +290,7 @@ for d in (0, 1, 3, 9):
         </div>
         <input id="sl-bvo-dobs" type="range" min="-3.50" max="3.50" step="0.05" value="0.45" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="prior-covariance">
         <div class="control-label">
           <span>Prior weight SD $\tau = \alpha^{-1/2}$</span>
           <span class="control-val" id="val-bvo-tau">1.41</span>
@@ -301,7 +301,7 @@ for d in (0, 1, 3, 9):
     <div class="eq-bridge" id="bvo-eq"></div>
   </div>
 
-  $$\log p(\mathbf{y} \mid M_d) \;=\; \underbrace{-\tfrac{n}{2}\log(2\pi) - \tfrac{1}{2}\log\det C_d - \tfrac{1}{2}\mathbf{y}^\top C_d^{-1}\mathbf{y}}_{\text{exact marginal likelihood}}, \qquad C_d = \sigma^2 I_n + \tau^2 \Phi_d \Phi_d^\top$$
+  $$\hl{marginal-evidence}{teal}{\log p(\mathbf{y} \mid M_d)} \;=\; \underbrace{-\tfrac{n}{2}\log(2\pi) - \hl{occam-volume}{crimson}{\tfrac{1}{2}\log\det C_d} - \tfrac{1}{2}\mathbf{y}^\top C_d^{-1}\mathbf{y}}_{\text{exact marginal likelihood}}, \qquad C_d = \sigma^2 I_n + \hl{prior-covariance}{amber}{\tau^2 \Phi_d \Phi_d^\top}$$
 
   <div class="aha-box">
     <span class="aha-label">No Free Complexity &mdash; Probability Must Integrate to 1</span>

@@ -35,7 +35,7 @@
         <span class="legend-item"><span class="swatch" id="sw-sh-data"></span>Outcome $\mathbf{y}$ / data points</span>
         <span class="legend-item"><span class="swatch" id="sw-sh-hat"></span>OLS shadow $\hat{\mathbf{y}}$ / $\mathrm{span}(\mathbf{x})$</span>
         <span class="legend-item"><span class="swatch" id="sw-sh-cand"></span>Candidate $\beta\mathbf{x}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-sh-res"></span>Residual $\mathbf{e} = \mathbf{y} - \beta\mathbf{x}$</span>
+        <span class="legend-item" data-hl="ortho-zero"><span class="swatch" id="sw-sh-res"></span>Residual $\mathbf{e} = \mathbf{y} - \beta\mathbf{x}$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -49,7 +49,7 @@
         </div>
         <input id="sl-sh-beta" type="range" min="-0.50" max="2.50" step="0.02" value="1.40" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="r2-cosine">
         <div class="control-label">
           <span>Outcome angle $\gamma$ (signal vs. noise)</span>
           <span class="control-val" id="val-sh-gamma">&gamma; = 32&deg;</span>
@@ -67,7 +67,7 @@
     <div class="eq-bridge" id="sh-eq"></div>
   </div>
 
-  $$\|\mathbf{y}\|^2 \;=\; \|\hat{\mathbf{y}}\|^2 + \|\mathbf{e}\|^2 \quad\Longleftrightarrow\quad \mathbf{x}^\top (\mathbf{y} - \hat{\beta}\mathbf{x}) = 0 \quad\Longrightarrow\quad R^2 \;=\; \frac{\|\hat{\mathbf{y}}\|^2}{\|\mathbf{y}\|^2} \;=\; \cos^2 \gamma$$
+  $$\|\mathbf{y}\|^2 \;=\; \|\hat{\mathbf{y}}\|^2 + \|\mathbf{e}\|^2 \quad\Longleftrightarrow\quad \hl{ortho-zero}{crimson}{\mathbf{x}^\top (\mathbf{y} - \hat{\beta}\mathbf{x}) = 0} \quad\Longrightarrow\quad R^2 \;=\; \frac{\|\hat{\mathbf{y}}\|^2}{\|\mathbf{y}\|^2} \;=\; \hl{r2-cosine}{blue}{\cos^2 \gamma}$$
 
   <div class="aha-box">
     <span class="aha-label">Pythagoras Explains Both Least Squares and $R^2$</span>
@@ -152,7 +152,7 @@ print(f"b_hat={b_hat:.3f} dot={x@e:.1e} pyth_gap={y@y-y_hat@y_hat-e@e:.1e} R2={r
         aria-label="Dual panel showing a pointer-orbitable 3D span plane spanned by x1 and x2 with outcome vector y, orthogonal shadow y-hat, and perpendicular residual e on the left, paired with signed coefficient bars, VIF badge, and noise-perturbed coefficient scatter cloud on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-pl-y"></span>Outcome $\mathbf{y}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-pl-hat"></span>Shadow $\hat{\mathbf{y}} = H\mathbf{y}$</span>
+        <span class="legend-item" data-hl="hat-matrix"><span class="swatch" id="sw-pl-hat"></span>Shadow $\hat{\mathbf{y}} = H\mathbf{y}$</span>
         <span class="legend-item"><span class="swatch" id="sw-pl-e"></span>Residual $\mathbf{e} \perp \mathrm{col}(X)$</span>
         <span class="legend-item"><span class="swatch" id="sw-pl-x1"></span>Predictor $\mathbf{x}_1$</span>
         <span class="legend-item"><span class="swatch" id="sw-pl-x2"></span>Predictor $\mathbf{x}_2$</span>
@@ -162,7 +162,7 @@ print(f"b_hat={b_hat:.3f} dot={x@e:.1e} pyth_gap={y@y-y_hat@y_hat-e@e:.1e} R2={r
       <div class="viz-readout" id="pl-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="vif-collinearity">
         <div class="control-label">
           <span>Predictor angle $\phi = \angle(\mathbf{x}_1, \mathbf{x}_2)$</span>
           <span class="control-val" id="val-pl-phi">&phi; = 55&deg;</span>
@@ -187,7 +187,7 @@ print(f"b_hat={b_hat:.3f} dot={x@e:.1e} pyth_gap={y@y-y_hat@y_hat-e@e:.1e} R2={r
     <div class="eq-bridge" id="pl-eq"></div>
   </div>
 
-  $$\hat{\mathbf{y}} \;=\; \underbrace{X(X^\top X)^{-1}X^\top}_{H}\mathbf{y}, \qquad \hat{\boldsymbol{\beta}} \;=\; (X^\top X)^{-1}X^\top \mathbf{y}, \qquad \mathrm{VIF} \;=\; \frac{1}{\sin^2 \phi}$$
+  $$\hat{\mathbf{y}} \;=\; \hl{hat-matrix}{amber}{\underbrace{X(X^\top X)^{-1}X^\top}_{H}}\mathbf{y}, \qquad \hat{\boldsymbol{\beta}} \;=\; (X^\top X)^{-1}X^\top \mathbf{y}, \qquad \mathrm{VIF} \;=\; \hl{vif-collinearity}{purple}{\frac{1}{\sin^2 \phi}}$$
 
   <div class="aha-box">
     <span class="aha-label">Stable Shadow, Exploding Coordinates</span>
@@ -270,14 +270,14 @@ for deg in (90, 10):
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-lev-base" style="height:2px;border-top:2px dashed;background:none;"></span>Base fit (10 pts, dashed)</span>
         <span class="legend-item"><span class="swatch" id="sw-lev-with"></span>Full fit (11 pts, solid)</span>
-        <span class="legend-item"><span class="swatch" id="sw-lev-out"></span>Draggable point #11 &amp; leverage $h_{11}$</span>
+        <span class="legend-item" data-hl="leverage-arm"><span class="swatch" id="sw-lev-out"></span>Draggable point #11 &amp; leverage $h_{11}$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="lev-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="leverage-arm">
         <div class="control-label">
           <span>Point #11 position $x_{11}$ (lever arm)</span>
           <span class="control-val" id="val-lev-x">x = 9.50</span>
@@ -295,7 +295,7 @@ for deg in (90, 10):
     <div class="eq-bridge" id="lev-eq"></div>
   </div>
 
-  $$h_{ii} \;=\; \frac{1}{n} + \frac{(x_i - \bar{x})^2}{\sum_{j=1}^n (x_j - \bar{x})^2}, \qquad \sum_{i=1}^n h_{ii} \;=\; p \;=\; 2, \qquad D_i \;=\; \frac{e_i^2}{p\,s^2}\,\frac{h_{ii}}{(1 - h_{ii})^2}$$
+  $$h_{ii} \;=\; \frac{1}{n} + \hl{leverage-arm}{crimson}{\frac{(x_i - \bar{x})^2}{\sum_{j=1}^n (x_j - \bar{x})^2}}, \qquad \hl{trace-budget}{blue}{\sum_{i=1}^n h_{ii}} \;=\; p \;=\; 2, \qquad D_i \;=\; \frac{e_i^2}{p\,s^2}\,\hl{cooks-amplifier}{amber}{\frac{h_{ii}}{(1 - h_{ii})^2}}$$
 
   <div class="aha-box">
     <span class="aha-label">Zero Lies: Why High-Leverage Points Hide Their Own Crime</span>

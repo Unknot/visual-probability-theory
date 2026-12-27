@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -156,6 +161,82 @@ function drawTextPill(
   ctx.fillText(text, bx + w / 2, y + 14);
 }
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'stencil-patch': {
+    label: 'Weighted stencil dot product',
+    tip: 'Each of the $9$ kernel weights multiplies its aligned pixel beneath the sliding $3\\times 3$ window, turning a local patch into one weighted comparison.',
+    color: 'amber',
+  },
+  'activation-cell': {
+    label: 'Signed feature activation',
+    tip: 'Summing the $9$ products collapses one patch to a signed score; zero-sum kernels cancel flat regions to $0$ while flagging sharp edges strongly.',
+    color: 'teal',
+  },
+  'unflipped-corr': {
+    label: 'Unflipped cross-correlation',
+    tip: 'PyTorch Conv2d skips the flip and multiplies $K[u,v]$ directly, so it acts as an upright template matcher when weights are learned.',
+    color: 'teal',
+  },
+  'flipped-conv': {
+    label: '180-degree flipped kernel',
+    tip: 'Reversing both axes makes convolution commutative and prints an upright impulse response, matching Conv2d only when $K[-u,-v] = K[u,v]$.',
+    color: 'blue',
+  },
+  'pad-margin': {
+    label: 'Zero-padding border frame',
+    tip: 'Adding $p$ zero pixels per edge adds $2p$ to width and height, letting boundary pixels enter stencil centers without shrinking for $k=3, s=1$.',
+    color: 'amber',
+  },
+  'stacked-weights': {
+    label: 'Stacked 3×3 parameter count',
+    tip: 'Two consecutive $3\\times 3$ filters reach the same $5\\times 5$ span with $28\\%$ fewer weights while slipping an extra ReLU nonlinearity between layers.',
+    color: 'teal',
+  },
+  'single-rf-5x5': {
+    label: 'Single 5×5 receptive field',
+    tip: 'A flat $5\\times 5$ filter spans the same $25$-cell input footprint in one pass, costing $25$ weights and losing the intermediate nonlinearity.',
+    color: 'blue',
+  },
+};
+
+function drawSpotlightRect(
+  ctx: CanvasRenderingContext2D,
+  T: ReturnType<typeof getThemeColors>,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: RGB,
+  radius = 4,
+): void {
+  ctx.save();
+  drawRoundedRect(ctx, x - 3, y - 3, w + 6, h + 6, radius + 2);
+  ctx.strokeStyle = rgba(color, T.dark ? 0.36 : 0.25);
+  ctx.lineWidth = 6.5;
+  ctx.stroke();
+
+  drawRoundedRect(ctx, x - 1, y - 1, w + 2, h + 2, radius);
+  ctx.strokeStyle = rgba(color, 1);
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDimVeil(
+  ctx: CanvasRenderingContext2D,
+  T: ReturnType<typeof getThemeColors>,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  alpha?: number,
+): void {
+  ctx.save();
+  ctx.fillStyle = rgba(T.bg, alpha ?? (T.dark ? 0.42 : 0.38));
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
 const QUIZ_EXPLANATIONS: Record<string, string> = {
   'cnn-q1':
     'Unflipped cross-correlation $\\sum I[i+u,j+v]\\,K[u,v]$ agrees identically with $180^\\circ$-flipped mathematical convolution if and only if $K[-u,-v] = K[u,v]$. Symmetric blurs (Box Blur, Gaussian Blur) satisfy this; asymmetric filters (L-kernel, Sobel) rotate or negate their output.',
@@ -277,6 +358,7 @@ const KERNELS: Record<string, KernelSpec> = {
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -451,9 +533,11 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.strokeRect(stX + 1, stY + 1, inCell * 3 - 2, inCell * 3 - 2);
 
     // Connecting subtle rays from stencil/kernel (desktop only)
+    const hlStencil = activeHl === 'stencil-patch';
+    const hlOut = activeHl === 'activation-cell';
     if (!stacked) {
-      ctx.strokeStyle = rgba(T.amber, 0.42);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(T.amber, hlStencil ? 0.95 : 0.42);
+      ctx.lineWidth = hlStencil ? 2.4 : 1.4;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(stX + inCell * 3, stY);
@@ -462,7 +546,8 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(kerX, kerY + kerCell * 3);
       ctx.stroke();
 
-      ctx.strokeStyle = rgba(T.teal, 0.45);
+      ctx.strokeStyle = rgba(T.teal, hlOut ? 0.95 : 0.45);
+      ctx.lineWidth = hlOut ? 2.4 : 1.4;
       ctx.beginPath();
       ctx.moveTo(kerX + kerCell * 3, kerY + kerCell * 1.5);
       ctx.lineTo(outX + sj * outCell, outY + (si + 0.5) * outCell);
@@ -552,6 +637,27 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.textAlign = 'center';
     ctx.fillText(`min ${fmtNum(minO, 3)}  ·  0  ·  max ${fmtNum(maxO, 3)}`, outX + outCell * 4, outY + outCell * 8 + 18);
 
+    // KaTeX hover-highlight spotlight for Stage 01
+    if (hlStencil) {
+      drawDimVeil(ctx, T, outX - 2, outY - 2, outCell * 8 + 4, outCell * 8 + 4);
+      drawSpotlightRect(ctx, T, stX, stY, inCell * 3, inCell * 3, T.amber, 2);
+      drawSpotlightRect(ctx, T, kerX, kerY, kerCell * 3, kerCell * 3, T.amber, 2);
+    } else if (hlOut) {
+      drawDimVeil(ctx, T, inX - 2, inY - 2, inCell * 10 + 4, inCell * 10 + 4);
+      drawSpotlightRect(ctx, T, outX, outY, outCell * 8, outCell * 8, T.teal, 3);
+      drawSpotlightRect(
+        ctx,
+        T,
+        outX + sj * outCell,
+        outY + si * outCell,
+        outCell,
+        outCell,
+        sumVal < -1e-6 ? T.crimson : T.teal,
+        2,
+      );
+      drawSpotlightRect(ctx, T, dpCx - dpW / 2, dpY, dpW, 44, sumVal < -1e-6 ? T.crimson : T.teal, 6);
+    }
+
     // Live readout & KaTeX dot-product bridge
     const termParts = products
       .map((_p, idx) => {
@@ -567,7 +673,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     cnn1Readout.textContent = `Image: ${IMG_PRESETS[s1ImgKey].label} · Kernel: ${kSpec.label} (sum=${kSpec.sumText}) · Cell (${si},${sj}) = ${fmtNum(sumVal, 3)} · Range [${fmtNum(minO, 3)}, ${fmtNum(maxO, 3)}]`;
     cnn1Eq.innerHTML = renderInlineMath(
-      `O[${si},${sj}] = ${exprBody} = \\mathbf{${fmtNum(sumVal, 3)}}`,
+      `\\hl{activation-cell}{teal}{O[${si},${sj}]} = \\hl{stencil-patch}{amber}{${exprBody}} = \\mathbf{${fmtNum(sumVal, 3)}}`,
     );
   }
 
@@ -818,6 +924,8 @@ export function mountToys(root: HTMLElement): () => void {
     const identical = maxD < 1e-6;
 
     // Top summary row: Input 7x7 + K 3x3 + flip arrow + K_flip 3x3 + badge
+    const hlCorr = activeHl === 'unflipped-corr';
+    const hlConv = activeHl === 'flipped-conv';
     const topY = 30;
     if (stacked) {
       const iCell = 12;
@@ -826,13 +934,14 @@ export function mountToys(root: HTMLElement): () => void {
       const sx = Math.max(12, Math.floor((w - totalTop) / 2));
       drawMiniGrid(ctx, inp, sx, topY + 6, iCell, T.fg, 1, 'Input 7×7', false);
       const kx = sx + iCell * 7 + 20;
+      const kfx = kx + kCell * 3 + 38;
       drawMiniGrid(ctx, K, kx, topY + 12, kCell, T.teal, kMax, 'K (unflipped)', true);
-      ctx.fillStyle = rgba(T.muted, 1);
-      ctx.font = '700 13px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(hlConv ? T.blue : T.muted, 1);
+      ctx.font = hlConv ? '800 13.5px system-ui, -apple-system, sans-serif' : '700 13px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('180°', kx + kCell * 3 + 19, topY + 42);
       ctx.fillText('→', kx + kCell * 3 + 19, topY + 58);
-      drawMiniGrid(ctx, Kf, kx + kCell * 3 + 38, topY + 12, kCell, T.blue, kMax, 'K flipped', true);
+      drawMiniGrid(ctx, Kf, kfx, topY + 12, kCell, T.blue, kMax, 'K flipped', true);
 
       drawTextPill(
         ctx,
@@ -852,6 +961,20 @@ export function mountToys(root: HTMLElement): () => void {
       drawMiniGrid(ctx, oConv, mx, y2, mCell, T.blue, maxO, 'O* True Convolution (180° flip)', true, true, T.blue);
       const y3 = y2 + mW + 34;
       drawMiniGrid(ctx, diff, mx, y3, mCell, T.crimson, Math.max(maxD, 1e-6), '|O★ − O*| Difference Map', !identical, false, identical ? T.teal : T.crimson);
+
+      if (hlCorr) {
+        drawDimVeil(ctx, T, kfx - 2, topY + 10, kCell * 3 + 4, kCell * 3 + 4);
+        drawDimVeil(ctx, T, mx - 2, y2 - 2, mW + 4, mW + 4);
+        drawDimVeil(ctx, T, mx - 2, y3 - 2, mW + 4, mW + 4);
+        drawSpotlightRect(ctx, T, kx, topY + 12, kCell * 3, kCell * 3, T.teal, 2);
+        drawSpotlightRect(ctx, T, mx, y1, mW, mW, T.teal, 3);
+      } else if (hlConv) {
+        drawDimVeil(ctx, T, kx - 2, topY + 10, kCell * 3 + 4, kCell * 3 + 4);
+        drawDimVeil(ctx, T, mx - 2, y1 - 2, mW + 4, mW + 4);
+        drawDimVeil(ctx, T, mx - 2, y3 - 2, mW + 4, mW + 4);
+        drawSpotlightRect(ctx, T, kfx, topY + 12, kCell * 3, kCell * 3, T.blue, 2);
+        drawSpotlightRect(ctx, T, mx, y2, mW, mW, T.blue, 3);
+      }
     } else {
       const iCell = 12;
       const kCell = 27;
@@ -865,11 +988,11 @@ export function mountToys(root: HTMLElement): () => void {
 
       // 180 deg arrow
       const ax = kx + kCell * 3 + 28;
-      ctx.fillStyle = rgba(identical ? T.teal : T.crimson, 1);
-      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(hlConv ? T.blue : identical ? T.teal : T.crimson, 1);
+      ctx.font = hlConv ? '800 12.5px system-ui, -apple-system, sans-serif' : '700 12px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('↻ 180°', ax, topY + 38);
-      ctx.font = '14px system-ui, -apple-system, sans-serif';
+      ctx.font = hlConv ? '700 16px system-ui, -apple-system, sans-serif' : '14px system-ui, -apple-system, sans-serif';
       ctx.fillText('→', ax, topY + 55);
 
       const kfx = kx + kCell * 3 + 56;
@@ -900,13 +1023,15 @@ export function mountToys(root: HTMLElement): () => void {
       const mW = mCell * 7;
       const startX = Math.floor((w - (mW * 3 + gap * 2)) / 2);
       const my = 152;
+      const xConv = startX + mW + gap;
+      const xDiff = startX + (mW + gap) * 2;
 
       drawMiniGrid(ctx, oCorr, startX, my, mCell, T.teal, maxO, 'O★ Cross-Correlation (Conv2d)', true, true, T.teal);
-      drawMiniGrid(ctx, oConv, startX + mW + gap, my, mCell, T.blue, maxO, 'O* True Convolution (180° flip)', true, true, T.blue);
+      drawMiniGrid(ctx, oConv, xConv, my, mCell, T.blue, maxO, 'O* True Convolution (180° flip)', true, true, T.blue);
       drawMiniGrid(
         ctx,
         diff,
-        startX + (mW + gap) * 2,
+        xDiff,
         my,
         mCell,
         T.crimson,
@@ -921,11 +1046,25 @@ export function mountToys(root: HTMLElement): () => void {
         drawTextPill(
           ctx,
           'All 49 cells = 0',
-          startX + (mW + gap) * 2 + mW / 2,
+          xDiff + mW / 2,
           my + mW / 2 - 10,
           rgba(T.teal, 0.2),
           rgba(T.teal, 1),
         );
+      }
+
+      if (hlCorr) {
+        drawDimVeil(ctx, T, kfx - 2, topY, kCell * 3 + 4, kCell * 3 + 4);
+        drawDimVeil(ctx, T, xConv - 2, my - 2, mW + 4, mW + 4);
+        drawDimVeil(ctx, T, xDiff - 2, my - 2, mW + 4, mW + 4);
+        drawSpotlightRect(ctx, T, kx, topY + 2, kCell * 3, kCell * 3, T.teal, 2);
+        drawSpotlightRect(ctx, T, startX, my, mW, mW, T.teal, 3);
+      } else if (hlConv) {
+        drawDimVeil(ctx, T, kx - 2, topY, kCell * 3 + 4, kCell * 3 + 4);
+        drawDimVeil(ctx, T, startX - 2, my - 2, mW + 4, mW + 4);
+        drawDimVeil(ctx, T, xDiff - 2, my - 2, mW + 4, mW + 4);
+        drawSpotlightRect(ctx, T, kfx, topY + 2, kCell * 3, kCell * 3, T.blue, 2);
+        drawSpotlightRect(ctx, T, xConv, my, mW, mW, T.blue, 3);
       }
 
       // Caption note at bottom
@@ -943,8 +1082,8 @@ export function mountToys(root: HTMLElement): () => void {
     cnn2Readout.textContent = `${kSpec.label} on ${s2InpKey === 'impulse' ? 'Single Impulse' : 'Upright L-Patch'} · Center (3,3): O★=${fmtNum(oCorr[3][3], 3)}, O*=${fmtNum(oConv[3][3], 3)} · max|O★−O*|=${fmtNum(maxD, 3)} · L1=${fmtNum(l1, 3)}`;
     cnn2Eq.innerHTML = renderInlineMath(
       identical
-        ? `K[-u,-v] = K[u,v] \\implies \\max_{i,j} |O_{\\star}[i,j] - O_*[i,j]| = 0.000`
-        : `O_{\\star}[3,3] = ${fmtNum(oCorr[3][3], 2)} \\;\\neq\\; O_*[3,3] = ${fmtNum(oConv[3][3], 2)}, \\qquad \\max|O_{\\star} - O_*| = ${fmtNum(maxD, 2)}`,
+        ? `\\hl{flipped-conv}{blue}{K[-u,-v]} = \\hl{unflipped-corr}{teal}{K[u,v]} \\implies \\max_{i,j} |O_{\\star}[i,j] - O_*[i,j]| = 0.000`
+        : `\\hl{unflipped-corr}{teal}{O_{\\star}[3,3]} = ${fmtNum(oCorr[3][3], 2)} \\;\\neq\\; \\hl{flipped-conv}{blue}{O_*[3,3]} = ${fmtNum(oConv[3][3], 2)}, \\qquad \\max|O_{\\star} - O_*| = ${fmtNum(maxD, 2)}`,
     );
   }
 
@@ -1011,7 +1150,7 @@ export function mountToys(root: HTMLElement): () => void {
     sub: string,
     padRing = 0,
     poolWinners?: Array<Array<[number, number]>>,
-  ) {
+  ): { x: number; y: number; w: number; h: number } {
     const H = grid.length;
     const W = grid[0].length;
     const cell = Math.max(6, Math.floor(maxPx / Math.max(H, W)));
@@ -1072,6 +1211,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillStyle = rgba(T.subtle, 1);
     ctx.font = '10.5px ui-monospace, SFMono-Regular, monospace';
     ctx.fillText(sub, cx, y0 + gh + 14);
+    return { x: x0, y: y0, w: gw, h: gh };
   }
 
   // Exact 2x(3x3) impulse path counts (outer product of [1,2,3,2,1])
@@ -1139,7 +1279,11 @@ export function mountToys(root: HTMLElement): () => void {
     const maxMapPx = Math.min(stepW * 0.78, lBox.h * 0.48, 122);
     const midY = lBox.y + lBox.h * 0.42;
 
-    drawHeatmapBlock(
+    const hlPad = activeHl === 'pad-margin';
+    const hlStack = activeHl === 'stacked-weights';
+    const hlRf5 = activeHl === 'single-rf-5x5';
+
+    const inRect = drawHeatmapBlock(
       ctx,
       padded,
       lBox.x + stepW * 0.5,
@@ -1239,8 +1383,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = rgba(T.blue, rfFocus === 'l2' ? 0.28 : 0.65);
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = rgba(T.blue, hlRf5 ? 0.98 : rfFocus === 'l2' ? 0.28 : 0.65);
+    ctx.lineWidth = hlRf5 ? 2.4 : 1.3;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(rCx - inW / 2, inY);
@@ -1249,7 +1393,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(rCx + l1W / 2, l1Y + l1W);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.amber, rfFocus === 'l1' ? 0.06 : 0.18);
+    ctx.fillStyle = rgba(T.amber, hlStack ? 0.3 : rfFocus === 'l1' ? 0.06 : 0.18);
     ctx.beginPath();
     ctx.moveTo(rCx - l1W / 2, l1Y);
     ctx.lineTo(rCx - l2Size / 2, l2Y + l2Size);
@@ -1258,7 +1402,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = rgba(T.amber, rfFocus === 'l1' ? 0.3 : 0.72);
+    ctx.strokeStyle = rgba(T.amber, hlStack ? 1 : rfFocus === 'l1' ? 0.3 : 0.72);
+    ctx.lineWidth = hlStack ? 2.4 : 1.3;
     ctx.beginPath();
     ctx.moveTo(rCx - l1W / 2, l1Y);
     ctx.lineTo(rCx - l2Size / 2, l2Y + l2Size);
@@ -1330,23 +1475,53 @@ export function mountToys(root: HTMLElement): () => void {
 
     // 18 vs 25 comparison pill at bottom of Right Panel
     const badgeY = rBox.y + rBox.h - 32;
+    const badgeText = '18 wts (2×3²) vs. 25 (5²)  −28%';
+    const badgeFont = '700 10.5px ui-monospace, SFMono-Regular, monospace';
+    ctx.font = badgeFont;
+    const badgeW = ctx.measureText(badgeText).width + 16;
     drawTextPill(
       ctx,
-      '18 wts (2×3²) vs. 25 (5²)  −28%',
+      badgeText,
       rCx,
       badgeY,
       rgba(T.teal, 0.16),
       rgba(T.teal, 1),
       'center',
-      '700 10.5px ui-monospace, SFMono-Regular, monospace',
+      badgeFont,
     );
+
+    // KaTeX hover-highlight spotlight for Stage 03
+    if (hlPad) {
+      drawDimVeil(ctx, T, rBox.x + 1, rBox.y + 1, rBox.w - 2, rBox.h - 2);
+      drawSpotlightRect(ctx, T, inRect.x, inRect.y, inRect.w, inRect.h, T.amber, 2);
+      if (pad === 0) {
+        drawTextPill(
+          ctx,
+          'p = 0 (no border frame)',
+          inRect.x + inRect.w / 2,
+          inRect.y + inRect.h + 20,
+          rgba(T.amber, 0.2),
+          rgba(T.amber, 1),
+          'center',
+          '700 10px ui-monospace, SFMono-Regular, monospace',
+        );
+      }
+    } else if (hlStack) {
+      drawDimVeil(ctx, T, lBox.x + 1, lBox.y + 1, lBox.w - 2, lBox.h - 2);
+      drawSpotlightRect(ctx, T, rCx - l2Size / 2, l2Y, l2Size, l2Size, T.teal, 2);
+      drawSpotlightRect(ctx, T, l1X0, l1Y, l1W, l1W, T.amber, 2);
+      drawSpotlightRect(ctx, T, rCx - badgeW / 2, badgeY - 1, badgeW, 22, T.teal, 6);
+    } else if (hlRf5) {
+      drawDimVeil(ctx, T, lBox.x + 1, lBox.y + 1, lBox.w - 2, lBox.h - 2);
+      drawSpotlightRect(ctx, T, inX0, inY, inW, inW, T.blue, 2);
+    }
 
     valCnn3N.textContent = `${N} × ${N}`;
     cnn3Readout.textContent = `Input ${N}×${N} (p=${pad}, s=${stride}) → Conv ${Hout}×${Hout}${relu ? ' → ReLU' : ''}${pool ? ` → Pool ${Hpool}×${Hpool}` : ''} · 2×(3×3)=18 wts vs. 1×(5×5)=25 wts (−28%)`;
     cnn3Eq.innerHTML = renderInlineMath(
-      `H_{\\mathrm{out}} = \\left\\lfloor \\frac{${N} + 2(${pad}) - 3}{${stride}} \\right\\rfloor + 1 = ${Hout}` +
+      `H_{\\mathrm{out}} = \\left\\lfloor \\frac{${N} + \\hl{pad-margin}{amber}{2(${pad})} - 3}{${stride}} \\right\\rfloor + 1 = ${Hout}` +
         (pool ? `, \\qquad H_{\\mathrm{pool}} = \\left\\lfloor \\frac{${Hout}}{2} \\right\\rfloor = ${Hpool}` : '') +
-        `, \\qquad 9 + 9 = 18 < 25`,
+        `, \\qquad \\hl{stacked-weights}{teal}{9 + 9 = 18} < \\hl{single-rf-5x5}{blue}{25}`,
     );
   }
 
@@ -1410,6 +1585,11 @@ export function mountToys(root: HTMLElement): () => void {
     drawStage3();
   }
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
+
   redrawAll();
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
@@ -1430,6 +1610,7 @@ export function mountToys(root: HTMLElement): () => void {
     s1Canvas.removeEventListener('pointerdown', onS1Down);
     s1Canvas.removeEventListener('pointermove', onS1Move);
     window.removeEventListener('pointerup', onS1Up);
+    offMathHl();
     offTheme();
     offResize();
   };

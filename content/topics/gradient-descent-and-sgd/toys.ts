@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -18,8 +23,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   c: 'By the square-root law from sampling averages, quadrupling batch size $B$ cuts gradient standard error roughly in half ($\\mathrm{SE} \\propto 1/\\sqrt{B}$). Smaller noise shrinks the constant-$\\eta$ ball around the minimum, whereas moderate noise helps knock marbles off flat saddle ridges.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'momentum-term': {
+    label: 'Momentum Velocity Carry-Over',
+    color: 'teal',
+    tip: 'Carries a fraction $\\mu$ of prior velocity forward so alternating wall bounces cancel out while consistent valley-floor slopes compound like a heavy marble.',
+  },
+  'stability-limit': {
+    label: 'Curvature Stability Cliff',
+    color: 'crimson',
+    tip: 'Above $\\eta = 2/\\kappa$, each step leaps past the valley bottom onto a higher opposite wall, making vanilla GD explode exponentially instead of converging.',
+  },
+  'noise-cloud-se': {
+    label: 'Gradient Noise Standard Error',
+    color: 'teal',
+    tip: 'Measures how wildly a mini-batch slope jitters around the true gradient; with constant $\\eta$, this jitter keeps iterates orbiting in a stationary noise cloud.',
+  },
+  'sqrt-batch-law': {
+    label: 'Square-Root Batch Law',
+    color: 'purple',
+    tip: 'Combines $1/\\sqrt{B}$ sampling decay with finite-population correction: quadrupling $B$ halves slope noise, and hitting full batch $B = N$ collapses it to zero.',
+  },
+  'unbiased-gradient': {
+    label: 'Unbiased Expected Gradient',
+    color: 'blue',
+    tip: 'Each random mini-batch misses the exact slope, yet $\\mathbb{E}[\\nabla \\hat{\\mathcal{L}}_{\\mathcal{B}}(\\theta)] = \\nabla \\mathcal{L}(\\theta)$ ensures average drift tracks the true full-batch descent path.',
+  },
+  'zero-gradient-trap': {
+    label: 'Zero-Gradient Stationary Point',
+    color: 'crimson',
+    tip: 'Vanishing slope catches true minima and deceptive saddle ridges alike, because $\\nabla \\mathcal{L} = \\mathbf{0}$ alone cannot distinguish upward from downward curvature.',
+  },
+  'saddle-curvature': {
+    label: 'Opposite-Sign Saddle Curvature',
+    color: 'teal',
+    tip: 'The minus sign creates a knife-edge: loss climbs steeply along $x$ while plunging downhill along $y$, so slight sideways noise breaks the stall.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -121,6 +165,8 @@ export function mountToys(root: HTMLElement): () => void {
     const sim = simValley();
     const etaMax = 2 / valK;
     const unstable = valEta > etaMax + 1e-6;
+    const hlMom = activeHl === 'momentum-term';
+    const hlStab = activeHl === 'stability-limit';
 
     const rectW = Math.max(260, Math.floor(valCanvas.getBoundingClientRect().width));
     const stacked = rectW < 560;
@@ -168,8 +214,10 @@ export function mountToys(root: HTMLElement): () => void {
     levels.forEach((lv, idx) => {
       const rx = Math.sqrt(2 * lv);
       const ry = Math.sqrt((2 * lv) / valK);
-      ctx.strokeStyle = rgba(T.border, 0.9 - idx * 0.06);
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = hlStab
+        ? rgba(T.crimson, Math.max(0.28, 0.72 - idx * 0.06))
+        : rgba(T.border, (hlMom ? 0.62 : 0.9) - idx * 0.05);
+      ctx.lineWidth = hlStab ? 1.65 : 1.1;
       ctx.beginPath();
       for (let a = 0; a <= 80; a++) {
         const ang = (a / 80) * Math.PI * 2;
@@ -182,7 +230,7 @@ export function mountToys(root: HTMLElement): () => void {
     });
 
     // Global optimum crosshair
-    ctx.strokeStyle = rgba(T.blue, 0.8);
+    ctx.strokeStyle = rgba(T.blue, hlMom || hlStab ? 0.5 : 0.8);
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(toLX(0) - 6, toLY(0));
@@ -194,7 +242,7 @@ export function mountToys(root: HTMLElement): () => void {
     // Vanilla GD path (dashed amber)
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.amber, 0.94);
+    ctx.strokeStyle = rgba(T.amber, hlMom ? 0.34 : hlStab ? 0.58 : 0.94);
     ctx.lineWidth = 1.9;
     ctx.beginPath();
     for (let s = 0; s <= valStep; s++) {
@@ -207,8 +255,24 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Momentum path (solid teal)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlMom) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= valStep; s++) {
+        const px = toLX(sim.momPath[s][0]);
+        const py = toLY(sim.momPath[s][1]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlStab ? 0.5 : 0.98);
+    ctx.lineWidth = hlMom ? 3.2 : 2.4;
     ctx.beginPath();
     for (let s = 0; s <= valStep; s++) {
       const px = toLX(sim.momPath[s][0]);
@@ -223,12 +287,18 @@ export function mountToys(root: HTMLElement): () => void {
     const momEnd = sim.momPath[valStep];
     ctx.beginPath();
     ctx.arc(toLX(gdEnd[0]), toLY(gdEnd[1]), 4.4, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.amber, 0.98);
+    ctx.fillStyle = rgba(T.amber, hlMom ? 0.4 : hlStab ? 0.65 : 0.98);
     ctx.fill();
 
+    if (hlMom) {
+      ctx.beginPath();
+      ctx.arc(toLX(momEnd[0]), toLY(momEnd[1]), 11, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.teal, 0.26);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(toLX(momEnd[0]), toLY(momEnd[1]), 4.8, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.teal, 0.98);
+    ctx.arc(toLX(momEnd[0]), toLY(momEnd[1]), hlMom ? 6.2 : 4.8, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(T.teal, hlStab ? 0.55 : 0.98);
     ctx.fill();
     ctx.strokeStyle = rgba(T.card, 1);
     ctx.lineWidth = 1.4;
@@ -269,13 +339,21 @@ export function mountToys(root: HTMLElement): () => void {
     // Stability badge in top headroom
     const badgeH = 26;
     const badgeTxt = unstable ? `η=${valEta.toFixed(2)} > 2/κ=${etaMax.toFixed(3)} DIVERGES!` : `η=${valEta.toFixed(2)} ≤ 2/κ=${etaMax.toFixed(3)} stable ✓`;
-    ctx.fillStyle = rgba(T.surface, 0.94);
-    ctx.strokeStyle = rgba(unstable ? T.crimson : T.teal, 0.85);
-    ctx.lineWidth = 1.2;
+    const badgeColor = hlStab ? T.crimson : unstable ? T.crimson : T.teal;
+    if (hlStab) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(rightBox.x - 1, rightBox.y - 1, rightBox.w + 2, badgeH + 2);
+      ctx.restore();
+    }
+    ctx.fillStyle = hlStab ? rgba(T.crimson, T.dark ? 0.16 : 0.1) : rgba(T.surface, 0.94);
+    ctx.strokeStyle = rgba(badgeColor, hlStab ? 1 : 0.85);
+    ctx.lineWidth = hlStab ? 2.0 : 1.2;
     ctx.fillRect(rightBox.x, rightBox.y, rightBox.w, badgeH);
     ctx.strokeRect(rightBox.x, rightBox.y, rightBox.w, badgeH);
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(unstable ? T.crimson : T.teal, 1);
+    ctx.fillStyle = rgba(badgeColor, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeTxt, rightBox.x + rightBox.w / 2, rightBox.y + badgeH / 2);
@@ -308,7 +386,7 @@ export function mountToys(root: HTMLElement): () => void {
     // Vanilla GD log-loss
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
+    ctx.strokeStyle = rgba(T.amber, hlMom ? 0.34 : hlStab ? 0.58 : 0.95);
     ctx.lineWidth = 2.0;
     ctx.beginPath();
     for (let s = 0; s <= valStep; s++) {
@@ -321,8 +399,24 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Momentum log-loss
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlMom) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= valStep; s++) {
+        const px = toRX(s);
+        const py = toRY(sim.momLoss[s]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlStab ? 0.52 : 0.98);
+    ctx.lineWidth = hlMom ? 3.2 : 2.4;
     ctx.beginPath();
     for (let s = 0; s <= valStep; s++) {
       const px = toRX(s);
@@ -360,8 +454,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== valEqKey) {
       valEqKey = eqKey;
       valEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Stability</span>${renderInlineMath(`\\eta_{\\max} = \\frac{2}{\\kappa} = \\frac{2}{${valK}} = \\mathbf{${etaMax.toFixed(3)}}`, false)} &nbsp;(${unstable ? 'overshoots wall!' : 'inside stable zone'})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Loss (t=${valStep})</span>${renderInlineMath(`\\mathcal{L}_{\\mathrm{GD}} = \\mathbf{${fmtL(fGd)}}`, false)} vs. ${renderInlineMath(`\\mathcal{L}_{\\mathrm{mom}} = \\mathbf{${fmtL(fMom)}}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Stability</span>${renderInlineMath(`\\eta_{\\max} = \\hl{stability-limit}{crimson}{\\frac{2}{\\kappa}} = \\frac{2}{${valK}} = \\mathbf{${etaMax.toFixed(3)}}`, false)} &nbsp;(${unstable ? 'overshoots wall!' : 'inside stable zone'})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Loss (t=${valStep})</span>${renderInlineMath(`\\mathcal{L}_{\\mathrm{GD}} = \\mathbf{${fmtL(fGd)}}`, false)} vs. ${renderInlineMath(`\\hl{momentum-term}{teal}{\\mathcal{L}_{\\mathrm{mom}}} = \\mathbf{${fmtL(fMom)}}`, false)}</div>`;
     }
   }
 
@@ -557,6 +651,10 @@ export function mountToys(root: HTMLElement): () => void {
 
     const lateRms = miniDist.slice(30).reduce((s, d) => s + d, 0) / (miniDist.length - 30);
     const seCur = gradSe(sgdB);
+    const hlSe = activeHl === 'noise-cloud-se';
+    const hlSqrt = activeHl === 'sqrt-batch-law';
+    const hlUnb = activeHl === 'unbiased-gradient';
+    const sgdDim = hlSe || hlSqrt || hlUnb;
 
     const rectW = Math.max(260, Math.floor(sgdCanvas.getBoundingClientRect().width));
     const stacked = rectW < 560;
@@ -615,7 +713,7 @@ export function mountToys(root: HTMLElement): () => void {
     });
 
     // Mini-batch path
-    ctx.strokeStyle = rgba(T.amber, 0.72);
+    ctx.strokeStyle = rgba(T.amber, sgdDim ? 0.3 : 0.72);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let s = 0; s <= SGD_STEPS; s++) {
@@ -627,10 +725,26 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Full-batch GD path
+    if (hlUnb) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.25);
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= SGD_STEPS; s++) {
+        const px = toLX(fullPath[s][0]);
+        const py = toLY(fullPath[s][1]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.96);
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = rgba(T.blue, hlSe || hlSqrt ? 0.35 : 0.96);
+    ctx.lineWidth = hlUnb ? 3.0 : 2.0;
     ctx.beginPath();
     for (let s = 0; s <= SGD_STEPS; s++) {
       const px = toLX(fullPath[s][0]);
@@ -641,11 +755,35 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.restore();
 
+    // RMS radius circle spotlight for late-step noise cloud
+    if (hlSe && lateRms > 0.02) {
+      const rxPx = (lateRms / (xHi - xLo)) * leftBox.w;
+      const ryPx = (lateRms / (yHi - yLo)) * leftBox.h;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(toLX(0), toLY(0), rxPx, ryPx, 0, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.teal, 0.12);
+      ctx.fill();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.teal, 0.9);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Late-step noise cloud dots (steps 30–60)
     for (let s = 30; s <= SGD_STEPS; s++) {
+      const px = toLX(miniPath[s][0]);
+      const py = toLY(miniPath[s][1]);
+      if (hlSe) {
+        ctx.beginPath();
+        ctx.arc(px, py, 7.2, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.teal, 0.22);
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.arc(toLX(miniPath[s][0]), toLY(miniPath[s][1]), 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.teal, 0.65);
+      ctx.arc(px, py, hlSe ? 4.2 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.teal, hlSe ? 0.94 : hlUnb || hlSqrt ? 0.26 : 0.65);
       ctx.fill();
     }
 
@@ -692,8 +830,33 @@ export function mountToys(root: HTMLElement): () => void {
 
     ctx.fillStyle = rgba(T.surface, 0.45);
     ctx.fillRect(rightBox.x, rightBox.y, rightBox.w, topH);
-    ctx.strokeStyle = rgba(T.purple, 0.95);
-    ctx.lineWidth = 2.0;
+    if (hlSqrt) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.purple, 0.26);
+      ctx.lineWidth = 8.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let b = 1; b <= SGD_N; b++) {
+        const px = toSeX(b);
+        const py = toSeY(gradSe(b));
+        if (b === 1) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.purple, 0.72);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(toSeX(sgdB), toSeY(seCur));
+      ctx.lineTo(toSeX(sgdB), rightBox.y + topH);
+      ctx.moveTo(rightBox.x, toSeY(seCur));
+      ctx.lineTo(toSeX(sgdB), toSeY(seCur));
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.purple, hlSe || hlUnb ? 0.42 : 0.95);
+    ctx.lineWidth = hlSqrt ? 3.1 : 2.0;
     ctx.beginPath();
     for (let b = 1; b <= SGD_N; b++) {
       const px = toSeX(b);
@@ -703,9 +866,15 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.stroke();
 
+    if (hlSqrt) {
+      ctx.beginPath();
+      ctx.arc(toSeX(sgdB), toSeY(seCur), 9.5, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.amber, 0.28);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(toSeX(sgdB), toSeY(seCur), 4.8, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.amber, 1);
+    ctx.arc(toSeX(sgdB), toSeY(seCur), hlSqrt ? 5.8 : 4.8, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(T.amber, hlSe || hlUnb ? 0.5 : 1);
     ctx.fill();
     ctx.strokeStyle = rgba(T.card, 1);
     ctx.lineWidth = 1.4;
@@ -741,10 +910,26 @@ export function mountToys(root: HTMLElement): () => void {
 
     ctx.fillStyle = rgba(T.surface, 0.45);
     ctx.fillRect(rightBox.x, botY, rightBox.w, botH);
+    if (hlUnb) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.24);
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= SGD_STEPS; s++) {
+        const px = toDX(s);
+        const py = toDY(fullDist[s]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.92);
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = rgba(T.blue, hlSe || hlSqrt ? 0.36 : 0.92);
+    ctx.lineWidth = hlUnb ? 2.8 : 1.8;
     ctx.beginPath();
     for (let s = 0; s <= SGD_STEPS; s++) {
       const px = toDX(s);
@@ -755,7 +940,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.restore();
 
-    ctx.strokeStyle = rgba(T.amber, 0.96);
+    ctx.strokeStyle = rgba(T.amber, hlUnb ? 0.3 : hlSqrt ? 0.48 : hlSe ? 0.65 : 0.96);
     ctx.lineWidth = 2.0;
     ctx.beginPath();
     for (let s = 0; s <= SGD_STEPS; s++) {
@@ -765,6 +950,24 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+
+    if (hlSe) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.22);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(toDX(30), toDY(lateRms));
+      ctx.lineTo(toDX(60), toDY(lateRms));
+      ctx.stroke();
+      ctx.setLineDash([5, 3]);
+      ctx.strokeStyle = rgba(T.teal, 0.98);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(toDX(30), toDY(lateRms));
+      ctx.lineTo(toDX(60), toDY(lateRms));
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.strokeStyle = rgba(T.border, 0.85);
     ctx.lineWidth = 1;
@@ -785,8 +988,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== sgdEqKey) {
       sgdEqKey = eqKey;
       sgdEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Gradient SE</span>${renderInlineMath(`\\mathrm{SE}(${sgdB}) = ${sgdSigGrad.toFixed(2)}\\sqrt{\\frac{${SGD_N - sgdB}}{63 \\cdot ${sgdB}}} = \\mathbf{${seCur.toFixed(2)}}`, false)} &nbsp;(${sgdSched === 'decay' ? 'cooling schedule' : 'constant step'})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Late Cloud</span>Mean distance ${renderInlineMath(`\\|\\theta_t\\| = \\mathbf{${lateRms.toFixed(2)}}`, false)} (steps 30&ndash;60) vs. full-batch ${renderInlineMath(`${fullDist[SGD_STEPS].toFixed(3)}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Gradient SE</span>${renderInlineMath(`\\mathrm{SE}(${sgdB}) = ${sgdSigGrad.toFixed(2)}\\,\\hl{sqrt-batch-law}{purple}{\\sqrt{\\frac{${SGD_N - sgdB}}{63 \\cdot ${sgdB}}}} = \\mathbf{${seCur.toFixed(2)}}`, false)} &nbsp;(${sgdSched === 'decay' ? 'cooling schedule' : 'constant step'})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Late Cloud</span>Mean distance ${renderInlineMath(`\\hl{noise-cloud-se}{teal}{\\|\\theta_t\\|} = \\mathbf{${lateRms.toFixed(2)}}`, false)} (steps 30&ndash;60) vs. ${renderInlineMath(`\\hl{unbiased-gradient}{blue}{\\mathrm{GD}} = ${fullDist[SGD_STEPS].toFixed(3)}`, false)}</div>`;
     }
   }
 
@@ -872,6 +1075,8 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   function drawNonConvex() {
+    const hlTrap = activeHl === 'zero-gradient-trap';
+    const hlCurv = activeHl === 'saddle-curvature';
     const start: [number, number] = ncLand === 'saddle' ? [-2.0, 0.0005] : [-1.42, 0.35];
     const rng = createSeededRng(ncLand === 'saddle' ? 4242 : 7711);
 
@@ -959,6 +1164,68 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineWidth = 1;
     ctx.strokeRect(leftBox.x, leftBox.y, leftBox.w, leftBox.h);
 
+    // Principal-curvature axis guide arrows for saddle-curvature spotlight
+    if (hlCurv) {
+      ctx.save();
+      if (ncLand === 'saddle') {
+        // Rising ridge (+x^2)
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = rgba(T.fg, 0.65);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(toLX(-1.85), toLY(0));
+        ctx.lineTo(toLX(1.85), toLY(0));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Downhill escape chute (-y^2)
+        const arrowDir = (targetY: number) => {
+          const sx0 = toLX(0);
+          const sy0 = toLY(targetY > 0 ? 0.16 : -0.16);
+          const sy1 = toLY(targetY);
+          const sgn = targetY > 0 ? -1 : 1;
+          ctx.strokeStyle = rgba(T.teal, 0.32);
+          ctx.lineWidth = 7.5;
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.lineTo(sx0, sy1);
+          ctx.stroke();
+          ctx.strokeStyle = rgba(T.teal, 0.98);
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(sx0, sy0);
+          ctx.lineTo(sx0, sy1);
+          ctx.moveTo(sx0 - 5, sy1 - sgn * 8);
+          ctx.lineTo(sx0, sy1);
+          ctx.lineTo(sx0 + 5, sy1 - sgn * 8);
+          ctx.stroke();
+        };
+        arrowDir(1.7);
+        arrowDir(-1.7);
+      } else {
+        // Barrier-hop guide arc from sharp pit toward flat right valley
+        const x1 = toLX(-1.32);
+        const y1 = toLY(0.35);
+        const cx = toLX(0.0);
+        const cy = toLY(1.25);
+        const x2 = toLX(1.28);
+        const y2 = toLY(0.32);
+        ctx.strokeStyle = rgba(T.teal, 0.28);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([5, 3]);
+        ctx.strokeStyle = rgba(T.teal, 0.96);
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo(cx, cy, x2, y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Key stationary markers
     const marks: Array<{ x: number; y: number; lbl: string }> =
       ncLand === 'saddle'
@@ -974,20 +1241,63 @@ export function mountToys(root: HTMLElement): () => void {
     marks.forEach((m) => {
       const mx = toLX(m.x);
       const my = toLY(m.y);
+      if (hlTrap) {
+        ctx.beginPath();
+        ctx.arc(mx, my, 13.5, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.crimson, 0.22);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(mx, my, 8.8, 0, Math.PI * 2);
+        ctx.strokeStyle = rgba(T.crimson, 0.85);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.arc(mx, my, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.crimson, 0.9);
+      ctx.arc(mx, my, hlTrap ? 5.6 : 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.crimson, hlCurv ? 0.45 : hlTrap ? 1 : 0.9);
       ctx.fill();
       ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = rgba(T.fg, 0.92);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = m.y > 1.2 ? 'top' : 'bottom';
-      ctx.fillText(m.lbl, mx, m.y > 1.2 ? my + 6 : my - 6);
+      const labelY = m.y > 1.2 ? my + 8 : my - 8;
+      if (hlTrap) {
+        const tw = ctx.measureText(m.lbl).width;
+        const ph = 16;
+        const pyBox = m.y > 1.2 ? labelY - 1 : labelY - ph + 1;
+        ctx.fillStyle = rgba(T.card, 0.92);
+        ctx.strokeStyle = rgba(T.crimson, 0.8);
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(mx - tw / 2 - 4, pyBox, tw + 8, ph);
+        ctx.strokeRect(mx - tw / 2 - 4, pyBox, tw + 8, ph);
+        ctx.fillStyle = rgba(T.fg, 1);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(m.lbl, mx, pyBox + ph / 2);
+      } else {
+        ctx.fillStyle = rgba(T.fg, hlCurv ? 0.58 : 0.92);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = m.y > 1.2 ? 'top' : 'bottom';
+        ctx.fillText(m.lbl, mx, m.y > 1.2 ? my + 6 : my - 6);
+      }
     });
 
     // Noisy SGD trail (solid teal)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.2;
+    if (hlCurv) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= NC_STEPS; s++) {
+        const px = toLX(sgdPath[s][0]);
+        const py = toLY(sgdPath[s][1]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlTrap ? 0.36 : 0.98);
+    ctx.lineWidth = hlCurv ? 3.2 : 2.2;
     ctx.beginPath();
     for (let s = 0; s <= NC_STEPS; s++) {
       const px = toLX(sgdPath[s][0]);
@@ -1000,7 +1310,7 @@ export function mountToys(root: HTMLElement): () => void {
     // Deterministic GD trail (dashed blue)
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.96);
+    ctx.strokeStyle = rgba(T.blue, hlTrap || hlCurv ? 0.38 : 0.96);
     ctx.lineWidth = 2.1;
     ctx.beginPath();
     for (let s = 0; s <= NC_STEPS; s++) {
@@ -1015,11 +1325,17 @@ export function mountToys(root: HTMLElement): () => void {
     // Final markers
     ctx.beginPath();
     ctx.arc(toLX(gdPath[NC_STEPS][0]), toLY(gdPath[NC_STEPS][1]), 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.blue, 1);
+    ctx.fillStyle = rgba(T.blue, hlTrap || hlCurv ? 0.45 : 1);
     ctx.fill();
+    if (hlCurv) {
+      ctx.beginPath();
+      ctx.arc(toLX(sgdPath[NC_STEPS][0]), toLY(sgdPath[NC_STEPS][1]), 10.5, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(toLX(sgdPath[NC_STEPS][0]), toLY(sgdPath[NC_STEPS][1]), 4.8, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.arc(toLX(sgdPath[NC_STEPS][0]), toLY(sgdPath[NC_STEPS][1]), hlCurv ? 6 : 4.8, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(T.teal, hlTrap ? 0.42 : 1);
     ctx.fill();
     ctx.strokeStyle = rgba(T.card, 1);
     ctx.lineWidth = 1.4;
@@ -1080,7 +1396,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     ctx.save();
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.95);
+    ctx.strokeStyle = rgba(T.blue, hlTrap || hlCurv ? 0.38 : 0.95);
     ctx.lineWidth = 2.0;
     ctx.beginPath();
     for (let s = 0; s <= NC_STEPS; s++) {
@@ -1092,8 +1408,24 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
     ctx.restore();
 
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.3;
+    if (hlCurv) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= NC_STEPS; s++) {
+        const px = toRX(s);
+        const py = toRY(sgdL[s]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlTrap ? 0.35 : 0.98);
+    ctx.lineWidth = hlCurv ? 3.2 : 2.3;
     ctx.beginPath();
     for (let s = 0; s <= NC_STEPS; s++) {
       const px = toRX(s);
@@ -1102,6 +1434,27 @@ export function mountToys(root: HTMLElement): () => void {
       else ctx.lineTo(px, py);
     }
     ctx.stroke();
+
+    if (hlTrap) {
+      const trapY = toRY(endGd);
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.crimson, 0.88);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(rightBox.x, trapY);
+      ctx.lineTo(rightBox.x + rightBox.w, trapY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(toRX(NC_STEPS), trapY, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.crimson, 0.24);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(toRX(NC_STEPS), trapY, 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.strokeStyle = rgba(T.border, 0.9);
     ctx.lineWidth = 1;
@@ -1125,7 +1478,7 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== ncEqKey) {
       ncEqKey = eqKey;
       ncEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Landscape</span>${ncLand === 'saddle' ? 'Saddle at (0,0) with twin minima at ' + renderInlineMath('(0, \\pm 1.94)', false) : 'Sharp left pit ' + renderInlineMath('(-1.42, 0)') + ' vs. flat right valley ' + renderInlineMath('(1.39, 0)')}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Landscape</span>${ncLand === 'saddle' ? 'Saddle at ' + renderInlineMath('\\hl{zero-gradient-trap}{crimson}{(0, 0)}', false) + ' with twin minima at ' + renderInlineMath('\\hl{saddle-curvature}{teal}{(0, \\pm 1.94)}', false) : 'Sharp left pit ' + renderInlineMath('\\hl{zero-gradient-trap}{crimson}{(-1.42, 0)}', false) + ' vs. flat right valley ' + renderInlineMath('\\hl{zero-gradient-trap}{crimson}{(1.39, 0)}', false)}</div>` +
         `<div class="eq-bridge-row"><span class="eq-bridge-tag">Outcome</span>${renderInlineMath(`\\mathcal{L}_{\\mathrm{GD}} = \\mathbf{${endGd.toFixed(3)}}`, false)} vs. ${renderInlineMath(`\\mathcal{L}_{\\mathrm{SGD}} = \\mathbf{${endSgd.toFixed(3)}}`, false)} &nbsp;(noise ${renderInlineMath(`\\sigma = ${ncSig.toFixed(2)}`, false)})</div>`;
     }
   }
@@ -1176,6 +1529,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(valCanvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1196,6 +1553,7 @@ export function mountToys(root: HTMLElement): () => void {
     valCanvas.removeEventListener('pointermove', onValMove);
     valCanvas.removeEventListener('pointerup', onValUp);
     valCanvas.removeEventListener('pointercancel', onValUp);
+    offMathHl();
     offTheme();
     offResize();
   };

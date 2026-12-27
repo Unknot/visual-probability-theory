@@ -2,7 +2,7 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import { wireCodeDrawers, wireMathHighlights, wireQuizCards, type MathHighlightDef } from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -161,8 +161,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Because every model must satisfy $\\int p(\\mathbf{y} \\mid M)\\,d\\mathbf{y} = 1$, a flexible degree-8 polynomial spreads its predictive mass thinly across far more possible datasets than degree 3. On the Cubic / Sine data, that Occam volume penalty drops log evidence from -11.19 ($M_3$) to -16.36 ($M_8$), a Bayes factor of about 175.7 in favor of $M_3$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'bias-squared': {
+    label: 'Systematic Bias Squared',
+    color: 'teal',
+    tip: 'Squared distance from the average prediction $\\mathbb{E}[\\hat{f}]$ to the truth $f$—a systematic aim offset that shrinks with model flexibility, not with more data.',
+  },
+  'variance-scatter': {
+    label: 'Model Variance Across Worlds',
+    color: 'amber',
+    tip: 'Expected spread of fits around their own average across parallel training worlds; in 2D it adds per-axis scatter as $\\mathrm{Var}(\\hat{\\theta}_x) + \\mathrm{Var}(\\hat{\\theta}_y) = 2s^2$.',
+  },
+  'irreducible-noise': {
+    label: 'Irreducible Noise Floor',
+    color: 'purple',
+    tip: 'Random target motion after prediction sets a hard lower bound $\\sigma^2$ on test error; neither richer models nor infinite training data can erase it.',
+  },
+  'hat-leverage': {
+    label: 'Hat-Matrix Variance Factor',
+    color: 'amber',
+    tip: 'Squared norm of the projection row $H_d(x_j)$ measures how strongly noisy labels yank the degree-$d$ fit at $x_j$; it spikes as $d$ nears $n$.',
+  },
+  'marginal-evidence': {
+    label: 'Bayesian Log Evidence',
+    color: 'teal',
+    tip: 'Exact log probability of the data under $M_d$ after integrating out all weights; because predictive mass sums to 1, wasted flexibility automatically lowers it.',
+  },
+  'occam-volume': {
+    label: 'Occam Volume Penalty',
+    color: 'crimson',
+    tip: 'Log volume of datasets $M_d$ can plausibly generate under its prior; extra unconstrained basis columns swell $\\det C_d$ and pull evidence below OLS log-likelihood.',
+  },
+  'prior-covariance': {
+    label: 'Prior Predictive Spread',
+    color: 'amber',
+    tip: 'Covariance induced by Gaussian weights of SD $\\tau$; raising $\\tau$ spreads $M_d$ probability mass thinner over wilder datasets, sharpening the Occam penalty.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -290,19 +329,37 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
 
+    const archHl =
+      activeHl === 'bias-squared' || activeHl === 'variance-scatter' || activeHl === 'irreducible-noise'
+        ? activeHl
+        : null;
+    const biasDim = archHl && archHl !== 'bias-squared' ? 0.25 : 1;
+    const varDim = archHl && archHl !== 'variance-scatter' ? 0.25 : 1;
+    const noiseDim = archHl && archHl !== 'irreducible-noise' ? 0.25 : 1;
+
     // Bullseye center
     ctx.beginPath();
     ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.crimson, 0.95);
+    ctx.fillStyle = rgba(T.crimson, archHl ? 0.55 : 0.95);
     ctx.fill();
 
     // Irreducible target noise disk (sigma)
     if (sig > 0.02) {
+      const nR = (sig / span) * rPx;
+      if (archHl === 'irreducible-noise') {
+        ctx.beginPath();
+        ctx.arc(cx, cy, nR, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.purple, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = rgba(T.purple, 0.28);
+        ctx.lineWidth = 8;
+        ctx.stroke();
+      }
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
-      ctx.arc(cx, cy, (sig / span) * rPx, 0, Math.PI * 2);
-      ctx.strokeStyle = rgba(T.purple, 0.72);
-      ctx.lineWidth = 1.6;
+      ctx.arc(cx, cy, nR, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(T.purple, (archHl === 'irreducible-noise' ? 0.98 : 0.72) * noiseDim);
+      ctx.lineWidth = archHl === 'irreducible-noise' ? 2.6 : 1.6;
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -313,17 +370,27 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.clip();
 
     // 1-sigma scatter circle around aim point b
+    const sR = (s / span) * rPx;
+    if (archHl === 'variance-scatter') {
+      ctx.beginPath();
+      ctx.arc(toX(bx), toY(by), sR, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.amber, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.arc(toX(bx), toY(by), (s / span) * rPx, 0, Math.PI * 2);
-    ctx.strokeStyle = rgba(T.amber, 0.85);
-    ctx.lineWidth = 1.6;
+    ctx.arc(toX(bx), toY(by), sR, 0, Math.PI * 2);
+    ctx.strokeStyle = rgba(T.amber, (archHl === 'variance-scatter' ? 1.0 : 0.85) * varDim);
+    ctx.lineWidth = archHl === 'variance-scatter' ? 2.8 : 1.6;
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Right-triangle bias components (subtle) with Pythagorean right-angle square
-    ctx.strokeStyle = rgba(T.teal, 0.45);
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = rgba(T.teal, (archHl === 'bias-squared' ? 0.85 : 0.45) * biasDim);
+    ctx.lineWidth = archHl === 'bias-squared' ? 2.1 : 1.4;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(toX(bx), cy);
@@ -342,22 +409,31 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Bias vector (0 -> b)
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 2.6;
+    if (archHl === 'bias-squared') {
+      ctx.strokeStyle = rgba(T.teal, 0.3);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(toX(bx), toY(by));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, 0.95 * biasDim);
+    ctx.lineWidth = archHl === 'bias-squared' ? 3.6 : 2.6;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(toX(bx), toY(by));
     ctx.stroke();
 
     // 40 arrows
+    const arrowR = archHl === 'variance-scatter' ? 3.8 : 3.0;
     for (let i = 0; i < ARCH_SHOTS; i++) {
       const ax = toX(bx + s * archZx[i]);
       const ay = toY(by + s * archZy[i]);
       ctx.beginPath();
-      ctx.arc(ax, ay, 3.0, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.amber, 0.68);
+      ctx.arc(ax, ay, arrowR, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.amber, (archHl === 'variance-scatter' ? 0.94 : 0.68) * varDim);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.bg, 0.75);
+      ctx.strokeStyle = rgba(T.bg, 0.75 * varDim);
       ctx.lineWidth = 0.8;
       ctx.stroke();
     }
@@ -365,7 +441,7 @@ export function mountToys(root: HTMLElement): () => void {
     // Empirical mean marker (diamond)
     const mx = toX(meanX);
     const my = toY(meanY);
-    ctx.fillStyle = rgba(T.fg, 0.9);
+    ctx.fillStyle = rgba(T.fg, archHl && archHl !== 'bias-squared' ? 0.35 : 0.9);
     ctx.beginPath();
     ctx.moveTo(mx, my - 5);
     ctx.lineTo(mx + 5, my);
@@ -375,11 +451,17 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fill();
 
     // Draggable aim knob b
+    if (archHl === 'bias-squared') {
+      ctx.beginPath();
+      ctx.arc(toX(bx), toY(by), 11.5, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(toX(bx), toY(by), 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.arc(toX(bx), toY(by), archHl === 'bias-squared' ? 7.5 : 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(T.teal, biasDim);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.bg, 1);
+    ctx.strokeStyle = rgba(T.bg, biasDim);
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -435,26 +517,38 @@ export function mountToys(root: HTMLElement): () => void {
     ) => {
       let yTop = barBase;
       const segs = [
-        { v: noiseV, c: rgba(T.purple, 0.78), name: 'σ²' },
-        { v: biasV, c: rgba(T.teal, 0.85), name: 'Bias²' },
-        { v: varV, c: rgba(T.amber, 0.88), name: 'Var' },
+        { v: noiseV, base: T.purple, alpha: 0.78, name: 'σ²', key: 'irreducible-noise' },
+        { v: biasV, base: T.teal, alpha: 0.85, name: 'Bias²', key: 'bias-squared' },
+        { v: varV, base: T.amber, alpha: 0.88, name: 'Var', key: 'variance-scatter' },
       ];
+      let hlSeg: { y: number; h: number; base: typeof T.teal } | null = null;
       for (const seg of segs) {
         const sh = toBarH(seg.v);
         if (sh < 0.8) continue;
         yTop -= sh;
-        ctx.fillStyle = seg.c;
+        const isHl = archHl === seg.key;
+        const isDim = archHl !== null && !isHl;
+        ctx.fillStyle = rgba(seg.base, isHl ? 1.0 : isDim ? 0.2 : seg.alpha);
         ctx.fillRect(x, yTop, barW, sh);
+        if (isHl) hlSeg = { y: yTop, h: sh, base: seg.base };
         if (sh >= 16) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = isDim ? rgba(T.muted, 0.55) : '#ffffff';
           ctx.font = '600 11px system-ui, -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(seg.v.toFixed(2), x + barW / 2, yTop + sh / 2 + 4);
         }
       }
-      ctx.strokeStyle = rgba(T.fg, 0.25);
+      ctx.strokeStyle = rgba(T.fg, archHl ? 0.16 : 0.25);
       ctx.lineWidth = 1;
       ctx.strokeRect(x, yTop, barW, barBase - yTop);
+      if (hlSeg) {
+        ctx.strokeStyle = rgba(hlSeg.base, 0.42);
+        ctx.lineWidth = 6;
+        ctx.strokeRect(x - 1, hlSeg.y - 1, barW + 2, hlSeg.h + 2);
+        ctx.strokeStyle = rgba(T.fg, 0.92);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, hlSeg.y, barW, hlSeg.h);
+      }
 
       ctx.fillStyle = rgba(T.fg, 0.95);
       ctx.font = '700 11px system-ui, -apple-system, sans-serif';
@@ -486,7 +580,7 @@ export function mountToys(root: HTMLElement): () => void {
     valBvaSig.textContent = sig.toFixed(2);
     bvaReadout.textContent = `Bias²=${bias2Th.toFixed(2)} · Var(2s²)=${varTh.toFixed(2)} · σ²=${noiseTh.toFixed(2)} · Exact MSE=${mseTh.toFixed(2)} (40-shot=${empMse.toFixed(2)})`;
     bvaEq.innerHTML = renderInlineMath(
-      `\\mathbb{E}[\\|y - \\hat{f}\\|^2] = \\underbrace{${bias2Th.toFixed(2)}}_{\\mathrm{Bias}^2} + \\underbrace{${varTh.toFixed(2)}}_{\\mathrm{Var}\\,=\\,2s^2} + \\underbrace{${noiseTh.toFixed(2)}}_{\\sigma^2} = ${mseTh.toFixed(2)}`,
+      `\\mathbb{E}[\\|y - \\hat{f}\\|^2] = \\hl{bias-squared}{teal}{\\underbrace{${bias2Th.toFixed(2)}}_{\\mathrm{Bias}^2}} + \\hl{variance-scatter}{amber}{\\underbrace{${varTh.toFixed(2)}}_{\\mathrm{Var}\\,=\\,2s^2}} + \\hl{irreducible-noise}{purple}{\\underbrace{${noiseTh.toFixed(2)}}_{\\sigma^2}} = ${mseTh.toFixed(2)}`,
     );
   }
 
@@ -684,6 +778,19 @@ export function mountToys(root: HTMLElement): () => void {
 
     const cur = stats[d];
     const meanCur = matVec(cur.Hte, fTr);
+    const curSd = xTe.map((_, j) => {
+      let row2 = 0;
+      for (let i = 0; i < n; i++) row2 += cur.Hte[j][i] * cur.Hte[j][i];
+      return sig * Math.sqrt(row2);
+    });
+    const uHl =
+      activeHl === 'bias-squared' ||
+      activeHl === 'variance-scatter' ||
+      activeHl === 'hat-leverage' ||
+      activeHl === 'irreducible-noise'
+        ? activeHl
+        : null;
+    const isVarHl = uHl === 'variance-scatter' || uHl === 'hat-leverage';
 
     const padL = 34;
     const padR = 16;
@@ -723,9 +830,101 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(lBox.x + lBox.w, toLY(0));
     ctx.stroke();
 
+    // Irreducible noise ±sigma ribbon around true sine when highlighted
+    if (uHl === 'irreducible-noise') {
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(fTe[j] + sig);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let j = xTe.length - 1; j >= 0; j--) {
+        ctx.lineTo(toLX(xTe[j]), toLY(fTe[j] - sig));
+      }
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.purple, 0.2);
+      ctx.fill();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.purple, 0.85);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(fTe[j] + sig);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(fTe[j] - sig);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Bias gap shading between true curve and mean fit when highlighted
+    if (uHl === 'bias-squared') {
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(meanCur[j]);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let j = xTe.length - 1; j >= 0; j--) {
+        ctx.lineTo(toLX(xTe[j]), toLY(fTe[j]));
+      }
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.teal, 0.26);
+      ctx.fill();
+    }
+
+    // Hat-leverage ±1 SD envelope around mean fit when highlighted
+    if (uHl === 'hat-leverage') {
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(clamp(meanCur[j] + curSd[j], -3, 3));
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let j = xTe.length - 1; j >= 0; j--) {
+        ctx.lineTo(toLX(xTe[j]), toLY(clamp(meanCur[j] - curSd[j], -3, 3)));
+      }
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.amber, 0.24);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.amber, 0.92);
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(clamp(meanCur[j] + curSd[j], -3, 3));
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(clamp(meanCur[j] - curSd[j], -3, 3));
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
     // 30 translucent world curves
-    ctx.strokeStyle = rgba(T.amber, 0.24);
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = rgba(
+      T.amber,
+      uHl === 'variance-scatter' ? 0.46 : uHl === 'hat-leverage' ? 0.34 : uHl ? 0.08 : 0.24,
+    );
+    ctx.lineWidth = uHl === 'variance-scatter' ? 1.7 : 1.25;
     for (let wi = 0; wi < BV_WORLDS; wi++) {
       const yW = fTr.map((fv, i) => fv + sig * worldNoise[wi][i]);
       const pred = matVec(cur.Hte, yW);
@@ -740,20 +939,21 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // World #1 training points
-    ctx.fillStyle = rgba(T.amber, 0.92);
-    ctx.strokeStyle = rgba(T.bg, 1);
+    ctx.fillStyle = rgba(T.amber, uHl === 'variance-scatter' ? 1.0 : uHl && !isVarHl ? 0.24 : 0.92);
+    ctx.strokeStyle = rgba(T.bg, uHl && !isVarHl ? 0.3 : 1);
     ctx.lineWidth = 1;
+    const ptR = uHl === 'variance-scatter' ? 3.8 : 3.0;
     for (let i = 0; i < n; i++) {
       const py = toLY(fTr[i] + sig * worldNoise[0][i]);
       ctx.beginPath();
-      ctx.arc(toLX(xTr[i]), py, 3.0, 0, Math.PI * 2);
+      ctx.arc(toLX(xTr[i]), py, ptR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
     // True sine curve
-    ctx.strokeStyle = rgba(T.fg, 0.92);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(T.fg, uHl === 'bias-squared' || uHl === 'irreducible-noise' ? 1.0 : uHl ? 0.55 : 0.92);
+    ctx.lineWidth = uHl === 'bias-squared' || uHl === 'irreducible-noise' ? 2.8 : 2.4;
     ctx.beginPath();
     for (let j = 0; j < xTe.length; j++) {
       const px = toLX(xTe[j]);
@@ -764,9 +964,21 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Expected fit curve (mean across worlds)
+    if (uHl === 'bias-squared') {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let j = 0; j < xTe.length; j++) {
+        const px = toLX(xTe[j]);
+        const py = toLY(meanCur[j]);
+        if (j === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(T.teal, uHl === 'bias-squared' ? 1.0 : uHl ? 0.45 : 0.98);
+    ctx.lineWidth = uHl === 'bias-squared' ? 3.4 : 2.4;
     ctx.beginPath();
     for (let j = 0; j < xTe.length; j++) {
       const px = toLX(xTe[j]);
@@ -823,8 +1035,16 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(toRX(BV_MAX_D), toRY(sig2));
     ctx.lineTo(toRX(0), toRY(sig2));
     ctx.closePath();
-    ctx.fillStyle = rgba(T.purple, 0.25);
+    ctx.fillStyle = rgba(T.purple, uHl === 'irreducible-noise' ? 0.52 : uHl ? 0.09 : 0.25);
     ctx.fill();
+    if (uHl === 'irreducible-noise') {
+      ctx.strokeStyle = rgba(T.purple, 0.98);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(toRX(0), toRY(sig2));
+      ctx.lineTo(toRX(BV_MAX_D), toRY(sig2));
+      ctx.stroke();
+    }
 
     // Stacked area 2: Bias^2 [sig2, sig2 + bias2]
     ctx.beginPath();
@@ -837,8 +1057,20 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(toRX(BV_MAX_D), toRY(sig2));
     ctx.lineTo(toRX(0), toRY(sig2));
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.28);
+    ctx.fillStyle = rgba(T.teal, uHl === 'bias-squared' ? 0.54 : uHl ? 0.09 : 0.28);
     ctx.fill();
+    if (uHl === 'bias-squared') {
+      ctx.strokeStyle = rgba(T.teal, 0.98);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let deg = 0; deg <= BV_MAX_D; deg++) {
+        const px = toRX(deg);
+        const py = toRY(sig2 + stats[deg].bias2);
+        if (deg === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
 
     // Stacked area 3: Var [sig2 + bias2, testMse]
     ctx.beginPath();
@@ -852,12 +1084,32 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toRX(deg), toRY(sig2 + stats[deg].bias2));
     }
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.32);
+    ctx.fillStyle = rgba(T.amber, isVarHl ? 0.56 : uHl ? 0.09 : 0.32);
     ctx.fill();
+    if (isVarHl) {
+      ctx.strokeStyle = rgba(T.amber, 0.98);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let deg = 0; deg <= BV_MAX_D; deg++) {
+        const px = toRX(deg);
+        const py = toRY(stats[deg].testMse);
+        if (deg === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.beginPath();
+      for (let deg = 0; deg <= BV_MAX_D; deg++) {
+        const px = toRX(deg);
+        const py = toRY(sig2 + stats[deg].bias2);
+        if (deg === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
 
     // Train MSE (dashed)
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.92);
+    ctx.strokeStyle = rgba(T.blue, uHl ? 0.32 : 0.92);
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let deg = 0; deg <= BV_MAX_D; deg++) {
@@ -870,7 +1122,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Total Test MSE curve
-    ctx.strokeStyle = rgba(T.fg, 0.92);
+    ctx.strokeStyle = rgba(T.fg, uHl ? 0.55 : 0.92);
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let deg = 0; deg <= BV_MAX_D; deg++) {
@@ -898,6 +1150,26 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.moveTo(cxD, rBox.y + 8);
     ctx.lineTo(cxD, baseR);
     ctx.stroke();
+
+    // Vertical slice spotlight at active degree d for the hovered component
+    if (uHl === 'irreducible-noise' || uHl === 'bias-squared' || isVarHl) {
+      const yLo = uHl === 'irreducible-noise' ? baseR : uHl === 'bias-squared' ? toRY(sig2) : toRY(sig2 + cur.bias2);
+      const yHi =
+        uHl === 'irreducible-noise' ? toRY(sig2) : uHl === 'bias-squared' ? toRY(sig2 + cur.bias2) : toRY(cur.testMse);
+      const segColor = uHl === 'irreducible-noise' ? T.purple : uHl === 'bias-squared' ? T.teal : T.amber;
+      ctx.strokeStyle = rgba(segColor, 0.35);
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(cxD, yLo);
+      ctx.lineTo(cxD, yHi);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(segColor, 1);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cxD, yLo);
+      ctx.lineTo(cxD, yHi);
+      ctx.stroke();
+    }
 
     ctx.fillStyle = rgba(T.crimson, 1);
     ctx.beginPath();
@@ -956,7 +1228,7 @@ export function mountToys(root: HTMLElement): () => void {
     valBvuN.textContent = `n = ${n}`;
     bvuReadout.textContent = `d=${d}: Bias²=${cur.bias2.toFixed(3)} · Var=${cur.variance.toFixed(3)} · σ²=${sig2.toFixed(3)} · Test=${cur.testMse.toFixed(3)} · Train=${cur.trainMse.toFixed(3)}`;
     bvuEq.innerHTML = renderInlineMath(
-      `d = ${d}:\\quad \\mathrm{MSE}_{\\mathrm{test}} = \\underbrace{${cur.bias2.toFixed(3)}}_{\\mathrm{Bias}^2} + \\underbrace{${cur.variance.toFixed(3)}}_{\\mathrm{Var}} + \\underbrace{${sig2.toFixed(3)}}_{\\sigma^2} = ${cur.testMse.toFixed(3)} \\qquad (\\mathrm{Train} = ${cur.trainMse.toFixed(3)})`,
+      `d = ${d}:\\quad \\mathrm{MSE}_{\\mathrm{test}} = \\hl{bias-squared}{teal}{\\underbrace{${cur.bias2.toFixed(3)}}_{\\mathrm{Bias}^2}} + \\hl{variance-scatter}{amber}{\\underbrace{${cur.variance.toFixed(3)}}_{\\mathrm{Var}}} + \\hl{irreducible-noise}{purple}{\\underbrace{${sig2.toFixed(3)}}_{\\sigma^2}} = ${cur.testMse.toFixed(3)} \\qquad (\\mathrm{Train} = ${cur.trainMse.toFixed(3)})`,
     );
   }
 
@@ -1055,18 +1327,23 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.textAlign = 'left';
     ctx.fillText('MacKay’s Occam Razor (Area = 1 each)', lBox.x, lBox.y - 10);
 
+    const occHl =
+      activeHl === 'marginal-evidence' || activeHl === 'occam-volume' || activeHl === 'prior-covariance'
+        ? activeHl
+        : null;
+
     // Crossover points where p(D | H1) == p(D | H2)
     const xCross = Math.sqrt((2 * Math.log(sComplex / sSimple)) / (1 / (sSimple * sSimple) - 1 / (sComplex * sComplex)));
     // Subtle shading for C1 (center: H1 wins) vs C2 (tails: H2 wins)
-    ctx.fillStyle = rgba(T.teal, 0.06);
+    ctx.fillStyle = rgba(T.teal, occHl === 'marginal-evidence' ? 0.13 : 0.06);
     ctx.fillRect(toLX(-xCross), lBox.y + 4, toLX(xCross) - toLX(-xCross), baseL - (lBox.y + 4));
-    ctx.fillStyle = rgba(T.amber, 0.05);
+    ctx.fillStyle = rgba(T.amber, occHl === 'prior-covariance' ? 0.14 : 0.05);
     ctx.fillRect(lBox.x + 1, lBox.y + 4, toLX(-xCross) - (lBox.x + 1), baseL - (lBox.y + 4));
     ctx.fillRect(toLX(xCross), lBox.y + 4, lBox.x + lBox.w - 1 - toLX(xCross), baseL - (lBox.y + 4));
 
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = rgba(T.muted, 0.55);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = occHl === 'occam-volume' ? rgba(T.crimson, 0.78) : rgba(T.muted, 0.55);
+    ctx.lineWidth = occHl === 'occam-volume' ? 1.8 : 1.2;
     ctx.beginPath();
     ctx.moveTo(toLX(-xCross), lBox.y + 26);
     ctx.lineTo(toLX(-xCross), baseL);
@@ -1084,10 +1361,31 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(span), baseL);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.22);
+    ctx.fillStyle = rgba(T.amber, occHl === 'prior-covariance' ? 0.36 : occHl === 'marginal-evidence' ? 0.07 : occHl === 'occam-volume' ? 0.12 : 0.22);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2;
+    if (occHl === 'prior-covariance') {
+      ctx.strokeStyle = rgba(T.amber, 0.25);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const xv = -span + (i / 140) * (2 * span);
+        const px = toLX(xv);
+        const py = toLY(normalPdf(xv, 0, sComplex));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, occHl === 'marginal-evidence' ? 0.35 : 0.95);
+    ctx.lineWidth = occHl === 'prior-covariance' ? 3.0 : 2;
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const xv = -span + (i / 140) * (2 * span);
+      const px = toLX(xv);
+      const py = toLY(normalPdf(xv, 0, sComplex));
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
     ctx.stroke();
 
     // Simple curve H1 (tall, narrow)
@@ -1099,10 +1397,31 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(span), baseL);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.25);
+    ctx.fillStyle = rgba(T.teal, occHl === 'marginal-evidence' ? 0.38 : occHl === 'prior-covariance' ? 0.08 : occHl === 'occam-volume' ? 0.12 : 0.25);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.3;
+    if (occHl === 'marginal-evidence') {
+      ctx.strokeStyle = rgba(T.teal, 0.25);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const xv = -span + (i / 140) * (2 * span);
+        const px = toLX(xv);
+        const py = toLY(normalPdf(xv, 0, sSimple));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, occHl === 'prior-covariance' ? 0.35 : 0.98);
+    ctx.lineWidth = occHl === 'marginal-evidence' ? 3.2 : 2.3;
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const xv = -span + (i / 140) * (2 * span);
+      const px = toLX(xv);
+      const py = toLY(normalPdf(xv, 0, sSimple));
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
     ctx.stroke();
 
     // Observed dataset marker D_obs
@@ -1112,20 +1431,50 @@ export function mountToys(root: HTMLElement): () => void {
     const bfConceptual = p1 / Math.max(p2, 1e-12);
     const ox = toLX(dObs);
 
-    ctx.strokeStyle = rgba(T.crimson, 0.85);
-    ctx.lineWidth = 2;
+    if (occHl === 'occam-volume') {
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(ox, lBox.y + 8);
+      ctx.lineTo(ox, baseL);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.crimson, occHl === 'occam-volume' ? 1.0 : occHl ? 0.45 : 0.85);
+    ctx.lineWidth = occHl === 'occam-volume' ? 3.0 : 2;
     ctx.beginPath();
     ctx.moveTo(ox, lBox.y + 8);
     ctx.lineTo(ox, baseL);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.teal, 1);
+    if (occHl === 'occam-volume') {
+      ctx.strokeStyle = rgba(T.crimson, 0.95);
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(ox, toLY(p1));
+      ctx.lineTo(ox, toLY(p2));
+      ctx.stroke();
+    }
+
+    if (occHl === 'marginal-evidence') {
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.beginPath();
+      ctx.arc(ox, toLY(p1), 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.teal, occHl === 'prior-covariance' ? 0.4 : 1);
     ctx.beginPath();
-    ctx.arc(ox, toLY(p1), 4.5, 0, Math.PI * 2);
+    ctx.arc(ox, toLY(p1), occHl === 'marginal-evidence' ? 5.6 : 4.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rgba(T.amber, 1);
+
+    if (occHl === 'prior-covariance') {
+      ctx.fillStyle = rgba(T.amber, 0.28);
+      ctx.beginPath();
+      ctx.arc(ox, toLY(p2), 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, occHl === 'marginal-evidence' ? 0.4 : 1);
     ctx.beginPath();
-    ctx.arc(ox, toLY(p2), 4.5, 0, Math.PI * 2);
+    ctx.arc(ox, toLY(p2), occHl === 'prior-covariance' ? 5.6 : 4.5, 0, Math.PI * 2);
     ctx.fill();
 
     const winLabel = bfConceptual >= 1
@@ -1229,13 +1578,46 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toRX(deg), toRY(logEvs[deg]));
     }
     ctx.closePath();
-    ctx.fillStyle = rgba(T.crimson, 0.14);
+    ctx.fillStyle = rgba(
+      T.crimson,
+      occHl === 'occam-volume' ? 0.3 : occHl === 'prior-covariance' ? 0.22 : occHl === 'marginal-evidence' ? 0.06 : 0.14,
+    );
     ctx.fill();
+    if (occHl === 'occam-volume') {
+      ctx.strokeStyle = rgba(T.crimson, 0.72);
+      ctx.lineWidth = 1.6;
+      for (let deg = 0; deg <= OCC_MAX_D; deg++) {
+        const px = toRX(deg);
+        ctx.beginPath();
+        ctx.moveTo(px, toRY(logLiks[deg]));
+        ctx.lineTo(px, toRY(logEvs[deg]));
+        ctx.stroke();
+      }
+      const x8 = toRX(OCC_MAX_D);
+      ctx.strokeStyle = rgba(T.crimson, 0.98);
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(x8, toRY(logLiks[OCC_MAX_D]));
+      ctx.lineTo(x8, toRY(logEvs[OCC_MAX_D]));
+      ctx.stroke();
+    }
 
     // OLS log-likelihood (dashed amber)
+    if (occHl === 'prior-covariance') {
+      ctx.strokeStyle = rgba(T.amber, 0.24);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let deg = 0; deg <= OCC_MAX_D; deg++) {
+        const px = toRX(deg);
+        const py = toRY(logLiks[deg]);
+        if (deg === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(T.amber, occHl === 'marginal-evidence' ? 0.35 : occHl === 'occam-volume' ? 0.65 : 0.95);
+    ctx.lineWidth = occHl === 'prior-covariance' ? 3.0 : 2;
     ctx.beginPath();
     for (let deg = 0; deg <= OCC_MAX_D; deg++) {
       const px = toRX(deg);
@@ -1247,8 +1629,20 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Log Evidence (solid teal)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.5;
+    if (occHl === 'marginal-evidence') {
+      ctx.strokeStyle = rgba(T.teal, 0.26);
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let deg = 0; deg <= OCC_MAX_D; deg++) {
+        const px = toRX(deg);
+        const py = toRY(logEvs[deg]);
+        if (deg === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, occHl === 'prior-covariance' ? 0.45 : occHl === 'occam-volume' ? 0.65 : 0.98);
+    ctx.lineWidth = occHl === 'marginal-evidence' ? 3.2 : 2.5;
     ctx.beginPath();
     for (let deg = 0; deg <= OCC_MAX_D; deg++) {
       const px = toRX(deg);
@@ -1261,11 +1655,17 @@ export function mountToys(root: HTMLElement): () => void {
     // Data point dots
     for (let deg = 0; deg <= OCC_MAX_D; deg++) {
       const isWin = deg === bestDeg;
+      if (isWin && occHl === 'marginal-evidence') {
+        ctx.fillStyle = rgba(T.teal, 0.28);
+        ctx.beginPath();
+        ctx.arc(toRX(deg), toRY(logEvs[deg]), 10.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = isWin ? rgba(T.teal, 1) : rgba(T.bg, 1);
-      ctx.strokeStyle = rgba(T.teal, 1);
+      ctx.strokeStyle = rgba(T.teal, occHl === 'prior-covariance' ? 0.45 : 1);
       ctx.lineWidth = isWin ? 2.4 : 1.8;
       ctx.beginPath();
-      ctx.arc(toRX(deg), toRY(logEvs[deg]), isWin ? 5.8 : 3.4, 0, Math.PI * 2);
+      ctx.arc(toRX(deg), toRY(logEvs[deg]), isWin ? (occHl === 'marginal-evidence' ? 6.6 : 5.8) : 3.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -1298,7 +1698,7 @@ export function mountToys(root: HTMLElement): () => void {
     valBvoTau.textContent = occState.tau.toFixed(2);
     bvoReadout.textContent = `Winner M_${bestDeg}: logEv=${logEvs[bestDeg].toFixed(2)} (${(postBest * 100).toFixed(1)}%) · M_8 logEv=${logEvs[OCC_MAX_D].toFixed(2)} · BF=${bfStr}×`;
     bvoEq.innerHTML = renderInlineMath(
-      `\\log p(\\mathbf{y} \\mid M_${bestDeg}) = ${logEvs[bestDeg].toFixed(2)} \\;>\\; \\log p(\\mathbf{y} \\mid M_8) = ${logEvs[OCC_MAX_D].toFixed(2)}, \\qquad \\mathrm{BF}_{${bestDeg},8} = ${bfStr}`,
+      `\\hl{marginal-evidence}{teal}{\\log p(\\mathbf{y} \\mid M_${bestDeg})} = ${logEvs[bestDeg].toFixed(2)} \\;>\\; \\hl{marginal-evidence}{teal}{\\log p(\\mathbf{y} \\mid M_8)} = ${logEvs[OCC_MAX_D].toFixed(2)}, \\qquad \\mathrm{BF}_{${bestDeg},8} = ${bfStr}`,
     );
   }
 
@@ -1382,6 +1782,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(archCanvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1405,6 +1809,7 @@ export function mountToys(root: HTMLElement): () => void {
     occCanvas.removeEventListener('pointermove', onOccMove);
     occCanvas.removeEventListener('pointerup', onOccUp);
     occCanvas.removeEventListener('pointercancel', onOccUp);
+    offMathHl();
     offTheme();
     offResize();
   };

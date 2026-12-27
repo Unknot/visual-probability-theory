@@ -30,8 +30,8 @@
         aria-label="Interactive two-panel visualization showing bivariate Gaussian covariance ellipses with a draggable vertical knife slice at x1 and regression line on the left, paired with the wide marginal bell p(x2) and narrower shifted conditional slice p(x2 | x1) on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-mvn-marg"></span>Marginal shadow $p(x_2)$ &amp; $\Sigma$ ellipses</span>
-        <span class="legend-item"><span class="swatch" id="sw-mvn-cond"></span>Conditional slice $p(x_2 \mid x_1^*)$ (drag knife!)</span>
-        <span class="legend-item"><span class="swatch" id="sw-mvn-line" style="height:2px;border-top:2px dashed;background:none;"></span>Conditional mean line $\mathbb{E}[X_2 \mid x_1]$</span>
+        <span class="legend-item" data-hl="cond-variance"><span class="swatch" id="sw-mvn-cond"></span>Conditional slice $p(x_2 \mid x_1^*)$ (drag knife!)</span>
+        <span class="legend-item" data-hl="cond-mean-shift"><span class="swatch" id="sw-mvn-line" style="height:2px;border-top:2px dashed;background:none;"></span>Conditional mean line $\mathbb{E}[X_2 \mid x_1]$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -63,7 +63,7 @@
     <div class="eq-bridge" id="mvn-slice-eq"></div>
   </div>
 
-  $$X_2 \mid (X_1 = x_1) \;\sim\; \mathcal{N}\!\left(\mu_2 + \rho\frac{\sigma_2}{\sigma_1}(x_1 - \mu_1),\;\; \sigma_2^2(1 - \rho^2)\right)$$
+  $$X_2 \mid (X_1 = x_1) \;\sim\; \mathcal{N}\!\left(\hl{cond-mean-shift}{amber}{\mu_2 + \rho\frac{\sigma_2}{\sigma_1}(x_1 - \mu_1)},\;\; \hl{cond-variance}{teal}{\sigma_2^2(1 - \rho^2)}\right)$$
 
   <div class="aha-box">
     <span class="aha-label">Regression Is a Knife Slice Through a Gaussian Hill</span>
@@ -151,7 +151,7 @@ print(f"mean={sl.mean():.3f} (th {rho*x1_star:.2f}) sd={sl.std():.3f} (th {np.sq
         aria-label="Two-panel visualization showing a 3-node rubber-spring graph with live Covariance Sigma and Precision Lambda matrices on the left, paired with overlapping marginal (X1, X3) covariance ellipse and conditional (X1, X3 | X2) precision ellipse on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-pr-marg"></span>Marginal ellipse from $\Sigma_{13}$ (free $X_2$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-pr-cond"></span>Conditional ellipse from $\Lambda_{13}$ ($X_2$ pinned)</span>
+        <span class="legend-item" data-hl="partial-corr"><span class="swatch" id="sw-pr-cond"></span>Conditional ellipse from $\Lambda_{13}$ ($X_2$ pinned)</span>
         <span class="legend-item"><span class="swatch" id="sw-pr-zero"></span>Zero entry ($\Lambda_{13} = 0$: no direct spring)</span>
       </div>
     </div>
@@ -166,7 +166,7 @@ print(f"mean={sl.mean():.3f} (th {rho*x1_star:.2f}) sd={sl.std():.3f} (th {np.sq
         </div>
         <input id="sl-pr-k12" type="range" min="0.00" max="4.00" step="0.10" value="1.50" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="spring-coupling">
         <div class="control-label">
           <span>Direct spring $\kappa_{13} = -\Lambda_{13}$</span>
           <span class="control-val" id="val-pr-k13">0.00</span>
@@ -184,7 +184,7 @@ print(f"mean={sl.mean():.3f} (th {rho*x1_star:.2f}) sd={sl.std():.3f} (th {np.sq
     <div class="eq-bridge" id="pr-eq"></div>
   </div>
 
-  $$E(\mathbf{x}) \;=\; \frac{1}{2}\mathbf{x}^\top \Lambda \mathbf{x} \;=\; \frac{1}{2}\sum_i a\,x_i^2 + \frac{1}{2}\sum_{i < j} \kappa_{ij}(x_i - x_j)^2, \qquad \rho_{13 \mid 2} \;=\; -\frac{\Lambda_{13}}{\sqrt{\Lambda_{11}\Lambda_{33}}}$$
+  $$E(\mathbf{x}) \;=\; \frac{1}{2}\mathbf{x}^\top \Lambda \mathbf{x} \;=\; \frac{1}{2}\sum_i a\,x_i^2 + \frac{1}{2}\sum_{i < j} \hl{spring-coupling}{amber}{\kappa_{ij}(x_i - x_j)^2}, \qquad \rho_{13 \mid 2} \;=\; \hl{partial-corr}{teal}{-\frac{\Lambda_{13}}{\sqrt{\Lambda_{11}\Lambda_{33}}}}$$
 
   <div class="aha-box">
     <span class="aha-label">Zeros in Precision Mean Conditional Independence</span>
@@ -271,9 +271,9 @@ print(f"S13={S[0,2]:.3f} L13={L[0,2]:.3f} r_marg={r_marg:.3f} r_cond={r_cond:.3f
       <canvas id="canvas-mvn-bubble" class="viz-canvas" style="height: 340px;"
         aria-label="Two-panel high-dimensional Gaussian soap-bubble visualization showing 360 polar-projected Monte Carlo radii evacuating the origin toward the sqrt(D) ring on the left, paired with normalized pointwise density, volume factor r^(D-1), and resulting thin radial mass peak p_R(r) on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-sb-mass"></span>Radial mass $p_R(r)$ &amp; $\pm 1$ shell band</span>
-        <span class="legend-item"><span class="swatch" id="sw-sb-pdf" style="height:2px;border-top:2px dashed;background:none;"></span>Pointwise density $p(\mathbf{x}) \propto e^{-r^2/2}$ (peaks at 0!)</span>
-        <span class="legend-item"><span class="swatch" id="sw-sb-vol"></span>Shell volume $r^{D-1}$ / $\sqrt{D}$ ring</span>
+        <span class="legend-item" data-hl="shell-thickness"><span class="swatch" id="sw-sb-mass"></span>Radial mass $p_R(r)$ &amp; $\pm 1$ shell band</span>
+        <span class="legend-item" data-hl="point-density"><span class="swatch" id="sw-sb-pdf" style="height:2px;border-top:2px dashed;background:none;"></span>Pointwise density $p(\mathbf{x}) \propto e^{-r^2/2}$ (peaks at 0!)</span>
+        <span class="legend-item" data-hl="shell-volume"><span class="swatch" id="sw-sb-vol"></span>Shell volume $r^{D-1}$ / $\sqrt{D}$ ring</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -291,7 +291,7 @@ print(f"S13={S[0,2]:.3f} L13={L[0,2]:.3f} r_marg={r_marg:.3f} r_cond={r_cond:.3f
     <div class="eq-bridge" id="sb-eq"></div>
   </div>
 
-  $$p_R(r) \;\propto\; \underbrace{r^{D-1}}_{\text{shell volume}}\;\cdot\;\underbrace{\exp\!\left(-\tfrac{1}{2}r^2\right)}_{\text{point density}}, \qquad r_{\mathrm{mode}} = \sqrt{D - 1}, \qquad \mathrm{SD}(R) \approx \frac{1}{\sqrt{2}} \approx 0.707$$
+  $$p_R(r) \;\propto\; \hl{shell-volume}{amber}{\underbrace{r^{D-1}}_{\text{shell volume}}}\;\cdot\;\hl{point-density}{blue}{\underbrace{\exp\!\left(-\tfrac{1}{2}r^2\right)}_{\text{point density}}}, \qquad r_{\mathrm{mode}} = \sqrt{D - 1}, \qquad \hl{shell-thickness}{teal}{\mathrm{SD}(R) \approx \frac{1}{\sqrt{2}} \approx 0.707}$$
 
   <div class="aha-box">
     <span class="aha-label">The Continuous Typical Set Lives Far From the Peak</span>

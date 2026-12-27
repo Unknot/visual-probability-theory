@@ -2,7 +2,7 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import { wireCodeDrawers, wireMathHighlights, wireQuizCards, type MathHighlightDef } from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -187,8 +187,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'On a unit circle $X^2 + Y^2 = 1$, positive and negative corner rectangles cancel by symmetry, giving $r \\approx 0$ and a flat regression line. Discrete Mutual Information $I(X; Y) = D_{\\mathrm{KL}}(P_{XY} \\parallel P_X P_Y)$ measures how sharply the binned joint distribution departs from the independence product $p_{i\\cdot}\\,p_{\\cdot j}$, cleanly detecting the circular structure in bits.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'signed-area': {
+    label: 'Signed corner area',
+    color: 'teal',
+    tip: 'Each point forms a rectangle from the centroid $(\\mu_X, \\mu_Y)$: matching signs add teal area, while opposing signs subtract amber area; outliers dominate quadratically.',
+  },
+  'unit-scale': {
+    label: 'Unit-canceling spreads',
+    color: 'blue',
+    tip: 'Dividing by both spreads cancels measurement units: stretching $X$ multiplies $\\mathrm{Cov}(X, Y)$ and $\\mathrm{SD}(X)$ equally, keeping Pearson $r$ frozen.',
+  },
+  'cos-angle': {
+    label: 'Cosine of vector angle',
+    color: 'amber',
+    tip: 'Correlation ignores both arrow lengths and measures pure alignment: $0^\\circ$ yields $r = +1$, $90^\\circ$ yields $r = 0$, and $180^\\circ$ yields $r = -1$.',
+  },
+  'shadow-proj': {
+    label: 'Orthogonal shadow projection',
+    color: 'teal',
+    tip: 'The orthogonal shadow $\\hat{\\mathbf{y}}$ onto $\\tilde{\\mathbf{x}}$ captures the explained variance: by Pythagoras, its squared length equals $r^2 = \\cos^2\\theta$ of $\\|\\tilde{\\mathbf{y}}\\|^2$.',
+  },
+  'resid-orth': {
+    label: 'Perpendicular residual energy',
+    color: 'crimson',
+    tip: 'The leftover residual $\\mathbf{e}$ stands perpendicular to the shadow, carrying the unexplained variance fraction $(1 - r^2)\\|\\tilde{\\mathbf{y}}\\|^2$ visible as vertical scatter stems.',
+  },
+  'mutual-info': {
+    label: 'Mutual information (bits)',
+    color: 'teal',
+    tip: 'Discrete $D_{\\mathrm{KL}}$ averages log-lift across all $6 \\times 6$ bins in bits, exposing curved or circular dependence even when Pearson $r$ vanishes.',
+  },
+  'indep-product': {
+    label: 'Independence product baseline',
+    color: 'blue',
+    tip: 'The independence baseline multiplies marginal probabilities from the top and right bars; cells matching $p_{i\\cdot}\\,p_{\\cdot j}$ contribute zero log-lift and zero bits.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -367,6 +406,9 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.textAlign = 'right';
     ctx.fillText('(−)', lBox.x + lBox.w - 8, lBox.y + lBox.h - 8);
 
+    const hlSigned = activeHl === 'signed-area';
+    const hlScale = activeHl === 'unit-scale';
+
     // Draw subtle background rectangles for the 26 cloud points
     for (let i = 0; i < S1_N; i++) {
       const px = toX(xs[i]);
@@ -376,10 +418,10 @@ export function mountToys(root: HTMLElement): () => void {
       const ry = Math.min(myPx, py);
       const rw = Math.abs(px - mxPx);
       const rh = Math.abs(py - myPx);
-      ctx.fillStyle = rgba(pos ? T.teal : T.amber, 0.075);
+      ctx.fillStyle = rgba(pos ? T.teal : T.amber, hlSigned ? 0.17 : hlScale ? 0.035 : 0.075);
       ctx.fillRect(rx, ry, rw, rh);
-      ctx.strokeStyle = rgba(pos ? T.teal : T.amber, 0.22);
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = rgba(pos ? T.teal : T.amber, hlSigned ? 0.62 : hlScale ? 0.1 : 0.22);
+      ctx.lineWidth = hlSigned ? 1.35 : 0.8;
       ctx.strokeRect(rx, ry, rw, rh);
     }
 
@@ -388,10 +430,15 @@ export function mountToys(root: HTMLElement): () => void {
     const pStarY = toY(ys[dragIdx]);
     const starPos = dragArea >= 0;
     const starCol: RGB = starPos ? T.teal : T.amber;
-    ctx.fillStyle = rgba(starCol, 0.24);
+    ctx.fillStyle = rgba(starCol, hlSigned ? 0.34 : hlScale ? 0.14 : 0.24);
     ctx.fillRect(Math.min(mxPx, pStarX), Math.min(myPx, pStarY), Math.abs(pStarX - mxPx), Math.abs(pStarY - myPx));
-    ctx.strokeStyle = rgba(T.gold, 0.96);
-    ctx.lineWidth = 2.0;
+    if (hlSigned) {
+      ctx.strokeStyle = rgba(T.gold, 0.28);
+      ctx.lineWidth = 6.0;
+      ctx.strokeRect(Math.min(mxPx, pStarX), Math.min(myPx, pStarY), Math.abs(pStarX - mxPx), Math.abs(pStarY - myPx));
+    }
+    ctx.strokeStyle = rgba(T.gold, hlScale ? 0.55 : 0.96);
+    ctx.lineWidth = hlSigned ? 2.4 : 2.0;
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(Math.min(mxPx, pStarX), Math.min(myPx, pStarY), Math.abs(pStarX - mxPx), Math.abs(pStarY - myPx));
     ctx.setLineDash([]);
@@ -402,14 +449,14 @@ export function mountToys(root: HTMLElement): () => void {
     if (starRw >= 44 && starRh >= 22) {
       ctx.font = '700 10.5px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'center';
-      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.fillStyle = rgba(T.fg, hlSigned ? 1 : 0.92);
       const sign = dragArea >= 0 ? '+' : '−';
       ctx.fillText(`${sign}${Math.abs(dragArea).toFixed(2)}`, (mxPx + pStarX) / 2, (myPx + pStarY) / 2 + 3.5);
     }
 
     // Centroid crosshairs
-    ctx.strokeStyle = rgba(T.fg, 0.42);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(T.fg, hlSigned ? 0.85 : 0.42);
+    ctx.lineWidth = hlSigned ? 1.8 : 1.2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.moveTo(mxPx, lBox.y);
@@ -418,6 +465,59 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(lBox.x + lBox.w, myPx);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Spotlight SD(X) and SD(Y) spread calipers when unit-scale is highlighted
+    if (hlScale) {
+      const xL = clamp(toX(st.mx - st.sdX), lBox.x + 6, lBox.x + lBox.w - 6);
+      const xR = clamp(toX(st.mx + st.sdX), lBox.x + 6, lBox.x + lBox.w - 6);
+      const yB = clamp(myPx + 22, lBox.y + 24, lBox.y + lBox.h - 22);
+      ctx.strokeStyle = rgba(T.blue, 0.28);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(xL, yB);
+      ctx.lineTo(xR, yB);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.blue, 0.98);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xL, yB - 5);
+      ctx.lineTo(xL, yB + 5);
+      ctx.moveTo(xL, yB);
+      ctx.lineTo(xR, yB);
+      ctx.moveTo(xR, yB - 5);
+      ctx.lineTo(xR, yB + 5);
+      ctx.stroke();
+      drawTextPill(ctx, [{ text: `±SD(X)=${st.sdX.toFixed(2)}`, color: rgba(T.blue, 1) }], (xL + xR) / 2, yB + 7, rgba(T.bg, 0.92), 'center', 13);
+
+      const yTop = clamp(toY(st.my + st.sdY), lBox.y + 8, lBox.y + lBox.h - 8);
+      const yBot = clamp(toY(st.my - st.sdY), lBox.y + 8, lBox.y + lBox.h - 8);
+      const xV = clamp(mxPx + 18, lBox.x + 12, lBox.x + lBox.w - 12);
+      ctx.strokeStyle = rgba(T.blue, 0.28);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(xV, yTop);
+      ctx.lineTo(xV, yBot);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.blue, 0.98);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xV - 5, yTop);
+      ctx.lineTo(xV + 5, yTop);
+      ctx.moveTo(xV, yTop);
+      ctx.lineTo(xV, yBot);
+      ctx.moveTo(xV - 5, yBot);
+      ctx.lineTo(xV + 5, yBot);
+      ctx.stroke();
+      drawTextPill(
+        ctx,
+        [{ text: `±SD(Y)=${st.sdY.toFixed(2)}`, color: rgba(T.blue, 1) }],
+        xV > lBox.x + lBox.w - 98 ? xV - 8 : xV + 8,
+        yTop + 2,
+        rgba(T.bg, 0.92),
+        xV > lBox.x + lBox.w - 98 ? 'right' : 'left',
+        13,
+      );
+    }
 
     // Cloud points
     for (let i = 0; i < S1_N; i++) {
@@ -463,8 +563,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Axis scale caption
-    ctx.fillStyle = rgba(T.subtle, 1);
-    ctx.font = '10.5px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillStyle = hlScale ? rgba(T.blue, 1) : rgba(T.subtle, 1);
+    ctx.font = `${hlScale ? '700' : '400'} 10.5px ui-monospace, SFMono-Regular, monospace`;
     ctx.textAlign = 'center';
     ctx.fillText(`X scale: ±${xSpan.toFixed(1)} (σ_X=${s1State.sx.toFixed(1)})`, lBox.x + lBox.w / 2, lBox.y + lBox.h + 14);
 
@@ -519,8 +619,24 @@ export function mountToys(root: HTMLElement): () => void {
 
     const y0 = rBox.y + 24;
     const stepY = stacked ? 38 : 44;
+    if (hlSigned) {
+      ctx.strokeStyle = rgba(T.teal, 0.25);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(barL - 4, y0 - 13, barW + 8, 36);
+      ctx.strokeStyle = rgba(T.amber, 0.25);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(barL - 4, y0 + stepY - 13, barW + 8, 36);
+    }
+    ctx.save();
+    ctx.globalAlpha = hlScale ? 0.55 : 1;
     drawMetricBar('Positive area / n', `+${st.posSum.toFixed(2)}`, st.posSum / maxArea, T.teal, y0);
     drawMetricBar('Negative area / n', `−${st.negSum.toFixed(2)}`, st.negSum / maxArea, T.amber, y0 + stepY);
+    ctx.restore();
+    if (hlScale) {
+      ctx.strokeStyle = rgba(T.blue, 0.25);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(barL - 4, y0 + stepY * 2 - 13, barW + 8, 36);
+    }
     drawMetricBar(
       'Net Cov(X, Y)',
       `${st.cov >= 0 ? '+' : '−'}${Math.abs(st.cov).toFixed(3)}`,
@@ -532,6 +648,13 @@ export function mountToys(root: HTMLElement): () => void {
 
     // 2. Pearson r needle gauge [-1, +1]
     const gY = y0 + stepY * 3 + 6;
+    ctx.save();
+    ctx.globalAlpha = hlSigned ? 0.55 : 1;
+    if (hlScale) {
+      ctx.strokeStyle = rgba(T.blue, 0.35);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(barL - 4, gY - 13, barW + 8, 44);
+    }
     ctx.fillStyle = rgba(T.muted, 1);
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
@@ -565,6 +688,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText('0', gMid, trackGY + 20);
     ctx.textAlign = 'right';
     ctx.fillText('+1', barL + barW, trackGY + 20);
+    ctx.restore();
 
     // P* single-point leverage readout pill
     const pillY = rBox.y + rBox.h - 46;
@@ -592,7 +716,7 @@ export function mountToys(root: HTMLElement): () => void {
     valCov1Sx.textContent = s1State.sx.toFixed(1);
     cov1Readout.textContent = `Cov=${st.cov.toFixed(3)} · r=${st.r.toFixed(3)} · SD(X)=${st.sdX.toFixed(2)} · SD(Y)=${st.sdY.toFixed(2)} · P*=(${xs[dragIdx].toFixed(2)}, ${ys[dragIdx].toFixed(2)})`;
     cov1Eq.innerHTML = renderInlineMath(
-      `\\widehat{\\mathrm{Cov}}(X,Y) = ${st.cov.toFixed(3)}, \\qquad r = \\frac{${st.cov.toFixed(3)}}{${st.sdX.toFixed(2)} \\times ${st.sdY.toFixed(2)}} = ${st.r.toFixed(3)}`,
+      `\\hl{signed-area}{teal}{\\widehat{\\mathrm{Cov}}(X,Y) = ${st.cov.toFixed(3)}}, \\qquad r = \\frac{${st.cov.toFixed(3)}}{\\hl{unit-scale}{blue}{${st.sdX.toFixed(2)} \\times ${st.sdY.toFixed(2)}}} = ${st.r.toFixed(3)}`,
     );
   }
 
@@ -765,15 +889,24 @@ export function mountToys(root: HTMLElement): () => void {
     const projX = yTipX;
     const projY = oY;
 
+    const hlAngle = activeHl === 'cos-angle';
+    const hlProj = activeHl === 'shadow-proj';
+    const hlResid = activeHl === 'resid-orth';
+    const hlScale2 = activeHl === 'unit-scale';
+
     // Semicircle reference for unit y-tilde tip
-    ctx.strokeStyle = rgba(T.muted, 0.25);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = hlAngle ? rgba(T.amber, 0.55) : rgba(T.muted, 0.25);
+    ctx.lineWidth = hlAngle ? 1.6 : 1;
     ctx.beginPath();
     ctx.arc(oX, oY, vecR, Math.PI, 0);
     ctx.stroke();
 
     // Right-triangle fill showing Pythagoras 1 = r^2 + (1 - r^2)
-    ctx.fillStyle = rgba(T.teal, 0.08);
+    ctx.fillStyle = hlProj
+      ? rgba(T.teal, 0.18)
+      : hlResid
+        ? rgba(T.crimson, 0.12)
+        : rgba(T.teal, 0.08);
     ctx.beginPath();
     ctx.moveTo(oX, oY);
     ctx.lineTo(projX, projY);
@@ -783,8 +916,16 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Perpendicular residual drop e = y - yhat
     if (sinTh > 0.05) {
-      ctx.strokeStyle = rgba(T.crimson, 0.92);
-      ctx.lineWidth = 2.0;
+      if (hlResid) {
+        ctx.strokeStyle = rgba(T.crimson, 0.28);
+        ctx.lineWidth = 9.0;
+        ctx.beginPath();
+        ctx.moveTo(yTipX, yTipY);
+        ctx.lineTo(projX, projY);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlAngle || hlProj || hlScale2 ? 0.42 : 0.92);
+      ctx.lineWidth = hlResid ? 3.2 : 2.0;
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(yTipX, yTipY);
@@ -793,10 +934,14 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.setLineDash([]);
 
       // Right-angle square marker
-      const sq = 8;
+      const sq = hlResid ? 10 : 8;
       const sqDir = rExact >= 0 ? -1 : 1;
-      ctx.strokeStyle = rgba(T.crimson, 0.85);
-      ctx.lineWidth = 1.4;
+      if (hlResid) {
+        ctx.fillStyle = rgba(T.crimson, 0.22);
+        ctx.fillRect(Math.min(projX, projX + sqDir * sq), projY - sq, sq, sq);
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlAngle || hlProj || hlScale2 ? 0.4 : hlResid ? 1 : 0.85);
+      ctx.lineWidth = hlResid ? 2.2 : 1.4;
       ctx.beginPath();
       ctx.moveTo(projX + sqDir * sq, projY);
       ctx.lineTo(projX + sqDir * sq, projY - sq);
@@ -805,42 +950,97 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // x-tilde vector (blue)
-    drawArrow(ctx, oX, oY, oX + xLenPx, oY, rgba(T.blue, 0.92), 2.4, 8);
-    ctx.fillStyle = rgba(T.blue, 1);
+    if (hlScale2) {
+      ctx.strokeStyle = rgba(T.blue, 0.28);
+      ctx.lineWidth = 9.5;
+      ctx.beginPath();
+      ctx.moveTo(oX, oY);
+      ctx.lineTo(oX + xLenPx, oY);
+      ctx.stroke();
+    }
+    drawArrow(ctx, oX, oY, oX + xLenPx, oY, rgba(T.blue, hlProj || hlResid ? 0.5 : 0.94), hlScale2 ? 3.6 : 2.4, 8);
+    ctx.fillStyle = rgba(T.blue, hlProj || hlResid ? 0.58 : 1);
     ctx.font = '700 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`x̃ (‖x̃‖∝${sx.toFixed(1)})`, Math.min(lBox.x + lBox.w - 42, oX + xLenPx * 0.72), oY + 20);
 
     // Shadow projection yhat (teal) overlaid along span of x-tilde
     if (Math.abs(rExact) > 0.03) {
-      drawArrow(ctx, oX, oY, projX, projY, rgba(T.teal, 0.98), 4.0, 9);
-      ctx.fillStyle = rgba(T.teal, 1);
+      if (hlProj) {
+        ctx.strokeStyle = rgba(T.teal, 0.3);
+        ctx.lineWidth = 11.0;
+        ctx.beginPath();
+        ctx.moveTo(oX, oY);
+        ctx.lineTo(projX, projY);
+        ctx.stroke();
+      }
+      drawArrow(
+        ctx,
+        oX,
+        oY,
+        projX,
+        projY,
+        rgba(T.teal, hlAngle || hlResid || hlScale2 ? 0.48 : 0.98),
+        hlProj ? 5.2 : 4.0,
+        hlProj ? 10 : 9,
+      );
+      ctx.fillStyle = rgba(T.teal, hlAngle || hlResid || hlScale2 ? 0.58 : 1);
       ctx.font = '700 11px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`ŷ = r=${rExact.toFixed(2)}`, (oX + projX) / 2, oY + 35);
     } else {
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = rgba(T.teal, hlProj ? 1 : 0.8);
       ctx.font = '600 11px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'center';
       ctx.fillText('shadow = 0', oX, oY + 35);
     }
 
     // y-tilde vector (amber)
-    drawArrow(ctx, oX, oY, yTipX, yTipY, rgba(T.amber, 0.96), 2.6, 8);
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlAngle) {
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 9.0;
+      ctx.beginPath();
+      ctx.moveTo(oX, oY);
+      ctx.lineTo(yTipX, yTipY);
+      ctx.stroke();
+    }
+    drawArrow(
+      ctx,
+      oX,
+      oY,
+      yTipX,
+      yTipY,
+      rgba(T.amber, hlProj || hlResid || hlScale2 ? 0.5 : 0.96),
+      hlAngle ? 3.8 : 2.6,
+      8,
+    );
+    ctx.fillStyle = rgba(T.amber, hlProj || hlResid || hlScale2 ? 0.58 : 1);
     ctx.font = '700 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = rExact >= 0 ? 'left' : 'right';
     ctx.fillText('ỹ', yTipX + (rExact >= 0 ? 8 : -8), yTipY - 4);
 
     // Angle arc theta
     const arcR = Math.min(34, vecR * 0.36);
-    ctx.strokeStyle = rgba(T.fg, 0.72);
-    ctx.lineWidth = 1.6;
+    if (hlAngle) {
+      ctx.fillStyle = rgba(T.amber, 0.24);
+      ctx.beginPath();
+      ctx.moveTo(oX, oY);
+      ctx.arc(oX, oY, arcR, -thRad, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.amber, 0.32);
+      ctx.lineWidth = 8.0;
+      ctx.beginPath();
+      ctx.arc(oX, oY, arcR, -thRad, 0);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = hlAngle ? rgba(T.amber, 1) : rgba(T.fg, hlProj || hlResid ? 0.45 : 0.72);
+    ctx.lineWidth = hlAngle ? 2.8 : 1.6;
     ctx.beginPath();
     ctx.arc(oX, oY, arcR, -thRad, 0);
     ctx.stroke();
-    ctx.fillStyle = rgba(T.fg, 0.92);
-    ctx.font = '600 10.5px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillStyle = hlAngle ? rgba(T.amber, 1) : rgba(T.fg, 0.92);
+    ctx.font = `${hlAngle ? '700' : '600'} 10.5px ui-monospace, SFMono-Regular, monospace`;
     ctx.textAlign = 'left';
     const midA = -thRad / 2;
     ctx.fillText(`θ=${s2State.thetaDeg}°`, oX + Math.cos(midA) * (arcR + 8), oY + Math.sin(midA) * (arcR + 8) + 3);
@@ -895,22 +1095,30 @@ export function mountToys(root: HTMLElement): () => void {
       const xi = s2U1[i] * sx;
       const yi = rExact * s2U1[i] + sinTh * s2U2[i];
       const yHat = slope * xi;
-      ctx.strokeStyle = rgba(T.crimson, 0.34);
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(T.crimson, hlResid ? 0.88 : hlProj ? 0.16 : 0.34);
+      ctx.lineWidth = hlResid ? 1.9 : 1;
       ctx.beginPath();
       ctx.moveTo(toRX(xi), toRY(yi));
       ctx.lineTo(toRX(xi), toRY(yHat));
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(toRX(xi), toRY(yi), 3.3, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.blue, 0.85);
+      ctx.arc(toRX(xi), toRY(yi), hlScale2 ? 3.8 : 3.3, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.blue, hlResid ? 0.62 : 0.85);
       ctx.fill();
     }
 
     // OLS regression line
-    ctx.strokeStyle = rgba(T.teal, 0.96);
-    ctx.lineWidth = 2.4;
+    if (hlProj) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8.0;
+      ctx.beginPath();
+      ctx.moveTo(toRX(-rSpanX), toRY(-rSpanX * slope));
+      ctx.lineTo(toRX(rSpanX), toRY(rSpanX * slope));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlResid ? 0.55 : 0.96);
+    ctx.lineWidth = hlProj ? 3.4 : 2.4;
     ctx.beginPath();
     ctx.moveTo(toRX(-rSpanX), toRY(-rSpanX * slope));
     ctx.lineTo(toRX(rSpanX), toRY(rSpanX * slope));
@@ -934,7 +1142,7 @@ export function mountToys(root: HTMLElement): () => void {
     valCov2Sx.textContent = sx.toFixed(1);
     cov2Readout.textContent = `θ=${s2State.thetaDeg}° · r=cos θ=${rExact.toFixed(3)} · r²=${r2.toFixed(3)} · Cov=${covVal.toFixed(3)} · β₁=${slope.toFixed(3)}`;
     cov2Eq.innerHTML = renderInlineMath(
-      `r = \\cos(${s2State.thetaDeg}^\\circ) = ${rExact.toFixed(3)}, \\qquad \\beta_1 = \\frac{${covVal.toFixed(2)}}{${(sx * sx).toFixed(2)}} = ${slope.toFixed(3)}, \\qquad r^2 = ${r2.toFixed(3)}`,
+      `r = \\hl{cos-angle}{amber}{\\cos(${s2State.thetaDeg}^\\circ) = ${rExact.toFixed(3)}}, \\qquad \\beta_1 = \\frac{${covVal.toFixed(2)}}{${(sx * sx).toFixed(2)}} = ${slope.toFixed(3)}, \\qquad \\hl{shadow-proj}{teal}{r^2 = ${r2.toFixed(3)}}`,
     );
   }
 
@@ -1061,15 +1269,18 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.rect(lBox.x + 1, lBox.y + 1, lBox.w - 2, lBox.h - 2);
     ctx.clip();
 
+    const hlMI = activeHl === 'mutual-info';
+    const hlIndep = activeHl === 'indep-product';
+
     // Subtle vertical X-slice showing conditional predictability
     const sliceCenter = s3State.shape === 'parabola' ? 0.55 : s3State.shape === 'circle' ? 0.0 : 0.6;
     const sliceHalf = (xHi - xLo) * 0.055;
     const slL = toLX(sliceCenter - sliceHalf);
     const slR = toLX(sliceCenter + sliceHalf);
-    ctx.fillStyle = rgba(T.teal, 0.11);
+    ctx.fillStyle = rgba(T.teal, hlMI ? 0.24 : 0.11);
     ctx.fillRect(slL, lBox.y, slR - slL, lBox.h);
-    ctx.strokeStyle = rgba(T.teal, 0.42);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(T.teal, hlMI ? 0.95 : 0.42);
+    ctx.lineWidth = hlMI ? 2.0 : 1;
     ctx.beginPath();
     ctx.moveTo(slL, lBox.y);
     ctx.lineTo(slL, lBox.y + lBox.h);
@@ -1135,15 +1346,41 @@ export function mountToys(root: HTMLElement): () => void {
     // Top marginal p(X)
     for (let i = 0; i < K; i++) {
       const mh = (info.px[i] / maxPx) * 14;
-      ctx.fillStyle = rgba(T.blue, 0.62);
+      if (hlIndep) {
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fillRect(gX + i * cell + 0.5, gY - 5.5 - mh, cell - 1, mh + 3);
+      }
+      ctx.fillStyle = rgba(T.blue, hlIndep ? 0.96 : 0.62);
       ctx.fillRect(gX + i * cell + 2, gY - 4 - mh, cell - 4, mh);
+      if (hlIndep) {
+        ctx.strokeStyle = rgba(T.blue, 1);
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(gX + i * cell + 2, gY - 4 - mh, cell - 4, mh);
+      }
     }
     // Right marginal p(Y)
     for (let j = 0; j < K; j++) {
       const mw = (info.py[j] / maxPy) * 14;
       const row = K - 1 - j;
-      ctx.fillStyle = rgba(T.blue, 0.62);
+      if (hlIndep) {
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fillRect(gX + gridSz + 2.5, gY + row * cell + 0.5, mw + 3, cell - 1);
+      }
+      ctx.fillStyle = rgba(T.blue, hlIndep ? 0.96 : 0.62);
       ctx.fillRect(gX + gridSz + 4, gY + row * cell + 2, mw, cell - 4);
+      if (hlIndep) {
+        ctx.strokeStyle = rgba(T.blue, 1);
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(gX + gridSz + 4, gY + row * cell + 2, mw, cell - 4);
+      }
+    }
+    if (hlIndep) {
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('p(X)', gX - 5, gY - 6);
+      ctx.textAlign = 'left';
+      ctx.fillText('p(Y)', gX + gridSz + 2, gY - 6);
     }
 
     // 6x6 log-lift cells
@@ -1156,19 +1393,27 @@ export function mountToys(root: HTMLElement): () => void {
         const cyCell = gY + row * cell;
 
         let fillCol: string;
+        let strongLift = false;
         if (prod <= 1e-6) {
           fillCol = rgba(T.border, 0.16);
         } else if (p <= 1e-6) {
-          fillCol = rgba(T.amber, 0.28);
+          strongLift = prod > 0.015;
+          fillCol = rgba(T.amber, hlIndep ? 0.12 : 0.28);
         } else {
           const lift = Math.log2(p / prod); // positive = excess mass, negative = depleted
+          strongLift = Math.abs(lift) > 0.6;
           const intensity = clamp(Math.abs(lift) / 2.2, 0.05, 0.92);
-          fillCol = rgba(lift >= 0 ? T.teal : T.amber, intensity);
+          fillCol = rgba(lift >= 0 ? T.teal : T.amber, hlIndep ? intensity * 0.42 : hlMI ? Math.min(1, intensity * 1.15) : intensity);
         }
         ctx.fillStyle = fillCol;
         ctx.fillRect(cxCell + 1, cyCell + 1, cell - 2, cell - 2);
-        ctx.strokeStyle = rgba(T.bg, 0.72);
-        ctx.lineWidth = 1;
+        ctx.strokeStyle =
+          hlMI && strongLift
+            ? rgba(p > prod ? T.teal : T.amber, 0.95)
+            : hlIndep
+              ? rgba(T.blue, 0.35)
+              : rgba(T.bg, 0.72);
+        ctx.lineWidth = hlMI && strongLift ? 1.8 : 1;
         ctx.strokeRect(cxCell + 1, cyCell + 1, cell - 2, cell - 2);
 
         // Inner dot scaled by observed joint mass p_ij
@@ -1176,26 +1421,35 @@ export function mountToys(root: HTMLElement): () => void {
           const dotR = clamp(Math.sqrt(p) * cell * 0.72, 1.5, cell * 0.34);
           ctx.beginPath();
           ctx.arc(cxCell + cell / 2, cyCell + cell / 2, dotR, 0, Math.PI * 2);
-          ctx.fillStyle = rgba(T.fg, 0.26);
+          ctx.fillStyle = rgba(T.fg, hlIndep ? 0.14 : 0.26);
           ctx.fill();
         }
       }
     }
 
-    ctx.strokeStyle = rgba(T.border, 1);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = hlIndep ? rgba(T.blue, 0.95) : rgba(T.border, 1);
+    ctx.lineWidth = hlIndep ? 2.0 : 1;
+    if (hlIndep) ctx.setLineDash([4, 3]);
     ctx.strokeRect(gX, gY, gridSz, gridSz);
+    ctx.setLineDash([]);
 
     // Bottom comparison bars: Linear |r| vs. Normalized MI
     const bTop = rBox.y + rBox.h - 48;
     const bL = rBox.x + 14;
     const bMaxW = rBox.w - 148;
     const compRows = [
-      { label: 'Linear |r|', val: Math.abs(st.r), txt: Math.abs(st.r).toFixed(3), col: T.crimson },
-      { label: 'I(X;Y) bits', val: clamp(info.mi / 1.5, 0, 1), txt: `${info.mi.toFixed(3)} b`, col: T.teal },
+      { label: 'Linear |r|', val: Math.abs(st.r), txt: Math.abs(st.r).toFixed(3), col: T.crimson, dim: hlMI },
+      { label: 'I(X;Y) bits', val: clamp(info.mi / 1.5, 0, 1), txt: `${info.mi.toFixed(3)} b`, col: T.teal, boost: hlMI },
     ];
     compRows.forEach((row, idx) => {
       const ry = bTop + idx * 22;
+      ctx.save();
+      ctx.globalAlpha = row.dim ? 0.5 : 1;
+      if (row.boost) {
+        ctx.strokeStyle = rgba(T.teal, 0.32);
+        ctx.lineWidth = 4.5;
+        ctx.strokeRect(bL - 4, ry - 1, rBox.w - 20, 17);
+      }
       ctx.fillStyle = rgba(T.muted, 1);
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'left';
@@ -1208,12 +1462,13 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.font = '600 10.5px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(row.txt, rBox.x + rBox.w - 12, ry + 11);
+      ctx.restore();
     });
 
     valCov3Noise.textContent = s3State.noise.toFixed(2);
     cov3Readout.textContent = `Shape=${s3State.shape} · σ=${s3State.noise.toFixed(2)} · r=${st.r.toFixed(3)} · I(X;Y)=${info.mi.toFixed(3)} bits (NMI=${(nmi * 100).toFixed(0)}%)`;
     cov3Eq.innerHTML = renderInlineMath(
-      `r = ${st.r.toFixed(3)}, \\qquad I(X;Y) = D_{\\mathrm{KL}}(P_{XY} \\parallel P_X P_Y) = ${info.mi.toFixed(3)}\\,\\text{bits}`,
+      `r = ${st.r.toFixed(3)}, \\qquad I(X;Y) = \\hl{mutual-info}{teal}{D_{\\mathrm{KL}}(P_{XY} \\parallel P_X P_Y) = ${info.mi.toFixed(3)}\\,\\text{bits}}`,
     );
   }
 
@@ -1262,6 +1517,10 @@ export function mountToys(root: HTMLElement): () => void {
   redrawAll();
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
     redrawAll();
@@ -1279,6 +1538,7 @@ export function mountToys(root: HTMLElement): () => void {
     s1Canvas.removeEventListener('pointermove', onS1Move);
     s1Canvas.removeEventListener('pointerup', onS1Up);
     s1Canvas.removeEventListener('pointercancel', onS1Up);
+    offMathHl();
     offTheme();
     offResize();
   };

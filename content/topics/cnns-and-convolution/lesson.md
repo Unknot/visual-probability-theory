@@ -44,7 +44,7 @@
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-cnn1-pos"></span>Positive response ($O > 0$)</span>
         <span class="legend-item"><span class="swatch" id="sw-cnn1-neg"></span>Negative response ($O < 0$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-cnn1-box"></span>Active $3\times 3$ stencil</span>
+        <span class="legend-item" data-hl="stencil-patch"><span class="swatch" id="sw-cnn1-box"></span>Active $3\times 3$ stencil</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -53,7 +53,7 @@
     <div class="eq-bridge" id="cnn1-eq"></div>
   </div>
 
-  $$(I \star K)[i, j] = \sum_{u=-1}^{1}\sum_{v=-1}^{1} I[i+u,\, j+v]\,K[u, v]$$
+  $$\hl{activation-cell}{teal}{(I \star K)[i, j]} = \sum_{u=-1}^{1}\sum_{v=-1}^{1} \hl{stencil-patch}{amber}{I[i+u,\, j+v]\,K[u, v]}$$
 
   <div class="aha-box">
     <span class="aha-label">Same Stencil, Opposite Stories: Blur vs. Edge Detectors</span>
@@ -142,8 +142,8 @@ print(f"sV:[{oV.min():.0f},{oV.max():.0f}] sH:[{oH.min():.0f},{oH.max():.0f}] bo
       <canvas id="canvas-cnn-flip" class="viz-canvas" style="height: 365px;"
         aria-label="Comparison canvas displaying the 3 by 3 kernel and its 180-degree flipped twin alongside three 7 by 7 heatmaps: unflipped cross-correlation (Conv2d), 180-degree flipped mathematical convolution, and their pixelwise absolute difference map"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-cnn2-corr"></span>Cross-correlation (<code>Conv2d</code>, unflipped)</span>
-        <span class="legend-item"><span class="swatch" id="sw-cnn2-conv"></span>Mathematical convolution (180&deg; flipped)</span>
+        <span class="legend-item" data-hl="unflipped-corr"><span class="swatch" id="sw-cnn2-corr"></span>Cross-correlation (<code>Conv2d</code>, unflipped)</span>
+        <span class="legend-item" data-hl="flipped-conv"><span class="swatch" id="sw-cnn2-conv"></span>Mathematical convolution (180&deg; flipped)</span>
         <span class="legend-item"><span class="swatch" id="sw-cnn2-diff"></span>Absolute difference $|O_{\star} - O_{*}|$</span>
       </div>
     </div>
@@ -153,7 +153,7 @@ print(f"sV:[{oV.min():.0f},{oV.max():.0f}] sH:[{oH.min():.0f},{oH.max():.0f}] bo
     <div class="eq-bridge" id="cnn2-eq"></div>
   </div>
 
-  $$\underbrace{(I \star K)[i,j] = \sum_{u,v} I[i+u, j+v]\,K[u,v]}_{\text{CNN } \mathtt{Conv2d}\text{ (unflipped cross-correlation)}} \qquad \neq \qquad \underbrace{(I * K)[i,j] = \sum_{u,v} I[i+u, j+v]\,K[-u,-v]}_{\text{true 2D convolution (}180^\circ\text{ flip)}}$$
+  $$\underbrace{(I \star K)[i,j] = \sum_{u,v} I[i+u, j+v]\,\hl{unflipped-corr}{teal}{K[u,v]}}_{\text{CNN } \mathtt{Conv2d}\text{ (unflipped cross-correlation)}} \qquad \neq \qquad \underbrace{(I * K)[i,j] = \sum_{u,v} I[i+u, j+v]\,\hl{flipped-conv}{blue}{K[-u,-v]}}_{\text{true 2D convolution (}180^\circ\text{ flip)}}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Deep Learning Doesn&rsquo;t Care (and When You Should)</span>
@@ -257,9 +257,9 @@ print(f"imp+L max={np.abs(c1-v1).max():.0f} L1={np.abs(c1-v1).sum():.0f} | L+L c
       <canvas id="canvas-cnn-stack" class="viz-canvas" style="height: 365px;"
         aria-label="Two-panel CNN architecture diagram showing on the left a live spatial pipeline transforming an N by N input through optional zero padding, a 3 by 3 Vertical Sobel convolution with selectable stride, optional ReLU clamping, and optional 2 by 2 max pooling; and on the right a three-tier pyramid proving two stacked 3 by 3 layers span a 5 by 5 input receptive field with 18 weights instead of 25"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-cnn3-in"></span>Input $5\times 5$ footprint (25 cells)</span>
+        <span class="legend-item" data-hl="single-rf-5x5"><span class="swatch" id="sw-cnn3-in"></span>Input $5\times 5$ footprint (25 cells)</span>
         <span class="legend-item"><span class="swatch" id="sw-cnn3-l1"></span>Layer 1 ($3\times 3$, 9 weights)</span>
-        <span class="legend-item"><span class="swatch" id="sw-cnn3-l2"></span>Layer 2 ($1\times 1$, +9 weights)</span>
+        <span class="legend-item" data-hl="stacked-weights"><span class="swatch" id="sw-cnn3-l2"></span>Layer 2 ($1\times 1$, +9 weights)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -277,7 +277,7 @@ print(f"imp+L max={np.abs(c1-v1).max():.0f} L1={np.abs(c1-v1).sum():.0f} | L+L c
     <div class="eq-bridge" id="cnn3-eq"></div>
   </div>
 
-  $$H_{\mathrm{out}} = \left\lfloor \frac{N + 2p - k}{s} \right\rfloor + 1, \qquad H_{\mathrm{pool}} = \left\lfloor \frac{H_{\mathrm{out}}}{2} \right\rfloor, \qquad \underbrace{9 + 9 = 18}_{\text{two } 3\times 3\text{ layers}} \;<\; \underbrace{25}_{\text{one } 5\times 5\text{ layer}}$$
+  $$H_{\mathrm{out}} = \left\lfloor \frac{N + \hl{pad-margin}{amber}{2p} - k}{s} \right\rfloor + 1, \qquad H_{\mathrm{pool}} = \left\lfloor \frac{H_{\mathrm{out}}}{2} \right\rfloor, \qquad \underbrace{\hl{stacked-weights}{teal}{9 + 9 = 18}}_{\text{two } 3\times 3\text{ layers}} \;<\; \underbrace{\hl{single-rf-5x5}{blue}{25}}_{\text{one } 5\times 5\text{ layer}}$$
 
   <div class="aha-box">
     <span class="aha-label">Stack Small, Save 28%, Gain a Nonlinearity</span>

@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 const SH_X = [-1.2, 0.2, 1.0] as const;
 const SH_X_NORM2 = SH_X[0] * SH_X[0] + SH_X[1] * SH_X[1] + SH_X[2] * SH_X[2]; // 2.48
@@ -111,8 +116,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   c: 'The shadow $\\hat{\\mathbf{y}} = (1.3, 0.9, 0)$ stays pinned to the exact same spot on the plane, but expressing it along two nearly parallel rulers forces huge canceling slopes ($\\hat{\\beta}_1 \\approx -3.80, \\hat{\\beta}_2 \\approx +5.18$) and inflates coefficient variance by $\\mathrm{VIF} = 1/\\sin^2(10^\\circ) \\approx 33.2\\times$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'ortho-zero': {
+    label: 'Orthogonality Condition',
+    color: 'crimson',
+    tip: 'Setting $\\mathbf{x}^\\top \\mathbf{e} = 0$ drops the residual straight onto $\\mathrm{span}(\\mathbf{x})$ at $90^\\circ$, minimizing $\\|\\mathbf{e}\\|^2$ uniquely with zero derivatives.',
+  },
+  'r2-cosine': {
+    label: 'Explained Variance as Angle',
+    color: 'blue',
+    tip: 'For centered columns, $\\cos^2\\gamma$ turns the angle between $\\mathbf{y}$ and $\\mathbf{x}$ into $R^2$; as $\\gamma \\to 90^\\circ$, signal collapses into pure noise.',
+  },
+  'hat-matrix': {
+    label: 'Hat Matrix Projection',
+    color: 'amber',
+    tip: 'The projector $H$ maps any $\\mathbf{y}$ straight onto $\\mathrm{col}(X)$ and is idempotent ($H^2 = H$): projecting an already-flat shadow never moves it.',
+  },
+  'vif-collinearity': {
+    label: 'Collinearity Inflation Factor',
+    color: 'purple',
+    tip: 'As $\\phi \\to 0^\\circ$, $\\sin^2\\phi$ vanishes and $\\mathrm{VIF}$ explodes: two nearly parallel predictors need huge canceling slopes, amplifying noise without moving $\\hat{\\mathbf{y}}$.',
+  },
+  'leverage-arm': {
+    label: 'Distance-Only Lever Arm',
+    color: 'crimson',
+    tip: 'Because $h_{ii}$ uses only $(x_i - \\bar{x})^2$ and never $y_i$, a far-out predictor value acts as a crowbar regardless of its outcome.',
+  },
+  'trace-budget': {
+    label: 'Fixed Leverage Budget',
+    color: 'blue',
+    tip: 'The trace $\\sum h_{ii} = p$ locks total leverage across all $n$ points, so one extreme crowbar steals leverage from everyone else.',
+  },
+  'cooks-amplifier': {
+    label: 'Self-Masking Influence Factor',
+    color: 'amber',
+    tip: 'High leverage pulls the line onto point $i$ and shrinks $e_i$; dividing by $(1 - h_{ii})^2$ exposes hidden pull before $h_{ii} \\to 1$.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -209,13 +253,15 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     const isOls = Math.abs(shBeta - st.betaHat) < 0.03;
+    const hlOrtho = activeHl === 'ortho-zero';
+    const hlR2 = activeHl === 'r2-cosine';
 
     // Ghost OLS line when tilted away
     if (!isOls) {
       ctx.save();
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.55);
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rgba(T.teal, hlR2 ? 0.85 : hlOrtho ? 0.35 : 0.55);
+      ctx.lineWidth = hlR2 ? 2.1 : 1.6;
       ctx.beginPath();
       ctx.moveTo(toLX(-1.8), toLY(st.betaHat * -1.8));
       ctx.lineTo(toLX(1.8), toLY(st.betaHat * 1.8));
@@ -236,14 +282,22 @@ export function mountToys(root: HTMLElement): () => void {
       const topY = Math.min(py, ly);
       const sqX = i === 2 ? px - side : px;
       if (side > 1.5) {
-        ctx.fillStyle = rgba(T.crimson, 0.16);
+        ctx.fillStyle = rgba(T.crimson, hlOrtho ? 0.28 : hlR2 ? 0.08 : 0.16);
         ctx.fillRect(sqX, topY, side, side);
-        ctx.strokeStyle = rgba(T.crimson, 0.55);
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = rgba(T.crimson, hlOrtho ? 0.92 : hlR2 ? 0.30 : 0.55);
+        ctx.lineWidth = hlOrtho ? 1.8 : 1;
         ctx.strokeRect(sqX, topY, side, side);
       }
-      ctx.strokeStyle = rgba(T.crimson, 0.96);
-      ctx.lineWidth = 2.2;
+      if (hlOrtho) {
+        ctx.strokeStyle = rgba(T.crimson, 0.28);
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px, ly);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlR2 ? 0.45 : 0.96);
+      ctx.lineWidth = hlOrtho ? 3.0 : 2.2;
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(px, ly);
@@ -251,8 +305,8 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Candidate line
-    ctx.strokeStyle = rgba(isOls ? T.teal : T.amber, 0.98);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(isOls ? T.teal : T.amber, hlOrtho ? 0.62 : 0.98);
+    ctx.lineWidth = hlR2 ? 2.9 : 2.4;
     ctx.beginPath();
     ctx.moveTo(toLX(-1.8), toLY(shBeta * -1.8));
     ctx.lineTo(toLX(1.8), toLY(shBeta * 1.8));
@@ -261,9 +315,17 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Points
     for (let i = 0; i < 3; i++) {
+      const px = toLX(SH_X[i]);
+      const py = toLY(st.y[i]);
+      if (hlR2) {
+        ctx.beginPath();
+        ctx.arc(px, py, 9.5, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.arc(toLX(SH_X[i]), toLY(st.y[i]), 5.2, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.blue, 0.95);
+      ctx.arc(px, py, hlR2 ? 6.0 : 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.blue, hlOrtho ? 0.60 : 0.95);
       ctx.fill();
       ctx.strokeStyle = rgba(T.card, 1);
       ctx.lineWidth = 1.5;
@@ -334,13 +396,55 @@ export function mountToys(root: HTMLElement): () => void {
     const pY = proj(yCoord);
     const pCand = proj(candCoord);
 
+    // Angle gamma wedge between span(x) and y (subtle normally, spotlighted for r2-cosine)
+    const gArcR = hlR2 ? 1.05 : 0.72;
+    const arcSteps = 16;
+    ctx.beginPath();
+    ctx.moveTo(orig.x, orig.y);
+    for (let s = 0; s <= arcSteps; s++) {
+      const a = (st.gRad * s) / arcSteps;
+      const pt = proj([gArcR * Math.cos(a), 0, gArcR * Math.sin(a)]);
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba(T.blue, hlR2 ? 0.24 : 0.07);
+    ctx.fill();
+    ctx.beginPath();
+    for (let s = 0; s <= arcSteps; s++) {
+      const a = (st.gRad * s) / arcSteps;
+      const pt = proj([gArcR * Math.cos(a), 0, gArcR * Math.sin(a)]);
+      if (s === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.strokeStyle = rgba(T.blue, hlR2 ? 0.98 : hlOrtho ? 0.20 : 0.42);
+    ctx.lineWidth = hlR2 ? 2.6 : 1.2;
+    ctx.stroke();
+    if (hlR2) {
+      const midA = st.gRad * 0.5;
+      const gLbl = proj([(gArcR + 0.34) * Math.cos(midA), 0, (gArcR + 0.34) * Math.sin(midA)]);
+      ctx.font = '700 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`γ=${shGammaDeg}°`, gLbl.x, gLbl.y);
+    }
+
     if (isOls && st.yHatLen > 0.25 && yCoord[2] > 0.25) {
       const sq = 0.28;
       const r1 = proj([hatCoord[0] - sq, 0, 0]);
       const r2 = proj([hatCoord[0] - sq, 0, sq]);
       const r3 = proj([hatCoord[0], 0, sq]);
-      ctx.strokeStyle = rgba(T.teal, 0.92);
-      ctx.lineWidth = 1.5;
+      if (hlOrtho) {
+        ctx.strokeStyle = rgba(T.crimson, 0.30);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(r1.x, r1.y);
+        ctx.lineTo(r2.x, r2.y);
+        ctx.lineTo(r3.x, r3.y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(hlOrtho ? T.crimson : T.teal, 0.95);
+      ctx.lineWidth = hlOrtho ? 2.4 : 1.5;
       ctx.beginPath();
       ctx.moveTo(r1.x, r1.y);
       ctx.lineTo(r2.x, r2.y);
@@ -349,22 +453,38 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Vector arrows: y (blue), shadow y_hat (teal), candidate beta*x (amber), residual e (crimson)
-    drawArrow2D(ctx, orig.x, orig.y, pHat.x, pHat.y, rgba(T.teal, 0.95), 2.4, 8);
-    if (!isOls) {
-      drawArrow2D(ctx, orig.x, orig.y, pCand.x, pCand.y, rgba(T.amber, 0.92), 2.2, 7);
+    if (hlR2) {
+      ctx.strokeStyle = rgba(T.blue, 0.28);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(orig.x, orig.y);
+      ctx.lineTo(pY.x, pY.y);
+      ctx.stroke();
     }
-    drawArrow2D(ctx, orig.x, orig.y, pY.x, pY.y, rgba(T.blue, 0.96), 2.6, 9);
-    drawArrow2D(ctx, pCand.x, pCand.y, pY.x, pY.y, rgba(T.crimson, 0.96), 2.4, 8);
+    if (hlOrtho) {
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(pCand.x, pCand.y);
+      ctx.lineTo(pY.x, pY.y);
+      ctx.stroke();
+    }
+    drawArrow2D(ctx, orig.x, orig.y, pHat.x, pHat.y, rgba(T.teal, hlOrtho ? 0.55 : 0.95), hlR2 ? 3.0 : 2.4, 8);
+    if (!isOls) {
+      drawArrow2D(ctx, orig.x, orig.y, pCand.x, pCand.y, rgba(T.amber, hlOrtho || hlR2 ? 0.50 : 0.92), 2.2, 7);
+    }
+    drawArrow2D(ctx, orig.x, orig.y, pY.x, pY.y, rgba(T.blue, hlOrtho ? 0.55 : 0.96), hlR2 ? 3.3 : 2.6, 9);
+    drawArrow2D(ctx, pCand.x, pCand.y, pY.x, pY.y, rgba(T.crimson, hlR2 ? 0.45 : 0.96), hlOrtho ? 3.2 : 2.4, 8);
 
     // Points
     ctx.beginPath();
     ctx.arc(pHat.x, pHat.y, 4.2, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillStyle = rgba(T.teal, hlOrtho ? 0.60 : 1);
     ctx.fill();
     if (!isOls) {
       ctx.beginPath();
       ctx.arc(pCand.x, pCand.y, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillStyle = rgba(T.amber, hlOrtho ? 0.60 : 1);
       ctx.fill();
     }
 
@@ -388,12 +508,17 @@ export function mountToys(root: HTMLElement): () => void {
     const bw = ctx.measureText(badgeTxt).width + 14;
     const bx = rightBox.x + rightBox.w - bw;
     const by = rightBox.y + 4;
+    if (hlOrtho) {
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 5.5;
+      ctx.strokeRect(bx - 1, by - 1, bw + 2, 26);
+    }
     ctx.fillStyle = rgba(T.surface, 0.92);
-    ctx.strokeStyle = rgba(isOls ? T.teal : T.amber, 0.85);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(hlOrtho ? T.crimson : isOls ? T.teal : T.amber, hlOrtho ? 0.98 : 0.85);
+    ctx.lineWidth = hlOrtho ? 1.8 : 1.2;
     ctx.fillRect(bx, by, bw, 24);
     ctx.strokeRect(bx, by, bw, 24);
-    ctx.fillStyle = rgba(isOls ? T.teal : T.amber, 1);
+    ctx.fillStyle = rgba(hlOrtho ? T.crimson : isOls ? T.teal : T.amber, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeTxt, bx + bw / 2, by + 12);
@@ -408,8 +533,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== shEqKey) {
       shEqKey = eqKey;
       shEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Orthogonality</span>${renderInlineMath(`\\mathbf{x}^\\top \\mathbf{e} = \\mathbf{${st.dotXE.toFixed(2)}}`, false)}, &nbsp;${renderInlineMath(`\\angle(\\mathbf{x}, \\mathbf{e}) = ${st.angleDeg.toFixed(1)}^\\circ`, false)} &nbsp;(OLS at ${renderInlineMath(`\\hat{\\beta} = ${st.betaHat.toFixed(2)}`, false)})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Pythagoras</span>${renderInlineMath(`\\|\\mathbf{y}\\|^2 = ${(SH_Y_LEN * SH_Y_LEN).toFixed(2)}`, false)} vs. ${renderInlineMath(`\\|\\hat{\\mathbf{y}}\\|^2 + \\|\\mathbf{e}\\|^2 = ${(st.yHatLen * st.yHatLen).toFixed(2)} + ${st.rssMin.toFixed(2)}`, false)} &nbsp;(${renderInlineMath(`R^2 = \\cos^2 ${shGammaDeg}^\\circ = ${st.r2.toFixed(3)}`, false)})</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Orthogonality</span>${renderInlineMath(`\\hl{ortho-zero}{crimson}{\\mathbf{x}^\\top \\mathbf{e} = \\mathbf{${st.dotXE.toFixed(2)}}}`, false)}, &nbsp;${renderInlineMath(`\\hl{ortho-zero}{crimson}{\\angle(\\mathbf{x}, \\mathbf{e}) = ${st.angleDeg.toFixed(1)}^\\circ}`, false)} &nbsp;(OLS at ${renderInlineMath(`\\hat{\\beta} = ${st.betaHat.toFixed(2)}`, false)})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Pythagoras</span>${renderInlineMath(`\\|\\mathbf{y}\\|^2 = ${(SH_Y_LEN * SH_Y_LEN).toFixed(2)}`, false)} vs. ${renderInlineMath(`\\|\\hat{\\mathbf{y}}\\|^2 + \\|\\mathbf{e}\\|^2 = ${(st.yHatLen * st.yHatLen).toFixed(2)} + ${st.rssMin.toFixed(2)}`, false)} &nbsp;(${renderInlineMath(`R^2 = \\hl{r2-cosine}{blue}{\\cos^2 ${shGammaDeg}^\\circ} = ${st.r2.toFixed(3)}`, false)})</div>`;
     }
   }
 
@@ -552,12 +677,15 @@ export function mountToys(root: HTMLElement): () => void {
     const lScale = Math.min(leftBox.w, leftBox.h) * 0.30;
     const proj = (p: Vec3) => project3D(p, az, el, lcx, lcy, lScale);
 
+    const hlHat = activeHl === 'hat-matrix';
+    const hlVif = activeHl === 'vif-collinearity';
+
     // Tiled plane floor z = 0 spanning [-0.6, 2.0] x [-0.5, 1.8]
     const c1 = proj([-0.6, -0.5, 0]);
     const c2 = proj([2.0, -0.5, 0]);
     const c3 = proj([2.0, 1.7, 0]);
     const c4 = proj([-0.6, 1.7, 0]);
-    ctx.fillStyle = rgba(T.surface, 0.85);
+    ctx.fillStyle = hlHat ? rgba(T.amber, 0.14) : rgba(T.surface, 0.85);
     ctx.beginPath();
     ctx.moveTo(c1.x, c1.y);
     ctx.lineTo(c2.x, c2.y);
@@ -565,13 +693,18 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(c4.x, c4.y);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = rgba(T.border, 0.85);
-    ctx.lineWidth = 1;
+    if (hlHat) {
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = hlHat ? rgba(T.amber, 0.92) : rgba(T.border, 0.85);
+    ctx.lineWidth = hlHat ? 2.0 : 1;
     ctx.stroke();
 
     // Subtle grid lines aligned to (x1, x2) basis showing shearing parallelogram!
-    ctx.strokeStyle = rgba(T.purple, 0.16);
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(T.purple, hlVif ? 0.50 : 0.16);
+    ctx.lineWidth = hlVif ? 1.6 : 1;
     for (let u = -1; u <= 2; u++) {
       const a = proj([u * 0.7 - 0.5 * x2Vec[0], -0.5 * x2Vec[1], 0]);
       const b = proj([u * 0.7 + 1.6 * x2Vec[0], 1.6 * x2Vec[1], 0]);
@@ -587,14 +720,47 @@ export function mountToys(root: HTMLElement): () => void {
     const pHat = proj([1.3, 0.9, 0]);
     const pY = proj([1.3, 0.9, plYp]);
 
+    // Angle phi wedge between x1 and x2 on floor (subtle normally, spotlighted for vif-collinearity)
+    const phiArcR = hlVif ? 0.62 : 0.44;
+    const phiSteps = 16;
+    ctx.beginPath();
+    ctx.moveTo(orig.x, orig.y);
+    for (let s = 0; s <= phiSteps; s++) {
+      const a = (phiRad * s) / phiSteps;
+      const pt = proj([phiArcR * Math.cos(a), phiArcR * Math.sin(a), 0]);
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = rgba(T.purple, hlVif ? 0.28 : 0.08);
+    ctx.fill();
+    ctx.beginPath();
+    for (let s = 0; s <= phiSteps; s++) {
+      const a = (phiRad * s) / phiSteps;
+      const pt = proj([phiArcR * Math.cos(a), phiArcR * Math.sin(a), 0]);
+      if (s === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.strokeStyle = rgba(T.purple, hlVif ? 0.98 : hlHat ? 0.16 : 0.42);
+    ctx.lineWidth = hlVif ? 2.5 : 1.1;
+    ctx.stroke();
+    if (hlVif) {
+      const midP = phiRad * 0.5;
+      const pLbl = proj([(phiArcR + 0.28) * Math.cos(midP), (phiArcR + 0.28) * Math.sin(midP), 0]);
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.purple, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`φ=${plPhiDeg}°`, pLbl.x, pLbl.y);
+    }
+
     // Dashed parallelogram legs (clamped slightly visually if huge)
     if (Math.abs(b1) < 3.6 && Math.abs(b2) < 3.6) {
       const leg1 = proj([b1, 0, 0]);
       const leg2 = proj([b2 * x2Vec[0], b2 * x2Vec[1], 0]);
       ctx.save();
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(T.amber, 0.58);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(hlVif ? T.purple : T.amber, hlHat ? 0.85 : hlVif ? 0.85 : 0.58);
+      ctx.lineWidth = hlVif ? 2.0 : 1.4;
       ctx.beginPath();
       ctx.moveTo(leg1.x, leg1.y);
       ctx.lineTo(pHat.x, pHat.y);
@@ -609,8 +775,8 @@ export function mountToys(root: HTMLElement): () => void {
       const r1 = proj([1.3 - sq, 0.9, 0]);
       const r2 = proj([1.3 - sq, 0.9, sq]);
       const r3 = proj([1.3, 0.9, sq]);
-      ctx.strokeStyle = rgba(T.crimson, 0.9);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rgba(T.crimson, hlVif ? 0.45 : 0.9);
+      ctx.lineWidth = hlHat ? 2.0 : 1.4;
       ctx.beginPath();
       ctx.moveTo(r1.x, r1.y);
       ctx.lineTo(r2.x, r2.y);
@@ -618,13 +784,39 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
 
-    // Arrows
-    drawArrow2D(ctx, orig.x, orig.y, pX1.x, pX1.y, rgba(T.teal, 0.95), 2.2, 7);
-    drawArrow2D(ctx, orig.x, orig.y, pX2.x, pX2.y, rgba(T.purple, 0.95), 2.2, 7);
-    drawArrow2D(ctx, orig.x, orig.y, pHat.x, pHat.y, rgba(T.amber, 0.95), 2.4, 8);
-    drawArrow2D(ctx, orig.x, orig.y, pY.x, pY.y, rgba(T.blue, 0.96), 2.6, 9);
+    // Arrows with spotlight halos
+    if (hlVif) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(orig.x, orig.y);
+      ctx.lineTo(pX1.x, pX1.y);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.purple, 0.30);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(orig.x, orig.y);
+      ctx.lineTo(pX2.x, pX2.y);
+      ctx.stroke();
+    }
+    if (hlHat) {
+      ctx.strokeStyle = rgba(T.amber, 0.30);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(orig.x, orig.y);
+      ctx.lineTo(pHat.x, pHat.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(pHat.x, pHat.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.amber, 0.26);
+      ctx.fill();
+    }
+    drawArrow2D(ctx, orig.x, orig.y, pX1.x, pX1.y, rgba(T.teal, hlHat ? 0.50 : 0.95), hlVif ? 3.1 : 2.2, 7);
+    drawArrow2D(ctx, orig.x, orig.y, pX2.x, pX2.y, rgba(T.purple, hlHat ? 0.50 : 0.95), hlVif ? 3.1 : 2.2, 7);
+    drawArrow2D(ctx, orig.x, orig.y, pHat.x, pHat.y, rgba(T.amber, hlVif ? 0.55 : 0.95), hlHat ? 3.4 : 2.4, 8);
+    drawArrow2D(ctx, orig.x, orig.y, pY.x, pY.y, rgba(T.blue, hlVif ? 0.48 : 0.96), 2.6, 9);
     if (plYp > 0.05) {
-      drawArrow2D(ctx, pHat.x, pHat.y, pY.x, pY.y, rgba(T.crimson, 0.96), 2.4, 8);
+      drawArrow2D(ctx, pHat.x, pHat.y, pY.x, pY.y, rgba(T.crimson, hlVif ? 0.45 : 0.96), 2.4, 8);
     }
 
     // Labels
@@ -658,13 +850,18 @@ export function mountToys(root: HTMLElement): () => void {
     // VIF badge cleanly in dedicated top headroom
     const badgeH = 26;
     const badgeTxt = `VIF = 1/sin²${plPhiDeg}° = ${vif.toFixed(1)}×`;
+    if (hlVif) {
+      ctx.strokeStyle = rgba(T.purple, 0.30);
+      ctx.lineWidth = 5.5;
+      ctx.strokeRect(rightBox.x - 1, rightBox.y - 1, rightBox.w + 2, badgeH + 2);
+    }
     ctx.fillStyle = rgba(T.surface, 0.94);
-    ctx.strokeStyle = rgba(vif > 8 ? T.crimson : T.teal, 0.85);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(hlVif ? T.purple : vif > 8 ? T.crimson : T.teal, hlVif ? 0.98 : 0.85);
+    ctx.lineWidth = hlVif ? 1.8 : 1.2;
     ctx.fillRect(rightBox.x, rightBox.y, rightBox.w, badgeH);
     ctx.strokeRect(rightBox.x, rightBox.y, rightBox.w, badgeH);
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(vif > 8 ? T.crimson : T.teal, 1);
+    ctx.fillStyle = rgba(hlVif ? T.purple : vif > 8 ? T.crimson : T.teal, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeTxt, rightBox.x + rightBox.w / 2, rightBox.y + badgeH / 2);
@@ -702,8 +899,13 @@ export function mountToys(root: HTMLElement): () => void {
     const scBox = { x: rightBox.x, y: scTop, w: rightBox.w, h: Math.max(85, scH) };
     ctx.fillStyle = rgba(T.surface, 0.55);
     ctx.fillRect(scBox.x, scBox.y, scBox.w, scBox.h);
-    ctx.strokeStyle = rgba(T.border, 0.85);
-    ctx.lineWidth = 1;
+    if (hlVif) {
+      ctx.strokeStyle = rgba(T.purple, 0.28);
+      ctx.lineWidth = 5;
+      ctx.strokeRect(scBox.x, scBox.y, scBox.w, scBox.h);
+    }
+    ctx.strokeStyle = hlVif ? rgba(T.purple, 0.95) : rgba(T.border, 0.85);
+    ctx.lineWidth = hlVif ? 1.8 : 1;
     ctx.strokeRect(scBox.x, scBox.y, scBox.w, scBox.h);
 
     const pts = PL_NOISE.map(([dx, dy]) => solvePlane(phiRad, 1.3 + dx, 0.9 + dy));
@@ -721,8 +923,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     pts.forEach(([pb1, pb2]) => {
       ctx.beginPath();
-      ctx.arc(clamp(toSX(pb1), scBox.x + 4, scBox.x + scBox.w - 4), clamp(toSY(pb2), scBox.y + 4, scBox.y + scBox.h - 4), 3.1, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.amber, 0.68);
+      ctx.arc(clamp(toSX(pb1), scBox.x + 4, scBox.x + scBox.w - 4), clamp(toSY(pb2), scBox.y + 4, scBox.y + scBox.h - 4), hlVif ? 4.0 : 3.1, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(hlVif ? T.purple : T.amber, hlHat ? 0.35 : hlVif ? 0.85 : 0.68);
       ctx.fill();
     });
 
@@ -750,8 +952,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== plEqKey) {
       plEqKey = eqKey;
       plEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shadow</span>${renderInlineMath(`\\hat{\\mathbf{y}} = (1.30,\\, 0.90,\\, 0)`, false)} &nbsp;(unchanged!), &nbsp;${renderInlineMath(`\\|\\mathbf{e}\\| = ${plYp.toFixed(2)}`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Coordinates</span>${renderInlineMath(`\\hat{\\beta}_1 = \\mathbf{${b1.toFixed(2)}},\\quad \\hat{\\beta}_2 = \\mathbf{${b2.toFixed(2)}},\\quad \\mathrm{VIF} = \\frac{1}{\\sin^2 ${plPhiDeg}^\\circ} = \\mathbf{${vif.toFixed(1)}\\times}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Shadow</span>${renderInlineMath(`\\hl{hat-matrix}{amber}{\\hat{\\mathbf{y}} = (1.30,\\, 0.90,\\, 0)}`, false)} &nbsp;(unchanged!), &nbsp;${renderInlineMath(`\\|\\mathbf{e}\\| = ${plYp.toFixed(2)}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Coordinates</span>${renderInlineMath(`\\hat{\\beta}_1 = \\mathbf{${b1.toFixed(2)}},\\quad \\hat{\\beta}_2 = \\mathbf{${b2.toFixed(2)}},\\quad \\mathrm{VIF} = \\hl{vif-collinearity}{purple}{\\frac{1}{\\sin^2 ${plPhiDeg}^\\circ}} = \\mathbf{${vif.toFixed(1)}\\times}`, false)}</div>`;
     }
   }
 
@@ -876,16 +1078,67 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
 
+    const hlLev = activeHl === 'leverage-arm';
+    const hlTrace = activeHl === 'trace-budget';
+    const hlCook = activeHl === 'cooks-amplifier';
+
     ctx.save();
     ctx.beginPath();
     ctx.rect(leftBox.x, leftBox.y, leftBox.w, leftBox.h);
     ctx.clip();
 
+    // Subtle amber slope-pull wedge between base OLS and full OLS when highlighting Cook's amplifier
+    if (hlCook) {
+      ctx.fillStyle = rgba(T.amber, 0.16);
+      ctx.beginPath();
+      ctx.moveTo(toLX(xLo), toLY(baseFit.b0 + baseFit.b1 * xLo));
+      ctx.lineTo(toLX(xHi), toLY(baseFit.b0 + baseFit.b1 * xHi));
+      ctx.lineTo(toLX(xHi), toLY(fullFit.b0 + fullFit.b1 * xHi));
+      ctx.lineTo(toLX(xLo), toLY(fullFit.b0 + fullFit.b1 * xLo));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Horizontal lever arm from xBar to x11 when highlighting leverage-arm
+    if (hlLev) {
+      const meanX = toLX(fullFit.xBar);
+      const oyArm = toLY(outY);
+      const oxArm = toLX(outX);
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.crimson, 0.58);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(meanX, leftBox.y);
+      ctx.lineTo(meanX, leftBox.y + leftBox.h);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(meanX, oyArm);
+      ctx.lineTo(oxArm, oyArm);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.crimson, 0.98);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(meanX, oyArm);
+      ctx.lineTo(oxArm, oyArm);
+      ctx.stroke();
+
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = oyArm < leftBox.y + 26 ? 'top' : 'bottom';
+      ctx.fillText('x₁₁ − x̄', (meanX + oxArm) / 2, oyArm + (oyArm < leftBox.y + 26 ? 6 : -6));
+    }
+
     // Base OLS line (dashed blue)
     ctx.save();
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.85);
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = rgba(T.blue, hlCook ? 0.95 : 0.85);
+    ctx.lineWidth = hlCook ? 2.5 : 2.0;
     ctx.beginPath();
     ctx.moveTo(toLX(xLo), toLY(baseFit.b0 + baseFit.b1 * xLo));
     ctx.lineTo(toLX(xHi), toLY(baseFit.b0 + baseFit.b1 * xHi));
@@ -894,15 +1147,23 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Full OLS line (solid teal)
     ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = hlCook ? 3.0 : 2.5;
     ctx.beginPath();
     ctx.moveTo(toLX(xLo), toLY(fullFit.b0 + fullFit.b1 * xLo));
     ctx.lineTo(toLX(xHi), toLY(fullFit.b0 + fullFit.b1 * xHi));
     ctx.stroke();
 
     // Residual vertical line on #11
-    ctx.strokeStyle = rgba(T.crimson, 0.92);
-    ctx.lineWidth = 2.0;
+    if (hlCook) {
+      ctx.strokeStyle = rgba(T.amber, 0.34);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.moveTo(toLX(outX), toLY(outY));
+      ctx.lineTo(toLX(outX), toLY(fullFit.b0 + fullFit.b1 * outX));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(hlCook ? T.amber : T.crimson, 0.95);
+    ctx.lineWidth = hlCook ? 3.0 : 2.0;
     ctx.beginPath();
     ctx.moveTo(toLX(outX), toLY(outY));
     ctx.lineTo(toLX(outX), toLY(fullFit.b0 + fullFit.b1 * outX));
@@ -913,9 +1174,15 @@ export function mountToys(root: HTMLElement): () => void {
     for (let i = 0; i < BASE_PTS.length; i++) {
       const px = toLX(BASE_PTS[i][0]);
       const py = toLY(BASE_PTS[i][1]);
+      if (hlTrace) {
+        ctx.beginPath();
+        ctx.arc(px, py, 8.2, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.blue, 0.88);
+      ctx.arc(px, py, hlTrace ? 5.0 : 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.blue, hlLev || hlCook ? 0.50 : 0.92);
       ctx.fill();
     }
 
@@ -923,15 +1190,15 @@ export function mountToys(root: HTMLElement): () => void {
     const ox = toLX(outX);
     const oy = toLY(outY);
     ctx.beginPath();
-    ctx.arc(ox, oy, 8 + h11 * 18, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.crimson, 0.16);
+    ctx.arc(ox, oy, (hlLev ? 11 : 8) + h11 * 18, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(hlCook ? T.amber : T.crimson, hlLev || hlCook ? 0.28 : 0.16);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.crimson, 0.45);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(hlCook ? T.amber : T.crimson, hlLev || hlCook ? 0.92 : 0.45);
+    ctx.lineWidth = hlLev || hlCook ? 2.2 : 1.2;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(ox, oy, 6.2, 0, Math.PI * 2);
+    ctx.arc(ox, oy, hlLev ? 7.0 : 6.2, 0, Math.PI * 2);
     ctx.fillStyle = rgba(T.crimson, 0.98);
     ctx.fill();
     ctx.strokeStyle = rgba(T.card, 1);
@@ -966,13 +1233,18 @@ export function mountToys(root: HTMLElement): () => void {
     // Cook's distance badge in top headroom
     const badgeY = rightBox.y + 2;
     const badgeTxt = `Cook's D₁₁ = ${cookD.toFixed(2)}  |  Δβ₁ = ${dSlope >= 0 ? '+' : ''}${dSlope.toFixed(2)}`;
+    if (hlCook) {
+      ctx.strokeStyle = rgba(T.amber, 0.30);
+      ctx.lineWidth = 5.5;
+      ctx.strokeRect(rightBox.x - 1, badgeY - 1, rightBox.w + 2, 28);
+    }
     ctx.fillStyle = rgba(T.surface, 0.94);
-    ctx.strokeStyle = rgba(cookD > 1 ? T.crimson : T.teal, 0.85);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(hlCook ? T.amber : cookD > 1 ? T.crimson : T.teal, hlCook ? 0.98 : 0.85);
+    ctx.lineWidth = hlCook ? 1.8 : 1.2;
     ctx.fillRect(rightBox.x, badgeY, rightBox.w, 26);
     ctx.strokeRect(rightBox.x, badgeY, rightBox.w, 26);
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(cookD > 1 ? T.crimson : T.teal, 1);
+    ctx.fillStyle = rgba(hlCook ? T.amber : cookD > 1 ? T.crimson : T.teal, 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeTxt, rightBox.x + rightBox.w / 2, badgeY + 13);
@@ -983,40 +1255,60 @@ export function mountToys(root: HTMLElement): () => void {
     const toRY = (hv: number) => chartTop + chartH - (clamp(hv, 0, maxH) / maxH) * chartH;
 
     // Reference lines: p/n = 0.18, 2p/n = 0.36 (lines behind bars, labels cleanly on top)
-    const drawRefLine = (val: number, col: [number, number, number]) => {
+    const drawRefLine = (val: number, col: [number, number, number], boost = false) => {
       const ry = toRY(val);
+      if (boost) {
+        ctx.strokeStyle = rgba(col, 0.25);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(rightBox.x, ry);
+        ctx.lineTo(rightBox.x + rightBox.w, ry);
+        ctx.stroke();
+      }
       ctx.save();
       ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(col, 0.82);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = rgba(col, boost ? 1 : 0.82);
+      ctx.lineWidth = boost ? 2.4 : 1.2;
       ctx.beginPath();
       ctx.moveTo(rightBox.x, ry);
       ctx.lineTo(rightBox.x + rightBox.w, ry);
       ctx.stroke();
       ctx.restore();
     };
-    const drawRefLabel = (val: number, lbl: string, col: [number, number, number]) => {
+    const drawRefLabel = (val: number, lbl: string, col: [number, number, number], boost = false) => {
       const ry = toRY(val);
-      ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = `${boost ? '700 ' : ''}11px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const tw = ctx.measureText(lbl).width + 6;
       const lx = rightBox.x + rightBox.w * 0.34;
-      ctx.fillStyle = rgba(T.card, 0.9);
+      ctx.fillStyle = rgba(T.card, 0.94);
       ctx.fillRect(lx, ry - 15, tw, 13);
-      ctx.fillStyle = rgba(col, 0.96);
+      ctx.fillStyle = rgba(col, boost ? 1 : 0.96);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(lbl, lx + 3, ry - 2);
     };
-    drawRefLine(2 / 11, T.muted);
-    drawRefLine(4 / 11, T.amber);
+    drawRefLine(2 / 11, hlTrace ? T.blue : T.muted, hlTrace);
+    drawRefLine(4 / 11, T.amber, hlCook);
 
     const slotW = rightBox.w / 11;
     const bw = Math.max(8, slotW * 0.66);
     for (let i = 0; i < 11; i++) {
       const cx = rightBox.x + (i + 0.5) * slotW;
       const by = toRY(fullFit.h[i]);
-      ctx.fillStyle = i === 10 ? rgba(T.crimson, 0.9) : rgba(T.blue, 0.72);
-      ctx.fillRect(cx - bw / 2, by, bw, chartTop + chartH - by);
+      const bh = chartTop + chartH - by;
+      if ((i === 10 && hlLev) || (i < 10 && hlTrace)) {
+        ctx.fillStyle = rgba(i === 10 ? T.crimson : T.blue, 0.24);
+        ctx.fillRect(cx - bw / 2 - 2.5, by - 2.5, bw + 5, bh + 2.5);
+      }
+      ctx.fillStyle = i === 10
+        ? rgba(T.crimson, hlTrace ? 0.85 : hlCook ? 0.72 : 0.94)
+        : rgba(T.blue, hlTrace ? 0.95 : hlLev || hlCook ? 0.36 : 0.72);
+      ctx.fillRect(cx - bw / 2, by, bw, bh);
+      if (i === 10 && hlLev) {
+        ctx.strokeStyle = rgba(T.crimson, 1);
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(cx - bw / 2, by, bw, bh);
+      }
       ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.fillStyle = i === 10 ? rgba(T.crimson, 0.98) : rgba(T.muted, 0.9);
       ctx.textAlign = 'center';
@@ -1025,8 +1317,8 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.fillText(String(i + 1), cx, chartTop + chartH + 6);
       }
     }
-    drawRefLabel(2 / 11, 'p/n = 0.18', T.muted);
-    drawRefLabel(4 / 11, '2p/n = 0.36', T.amber);
+    drawRefLabel(2 / 11, 'p/n = 0.18', hlTrace ? T.blue : T.muted, hlTrace);
+    drawRefLabel(4 / 11, '2p/n = 0.36', T.amber, hlCook);
 
     // Value label cleanly above #11 bar
     const cx11 = rightBox.x + 10.5 * slotW;
@@ -1051,8 +1343,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== levEqKey) {
       levEqKey = eqKey;
       levEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Leverage</span>${renderInlineMath(`h_{11} = \\mathbf{${h11.toFixed(3)}},\\quad \\sum_{i=1}^{11} h_{ii} = ${trH.toFixed(2)} = p`, false)} &nbsp;(avg ${renderInlineMath('2/11 = 0.182', false)})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Influence</span>${renderInlineMath(`e_{11} = ${e11.toFixed(2)},\\quad \\Delta\\hat{\\beta}_1 = \\mathbf{${dSlope >= 0 ? '+' : ''}${dSlope.toFixed(3)}},\\quad D_{11} = \\mathbf{${cookD.toFixed(2)}}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Leverage</span>${renderInlineMath(`\\hl{leverage-arm}{crimson}{h_{11} = \\mathbf{${h11.toFixed(3)}}},\\quad \\hl{trace-budget}{blue}{\\sum_{i=1}^{11} h_{ii}} = ${trH.toFixed(2)} = p`, false)} &nbsp;(avg ${renderInlineMath('2/11 = 0.182', false)})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Influence</span>${renderInlineMath(`e_{11} = ${e11.toFixed(2)},\\quad \\Delta\\hat{\\beta}_1 = \\mathbf{${dSlope >= 0 ? '+' : ''}${dSlope.toFixed(3)}},\\quad \\hl{cooks-amplifier}{amber}{D_{11} = \\mathbf{${cookD.toFixed(2)}}}`, false)}</div>`;
     }
   }
 
@@ -1136,6 +1428,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(shCanvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1163,6 +1459,7 @@ export function mountToys(root: HTMLElement): () => void {
     levCanvas.removeEventListener('pointermove', onLevMove);
     levCanvas.removeEventListener('pointerup', onLevUp);
     levCanvas.removeEventListener('pointercancel', onLevUp);
+    offMathHl();
     offTheme();
     offResize();
   };

@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -257,8 +262,50 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Even though each prior $\\beta_j \\sim \\mathcal{N}(0, \\alpha_j^{-1})$ is smooth and Gaussian, optimizing marginal likelihood $p(\\mathbf{y} \\mid \\boldsymbol{\\alpha})$ sends $\\alpha_j \\to \\infty$ whenever a predictor fails to pay for its Occam volume penalty. That collapses prior variance $\\alpha_j^{-1} \\to 0$ and pins posterior mean $\\mu_j \\to 0$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'hessian-tilt': {
+    label: 'Curvature Matrix (Ellipse Tilt)',
+    tip: 'The Hessian $H$ encodes feature correlation $r$, tilting the squared-error ellipses so expanding contours strike an $L_1$ axis corner much more easily.',
+    color: 'amber',
+  },
+  'budget-radius': {
+    label: 'Norm Budget Radius',
+    tip: 'Hard fence limiting coefficient size around the origin; by Lagrange duality, tightening $t$ is strictly equivalent to increasing the penalty weight $\\lambda$.',
+    color: 'purple',
+  },
+  'ridge-shrink': {
+    label: 'Ridge L₂ Proportional Shrinkage',
+    tip: 'Smooth Gaussian prior scales coefficients proportionally by $1/(1+\\lambda)$ along a round $L_2$ ball, calming variance without ever snapping weights to exact zero.',
+    color: 'blue',
+  },
+  'soft-threshold': {
+    label: 'Lasso Soft-Thresholding',
+    tip: 'A spiky Laplace prior and pointy $L_1$ diamond carve out a flat zero dead-zone, snapping estimates with $|\\hat{\\beta}_{\\mathrm{OLS}}| \\le \\lambda$ to exact zero.',
+    color: 'teal',
+  },
+  'penalty-lambda': {
+    label: 'Penalty Strength & Dead-Zone',
+    tip: 'Controls both the width of Lasso’s zero dead-zone $[-\\lambda, +\\lambda]$ and how strongly Ridge pulls every weight toward zero along the path.',
+    color: 'crimson',
+  },
+  'eff-params': {
+    label: 'Effective Parameter Count',
+    tip: 'Measures how strongly feature $j$ is pinned by data ($\\gamma_j \\approx 1$) rather than its Gaussian prior ($\\gamma_j \\approx 0$); summing counts active degrees of freedom.',
+    color: 'teal',
+  },
+  'ard-precision': {
+    label: 'Per-Feature Prior Precision',
+    tip: 'Self-pruning feedback loop: when a noise feature’s posterior mean $\\mu_j$ shrinks toward zero, $\\alpha_j$ explodes to $\\infty$ and crushes its prior variance away.',
+    color: 'crimson',
+  },
+};
+
+const GEO_HL_KEYS = new Set(['hessian-tilt', 'budget-radius', 'ridge-shrink', 'soft-threshold']);
+const RP_HL_KEYS = new Set(['ridge-shrink', 'soft-threshold', 'penalty-lambda']);
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -324,8 +371,20 @@ export function mountToys(root: HTMLElement): () => void {
 
       ctx.fillStyle = rgba(T.surface, 0.55);
       ctx.fillRect(box.x, box.y, box.w, box.h);
-      ctx.strokeStyle = rgba(T.border, 0.9);
-      ctx.lineWidth = 1;
+      const hlGeo = activeHl !== null && GEO_HL_KEYS.has(activeHl);
+      const hlHess = activeHl === 'hessian-tilt';
+      const hlBudget = activeHl === 'budget-radius';
+      const hlRidge = activeHl === 'ridge-shrink';
+      const hlLasso = activeHl === 'soft-threshold';
+      const focusPanel = (!isLasso && hlRidge) || (isLasso && hlLasso);
+      const focusShape = focusPanel || hlBudget;
+      const dimShape = hlGeo && !focusShape;
+      ctx.strokeStyle = focusPanel
+        ? isLasso
+          ? rgba(T.teal, 0.92)
+          : rgba(T.blue, 0.92)
+        : rgba(T.border, 0.9);
+      ctx.lineWidth = focusPanel ? 1.8 : 1;
       ctx.strokeRect(box.x, box.y, box.w, box.h);
 
       ctx.fillStyle = rgba(T.muted, 1);
@@ -352,10 +411,17 @@ export function mountToys(root: HTMLElement): () => void {
       if (!isLasso) {
         ctx.beginPath();
         ctx.arc(cx, cy, t * scale, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(T.blue, 0.2);
+        ctx.fillStyle = rgba(T.blue, focusShape ? 0.3 : dimShape ? 0.08 : 0.2);
         ctx.fill();
-        ctx.strokeStyle = rgba(T.blue, 0.95);
-        ctx.lineWidth = 2.2;
+        if (focusShape) {
+          ctx.strokeStyle = hlBudget
+            ? rgba(T.purple, T.dark ? 0.38 : 0.28)
+            : rgba(T.blue, T.dark ? 0.34 : 0.24);
+          ctx.lineWidth = 10;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(T.blue, dimShape ? 0.34 : 0.98);
+        ctx.lineWidth = focusShape ? 3.2 : dimShape ? 1.6 : 2.2;
         ctx.stroke();
       } else {
         ctx.beginPath();
@@ -364,11 +430,45 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(toX(-t), cy);
         ctx.lineTo(cx, toY(-t));
         ctx.closePath();
-        ctx.fillStyle = rgba(T.teal, 0.22);
+        ctx.fillStyle = rgba(T.teal, focusShape ? 0.32 : dimShape ? 0.08 : 0.22);
         ctx.fill();
-        ctx.strokeStyle = rgba(T.teal, 0.95);
-        ctx.lineWidth = 2.2;
+        if (focusShape) {
+          ctx.strokeStyle = hlBudget
+            ? rgba(T.purple, T.dark ? 0.38 : 0.28)
+            : rgba(T.teal, T.dark ? 0.36 : 0.26);
+          ctx.lineWidth = 10;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(T.teal, dimShape ? 0.34 : 0.98);
+        ctx.lineWidth = focusShape ? 3.2 : dimShape ? 1.6 : 2.2;
         ctx.stroke();
+      }
+
+      // Purple budget radius spotlight vector (origin to (t, 0))
+      if (hlBudget) {
+        const tx = toX(t);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(tx, cy);
+        ctx.strokeStyle = rgba(T.purple, T.dark ? 0.34 : 0.24);
+        ctx.lineWidth = 8;
+        ctx.stroke();
+        ctx.strokeStyle = rgba(T.purple, 0.98);
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.fillStyle = rgba(T.purple, 1);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+        ctx.arc(tx, cy, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        drawTextPill(
+          ctx,
+          [{ text: `t = ${t.toFixed(2)}`, color: rgba(T.purple, 1) }],
+          (cx + tx) / 2,
+          cy + 7,
+          rgba(T.bg, 0.9),
+          'center',
+        );
       }
 
       // Expanding loss contours
@@ -378,14 +478,24 @@ export function mountToys(root: HTMLElement): () => void {
         if (qSol < 1e-4) continue;
         traceQuadEllipse(ctx, bOls, r, qSol * m, toX, toY);
         const isKiss = m === 1.0;
+        if (isKiss && hlHess) {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = rgba(T.amber, T.dark ? 0.34 : 0.25);
+          ctx.lineWidth = 10;
+          ctx.stroke();
+        }
         ctx.setLineDash(isKiss ? [] : [4, 4]);
-        ctx.strokeStyle = isKiss ? rgba(T.amber, 0.98) : rgba(T.amber, 0.36);
-        ctx.lineWidth = isKiss ? 2.2 : 1.2;
+        const ellAlpha = hlHess ? (isKiss ? 1.0 : 0.65) : hlGeo ? (isKiss ? 0.42 : 0.16) : isKiss ? 0.98 : 0.36;
+        ctx.strokeStyle = rgba(T.amber, ellAlpha);
+        ctx.lineWidth = isKiss ? (hlHess ? 3.2 : 2.2) : hlHess ? 1.8 : 1.2;
         ctx.stroke();
       }
       ctx.setLineDash([]);
 
       // OLS center (draggable) with affordance ring
+      const olsDim = hlGeo && !hlHess;
+      ctx.save();
+      if (olsDim) ctx.globalAlpha = 0.45;
       ctx.setLineDash([2, 2]);
       ctx.strokeStyle = rgba(T.crimson, 0.55);
       ctx.lineWidth = 1.2;
@@ -408,10 +518,13 @@ export function mountToys(root: HTMLElement): () => void {
       const olsPy = toY(bOls[1]);
       ctx.textAlign = bOls[0] > 1.2 ? 'right' : 'left';
       ctx.fillText('OLS (drag)', olsPx + (bOls[0] > 1.2 ? -12 : 12), olsPy + (bOls[1] > 1.8 ? 14 : -9));
+      ctx.restore();
 
       // Solution point + outward normal / Lasso normal-cone wedge
       const sol = isLasso ? bLasso : bRidge;
       const onBound = qSol > 1e-4;
+      ctx.save();
+      if (dimShape) ctx.globalAlpha = 0.4;
       if (onBound) {
         const sx = toX(sol[0]);
         const sy = toY(sol[1]);
@@ -427,17 +540,17 @@ export function mountToys(root: HTMLElement): () => void {
           ctx.moveTo(sx, sy);
           ctx.arc(sx, sy, 34, ang - Math.PI / 4, ang + Math.PI / 4);
           ctx.closePath();
-          ctx.fillStyle = rgba(T.teal, 0.22);
+          ctx.fillStyle = rgba(T.teal, focusPanel ? 0.34 : 0.22);
           ctx.fill();
-          ctx.strokeStyle = rgba(T.teal, 0.65);
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = rgba(T.teal, focusPanel ? 0.95 : 0.65);
+          ctx.lineWidth = focusPanel ? 2.0 : 1.2;
           ctx.stroke();
         } else {
           // Smooth outward normal ray (unique tangent direction)
           const nx = isLasso ? (sol[0] >= 0 ? 1 : -1) * Math.SQRT1_2 : sol[0] / Math.max(t, 1e-6);
           const ny = isLasso ? (sol[1] >= 0 ? 1 : -1) * Math.SQRT1_2 : sol[1] / Math.max(t, 1e-6);
-          ctx.strokeStyle = isLasso ? rgba(T.teal, 0.85) : rgba(T.blue, 0.85);
-          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = isLasso ? rgba(T.teal, 0.9) : rgba(T.blue, 0.9);
+          ctx.lineWidth = focusPanel ? 2.8 : 1.8;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
           ctx.lineTo(sx + nx * 28, sy - ny * 28);
@@ -452,13 +565,22 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.stroke();
       }
 
+      if (focusPanel) {
+        ctx.fillStyle = isLasso
+          ? rgba(T.teal, T.dark ? 0.34 : 0.26)
+          : rgba(T.blue, T.dark ? 0.34 : 0.26);
+        ctx.beginPath();
+        ctx.arc(toX(sol[0]), toY(sol[1]), 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = isLasso ? rgba(T.teal, 1) : rgba(T.blue, 1);
       ctx.beginPath();
-      ctx.arc(toX(sol[0]), toY(sol[1]), 6, 0, Math.PI * 2);
+      ctx.arc(toX(sol[0]), toY(sol[1]), focusPanel ? 7.2 : 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.restore();
 
       ctx.restore();
 
@@ -488,7 +610,7 @@ export function mountToys(root: HTMLElement): () => void {
     valRegR.textContent = `${r >= 0 ? '+' : ''}${r.toFixed(2)}`;
     regGeoReadout.textContent = `OLS=(${b1.toFixed(2)}, ${b2.toFixed(2)}) · Ridge=(${bRidge[0].toFixed(3)}, ${bRidge[1].toFixed(3)}) Q=${qRidge.toFixed(2)} · Lasso=(${bLasso[0].toFixed(3)}, ${bLasso[1].toFixed(3)}) Q=${qLasso.toFixed(2)}`;
     regGeoEq.innerHTML = renderInlineMath(
-      `\\hat{\\boldsymbol{\\beta}}_{\\mathrm{Ridge}} = (${bRidge[0].toFixed(3)},\\; ${bRidge[1].toFixed(3)}), \\qquad \\hat{\\boldsymbol{\\beta}}_{\\mathrm{Lasso}} = (${bLasso[0].toFixed(3)},\\; ${bLasso[1].toFixed(3)})`,
+      `\\hl{ridge-shrink}{blue}{\\hat{\\boldsymbol{\\beta}}_{\\mathrm{Ridge}}} = (${bRidge[0].toFixed(3)},\\; ${bRidge[1].toFixed(3)}), \\qquad \\hl{soft-threshold}{teal}{\\hat{\\boldsymbol{\\beta}}_{\\mathrm{Lasso}}} = (${bLasso[0].toFixed(3)},\\; ${bLasso[1].toFixed(3)})`,
     );
   }
 
@@ -676,8 +798,11 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Gaussian prior p(b) ~ exp(-b^2 / 2)
-    ctx.strokeStyle = rgba(T.blue, 0.92);
-    ctx.lineWidth = 1.8;
+    const hlRidge = activeHl === 'ridge-shrink';
+    const hlLasso = activeHl === 'soft-threshold';
+    const hlLam = activeHl === 'penalty-lambda';
+    const hlRp = activeHl !== null && RP_HL_KEYS.has(activeHl);
+
     ctx.beginPath();
     for (let i = 0; i <= 80; i++) {
       const z = -spanX + (i / 80) * (2 * spanX);
@@ -685,11 +810,16 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(toLX(z), yv);
       else ctx.lineTo(toLX(z), yv);
     }
+    if (hlRidge) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.34 : 0.25);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlRidge ? 1 : hlRp ? 0.25 : 0.92);
+    ctx.lineWidth = hlRidge ? 2.9 : 1.8;
     ctx.stroke();
 
     // Laplace prior p(b) ~ exp(-|b|) (sharp cusp at 0)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.0;
     ctx.beginPath();
     for (let i = 0; i <= 80; i++) {
       const z = -spanX + (i / 80) * (2 * spanX);
@@ -697,24 +827,46 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(toLX(z), yv);
       else ctx.lineTo(toLX(z), yv);
     }
+    if (hlLasso) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.36 : 0.26);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlLasso ? 1 : hlRp ? 0.25 : 0.98);
+    ctx.lineWidth = hlLasso ? 3.1 : 2.0;
     ctx.stroke();
 
     ctx.font = '600 10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.fillStyle = rgba(T.blue, hlRidge ? 1 : hlRp ? 0.32 : 0.95);
     ctx.fillText('Gaussian bell', lBox.x + 8, lBox.y + 13);
     ctx.textAlign = 'right';
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillStyle = rgba(T.teal, hlLasso ? 1 : hlRp ? 0.32 : 1);
     ctx.fillText('Laplace cusp', lBox.x + lBox.w - 8, lBox.y + 13);
 
     // Dead-zone [-lam, +lam]
-    ctx.fillStyle = rgba(T.teal, 0.14);
-    ctx.fillRect(
-      toLX(-Math.min(lam, spanX)),
-      shrinkTop,
-      toLX(Math.min(lam, spanX)) - toLX(-Math.min(lam, spanX)),
-      shrinkH,
-    );
+    const dzL = toLX(-Math.min(lam, spanX));
+    const dzR = toLX(Math.min(lam, spanX));
+    ctx.fillStyle = hlLam
+      ? rgba(T.crimson, T.dark ? 0.16 : 0.12)
+      : rgba(T.teal, hlLasso ? (T.dark ? 0.26 : 0.22) : hlRidge ? 0.05 : 0.14);
+    ctx.fillRect(dzL, shrinkTop, dzR - dzL, shrinkH);
+    if (hlLam && lam > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(dzL, shrinkTop);
+      ctx.lineTo(dzL, lBox.y + lBox.h);
+      ctx.moveTo(dzR, shrinkTop);
+      ctx.lineTo(dzR, lBox.y + lBox.h);
+      ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.32 : 0.22);
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.crimson, 0.98);
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.strokeStyle = rgba(T.border, 1);
     ctx.beginPath();
@@ -726,7 +878,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // 45-degree OLS reference
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.muted, 0.55);
+    ctx.strokeStyle = rgba(T.muted, hlRp ? 0.26 : 0.55);
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(toLX(-spanX), toLY(-spanX));
@@ -735,8 +887,6 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Ridge curve
-    ctx.strokeStyle = rgba(T.blue, 0.92);
-    ctx.lineWidth = 2.1;
     ctx.beginPath();
     for (let i = 0; i <= 80; i++) {
       const z = -spanX + (i / 80) * (2 * spanX);
@@ -745,11 +895,16 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlRidge) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.32 : 0.24);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlRidge ? 1 : hlRp ? 0.26 : 0.92);
+    ctx.lineWidth = hlRidge ? 3.2 : 2.1;
     ctx.stroke();
 
     // Lasso soft-threshold curve
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const z = -spanX + (i / 120) * (2 * spanX);
@@ -758,6 +913,13 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlLasso) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.34 : 0.26);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlLasso ? 1 : hlRp ? 0.26 : 0.98);
+    ctx.lineWidth = hlLasso ? 3.4 : 2.4;
     ctx.stroke();
 
     drawTextPill(
@@ -817,12 +979,11 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(rBox.x + rBox.w, toRY(0));
     ctx.stroke();
 
-    const drawFeaturePaths = (grid: number[][], dashed: boolean, alpha: number) => {
+    const drawFeaturePaths = (grid: number[][], dashed: boolean, alpha: number, halo = false) => {
       ctx.setLineDash(dashed ? [4, 4] : []);
       for (let j = 0; j < RP_P; j++) {
         const isSignal = j < 2;
-        ctx.strokeStyle = isSignal ? rgba(j === 0 ? T.teal : T.blue, alpha) : rgba(T.amber, alpha * 0.85);
-        ctx.lineWidth = isSignal ? 2.3 : 1.7;
+        const rgb = isSignal ? (j === 0 ? T.teal : T.blue) : T.amber;
         ctx.beginPath();
         for (let k = 0; k < gridN; k++) {
           const px = toRX(lams[k]);
@@ -830,16 +991,27 @@ export function mountToys(root: HTMLElement): () => void {
           if (k === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
+        if (halo && isSignal) {
+          ctx.strokeStyle = rgba(rgb, T.dark ? 0.3 : 0.22);
+          ctx.lineWidth = 8;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = isSignal ? rgba(rgb, alpha) : rgba(rgb, alpha * 0.85);
+        ctx.lineWidth = halo ? (isSignal ? 3.2 : 2.3) : isSignal ? 2.3 : 1.7;
         ctx.stroke();
       }
       ctx.setLineDash([]);
     };
 
-    if (mode === 'lasso') drawFeaturePaths(lassoGrid, false, 0.95);
-    else if (mode === 'ridge') drawFeaturePaths(ridgeGrid, false, 0.95);
-    else {
-      drawFeaturePaths(ridgeGrid, true, 0.65);
-      drawFeaturePaths(lassoGrid, false, 0.95);
+    if (mode === 'lasso') {
+      drawFeaturePaths(lassoGrid, false, hlLasso ? 1.0 : hlRp ? 0.45 : 0.95, hlLasso);
+      if (hlRidge) drawFeaturePaths(ridgeGrid, true, 0.72, false);
+    } else if (mode === 'ridge') {
+      drawFeaturePaths(ridgeGrid, false, hlRidge ? 1.0 : hlRp ? 0.45 : 0.95, hlRidge);
+      if (hlLasso) drawFeaturePaths(lassoGrid, true, 0.72, false);
+    } else {
+      drawFeaturePaths(ridgeGrid, true, hlRidge ? 1.0 : hlRp ? 0.28 : 0.65, hlRidge);
+      drawFeaturePaths(lassoGrid, false, hlLasso ? 1.0 : hlRp ? 0.28 : 0.95, hlLasso);
     }
 
     // Label true signal lines x1, x2 at lambda = 0
@@ -852,20 +1024,32 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Active lambda cursor
     const cxL = toRX(lam);
-    ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = rgba(T.crimson, 0.88);
-    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(cxL, rBox.y + 6);
     ctx.lineTo(cxL, rBox.y + rBox.h - 6);
+    if (hlLam) {
+      ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.34 : 0.24);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = rgba(T.crimson, hlLam ? 1 : hlRp ? 0.45 : 0.88);
+    ctx.lineWidth = hlLam ? 2.8 : 1.8;
     ctx.stroke();
     ctx.setLineDash([]);
 
     const curVec = mode === 'ridge' ? curRidge : curLasso;
     for (let j = 0; j < RP_P; j++) {
+      const dotY = toRY(clamp(curVec[j], -2.2, 2.2));
+      if (hlLam) {
+        ctx.fillStyle = rgba(T.crimson, T.dark ? 0.34 : 0.25);
+        ctx.beginPath();
+        ctx.arc(cxL, dotY, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = j < 2 ? rgba(j === 0 ? T.teal : T.blue, 1) : rgba(T.amber, 1);
       ctx.beginPath();
-      ctx.arc(cxL, toRY(clamp(curVec[j], -2.2, 2.2)), 4.0, 0, Math.PI * 2);
+      ctx.arc(cxL, dotY, hlLam ? 4.8 : 4.0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -894,7 +1078,7 @@ export function mountToys(root: HTMLElement): () => void {
     valRpSig.textContent = sig.toFixed(2);
     rpReadout.textContent = `λ=${lam.toFixed(2)} · Lasso=(${curLasso.map((v) => v.toFixed(2)).join(', ')}) [${activeLasso}/5 active] · Ridge=[5/5 active]`;
     rpEq.innerHTML = renderInlineMath(
-      `\\lambda = ${lam.toFixed(2)}:\\quad \\text{Lasso nonzero} = ${activeLasso}/5, \\qquad \\text{Ridge} = (${curRidge[0].toFixed(2)},\\, ${curRidge[1].toFixed(2)},\\, ${curRidge[2].toFixed(2)},\\, ${curRidge[3].toFixed(2)},\\, ${curRidge[4].toFixed(2)})`,
+      `\\hl{penalty-lambda}{crimson}{\\lambda = ${lam.toFixed(2)}}:\\quad \\hl{soft-threshold}{teal}{\\text{Lasso nonzero} = ${activeLasso}/5}, \\qquad \\hl{ridge-shrink}{blue}{\\text{Ridge}} = (${curRidge[0].toFixed(2)},\\, ${curRidge[1].toFixed(2)},\\, ${curRidge[2].toFixed(2)},\\, ${curRidge[3].toFixed(2)},\\, ${curRidge[4].toFixed(2)})`,
     );
   }
 
@@ -1114,8 +1298,11 @@ export function mountToys(root: HTMLElement): () => void {
     const toMseY = (v: number) => lBox.y + lBox.h - 24 - ((v - mseMin) / mseSpan) * (lBox.h - 46);
 
     // Oracle MSE curve (dashed amber)
+    const hlGam = activeHl === 'eff-params';
+    const hlAlpha = activeHl === 'ard-precision';
+
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
+    ctx.strokeStyle = rgba(T.amber, hlGam || hlAlpha ? 0.35 : 0.95);
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let k = 0; k < nLam; k++) {
@@ -1128,8 +1315,6 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Log-evidence curve (solid teal)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let k = 0; k < nLam; k++) {
       const px = toLX(logLams[k]);
@@ -1137,18 +1322,31 @@ export function mountToys(root: HTMLElement): () => void {
       if (k === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlGam) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.34 : 0.25);
+      ctx.lineWidth = 9;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlGam ? 1 : hlAlpha ? 0.42 : 0.98);
+    ctx.lineWidth = hlGam ? 3.2 : 2.4;
     ctx.stroke();
 
     // Peak markers
-    ctx.fillStyle = rgba(T.teal, 1);
+    if (hlGam) {
+      ctx.fillStyle = rgba(T.teal, T.dark ? 0.34 : 0.26);
+      ctx.beginPath();
+      ctx.arc(toLX(logLams[iEv]), toEvY(logEvs[iEv]), 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.teal, hlAlpha ? 0.42 : 1);
     ctx.beginPath();
-    ctx.arc(toLX(logLams[iEv]), toEvY(logEvs[iEv]), 5.2, 0, Math.PI * 2);
+    ctx.arc(toLX(logLams[iEv]), toEvY(logEvs[iEv]), hlGam ? 6.4 : 5.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.amber, 1);
+    ctx.fillStyle = rgba(T.amber, hlGam || hlAlpha ? 0.35 : 1);
     ctx.beginPath();
     ctx.arc(toLX(logLams[iMse]), toMseY(expMses[iMse]), 4.6, 0, Math.PI * 2);
     ctx.fill();
@@ -1217,15 +1415,30 @@ export function mountToys(root: HTMLElement): () => void {
       // OLS bar
       const oTop = Math.min(zeroY, toBY(wOls[j]));
       const oH = Math.abs(toBY(wOls[j]) - zeroY);
-      ctx.fillStyle = rgba(T.muted, 0.42);
+      ctx.fillStyle = rgba(T.muted, hlGam || hlAlpha ? 0.18 : 0.42);
       ctx.fillRect(cx - barW - 1, oTop, barW, Math.max(1, oH));
 
       // ARD bar
       const isTrue = Math.abs(wTrue[j]) > 1e-4;
+      const pruned = Math.abs(mu[j]) < 0.005;
       const aTop = Math.min(zeroY, toBY(mu[j]));
-      const aH = Math.abs(toBY(mu[j]) - zeroY);
-      ctx.fillStyle = isTrue ? rgba(T.teal, 0.92) : rgba(T.crimson, 0.85);
-      ctx.fillRect(cx + 1, aTop, barW, Math.max(1.5, aH));
+      const aH = Math.max(1.5, Math.abs(toBY(mu[j]) - zeroY));
+      if (hlGam && !pruned) {
+        ctx.fillStyle = rgba(T.teal, T.dark ? 0.28 : 0.22);
+        ctx.fillRect(cx - 2, aTop - 3, barW + 6, aH + 6);
+      }
+      if (hlAlpha && !isTrue) {
+        const hTop = pruned ? zeroY - 5 : aTop - 3;
+        const hH = pruned ? 10 : aH + 6;
+        ctx.fillStyle = rgba(T.crimson, T.dark ? 0.3 : 0.22);
+        ctx.fillRect(cx - 2, hTop, barW + 6, hH);
+        ctx.strokeStyle = rgba(T.crimson, 0.95);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(cx - 1, hTop + 1, barW + 4, hH - 2);
+      }
+      const barAlpha = hlGam ? (pruned ? 0.25 : 1.0) : hlAlpha ? (isTrue ? 0.32 : 1.0) : 0.9;
+      ctx.fillStyle = isTrue ? rgba(T.teal, barAlpha) : rgba(T.crimson, barAlpha);
+      ctx.fillRect(cx + 1, aTop, barW, hlAlpha && !isTrue && pruned ? 3.5 : aH);
 
       // Feature label & pruned badge
       ctx.fillStyle = rgba(T.subtle, 1);
@@ -1237,7 +1450,7 @@ export function mountToys(root: HTMLElement): () => void {
       if (isTrue) {
         const ty = toBY(wTrue[j]);
         ctx.setLineDash([3, 2]);
-        ctx.strokeStyle = rgba(T.fg, 0.82);
+        ctx.strokeStyle = rgba(T.fg, hlAlpha ? 0.35 : 0.82);
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(cx - barW - 3, ty);
@@ -1246,10 +1459,33 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.setLineDash([]);
       }
 
-      const pruned = Math.abs(mu[j]) < 0.005;
-      ctx.fillStyle = pruned ? rgba(T.muted, 0.9) : rgba(T.teal, 1);
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
-      ctx.fillText(pruned ? '0' : `γ=${gam[j].toFixed(1)}`, cx, rBox.y + 18);
+      if (hlGam && !pruned) {
+        drawTextPill(
+          ctx,
+          [{ text: `γ=${gam[j].toFixed(1)}`, color: rgba(T.teal, 1) }],
+          cx,
+          rBox.y + 6,
+          rgba(T.teal, T.dark ? 0.22 : 0.14),
+          'center',
+          12,
+        );
+      } else if (hlAlpha && !isTrue && pruned) {
+        drawTextPill(
+          ctx,
+          [{ text: 'α→∞', color: rgba(T.crimson, 1) }],
+          cx,
+          rBox.y + 6,
+          rgba(T.crimson, T.dark ? 0.24 : 0.14),
+          'center',
+          12,
+        );
+      } else {
+        ctx.fillStyle = pruned
+          ? rgba(T.muted, hlGam ? 0.35 : 0.9)
+          : rgba(T.teal, hlAlpha ? 0.35 : 1);
+        ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
+        ctx.fillText(pruned ? '0' : `γ=${gam[j].toFixed(1)}`, cx, rBox.y + 18);
+      }
     }
 
     drawTextPill(
@@ -1266,7 +1502,7 @@ export function mountToys(root: HTMLElement): () => void {
     valArdSig.textContent = sig.toFixed(2);
     ardReadout.textContent = `Evidence λ*=${lamStar.toFixed(2)} (γ=${gammaIso.toFixed(2)}) · ARD iter=${ardState.iter}: ${activeArd}/6 active, Σγ=${sumGam.toFixed(2)}`;
     ardEq.innerHTML = renderInlineMath(
-      `\\lambda^* = ${lamStar.toFixed(2)}, \\qquad \\sum_j \\gamma_j = ${sumGam.toFixed(2)}, \\qquad \\boldsymbol{\\mu}_{\\mathrm{ARD}} = (${mu.map((v) => (Math.abs(v) < 0.005 ? '0' : v.toFixed(2))).join(',\\, ')})`,
+      `\\lambda^* = ${lamStar.toFixed(2)}, \\qquad \\hl{eff-params}{teal}{\\sum_j \\gamma_j} = ${sumGam.toFixed(2)}, \\qquad \\boldsymbol{\\mu}_{\\mathrm{ARD}} = (${mu.map((v) => (Math.abs(v) < 0.005 ? '0' : v.toFixed(2))).join(',\\, ')})`,
     );
   }
 
@@ -1326,6 +1562,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawGeo();
+    drawPaths();
+    drawArd();
+  });
   let lastW = Math.max(260, Math.floor(geoCanvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1345,6 +1587,7 @@ export function mountToys(root: HTMLElement): () => void {
     geoCanvas.removeEventListener('pointermove', onGeoMove);
     geoCanvas.removeEventListener('pointerup', onGeoUp);
     geoCanvas.removeEventListener('pointercancel', onGeoUp);
+    offMathHl();
     offTheme();
     offResize();
   };

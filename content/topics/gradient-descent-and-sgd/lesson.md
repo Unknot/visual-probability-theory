@@ -32,7 +32,7 @@
         aria-label="Dual panel showing elliptical 2D loss contours with a draggable starting marble, vanilla gradient descent zig-zag path, and smooth momentum path on the left, paired with log-loss convergence curves and a stability limit badge on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-val-gd" style="height:2px;border-top:2px dashed;background:none;"></span>Vanilla GD (zig-zag)</span>
-        <span class="legend-item"><span class="swatch" id="sw-val-mom"></span>Momentum GD (heavy marble)</span>
+        <span class="legend-item" data-hl="momentum-term"><span class="swatch" id="sw-val-mom"></span>Momentum GD (heavy marble)</span>
         <span class="legend-item"><span class="swatch" id="sw-val-opt"></span>Global minimum $\theta^* = (0, 0)$</span>
       </div>
     </div>
@@ -52,14 +52,14 @@
         </div>
         <input id="sl-val-eta" type="range" min="0.02" max="0.45" step="0.01" value="0.09" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="momentum-term">
         <div class="control-label">
           <span>Momentum friction $\mu$ (heavy marble)</span>
           <span class="control-val" id="val-val-mu">&mu; = 0.65</span>
         </div>
         <input id="sl-val-mu" type="range" min="0.00" max="0.95" step="0.05" value="0.65" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="stability-limit">
         <div class="control-label">
           <span>Canyon squeeze $\kappa$ (condition number)</span>
           <span class="control-val" id="val-val-k">&kappa; = 16</span>
@@ -70,7 +70,7 @@
     <div class="eq-bridge" id="val-eq"></div>
   </div>
 
-  $$\mathbf{v}_{t+1} \;=\; \mu\,\mathbf{v}_t + \nabla \mathcal{L}(\theta_t), \qquad \theta_{t+1} \;=\; \theta_t - \eta\,\mathbf{v}_{t+1}, \qquad \eta_{\max}^{\mathrm{GD}} \;=\; \frac{2}{\kappa}$$
+  $$\mathbf{v}_{t+1} \;=\; \hl{momentum-term}{teal}{\mu\,\mathbf{v}_t} + \nabla \mathcal{L}(\theta_t), \qquad \theta_{t+1} \;=\; \theta_t - \eta\,\mathbf{v}_{t+1}, \qquad \eta_{\max}^{\mathrm{GD}} \;=\; \hl{stability-limit}{crimson}{\frac{2}{\kappa}}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Momentum Cancels Zig-Zags &amp; Accelerates Along the Floor</span>
@@ -154,9 +154,9 @@ print(f"L_gd={L(t_gd):.5f}  L_mom={L(t_m):.6f}  L_blowup={L(t_bad):.0f}")</code>
       <canvas id="canvas-sgd" class="viz-canvas" style="height: 335px;"
         aria-label="Dual panel showing a 2D quadratic bowl with full-batch GD path, noisy mini-batch SGD trajectory, and late-step noise cloud dots on the left, paired with a 1 over square-root B gradient standard error curve and distance-to-optimum trace on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-sgd-full" style="height:2px;border-top:2px dashed;background:none;"></span>Full-batch GD ($B = 64$)</span>
+        <span class="legend-item" data-hl="unbiased-gradient"><span class="swatch" id="sw-sgd-full" style="height:2px;border-top:2px dashed;background:none;"></span>Full-batch GD ($B = 64$)</span>
         <span class="legend-item"><span class="swatch" id="sw-sgd-mini"></span>Mini-batch SGD path</span>
-        <span class="legend-item"><span class="swatch" id="sw-sgd-cloud"></span>Late-step noise cloud ($t = 30\text{–}60$)</span>
+        <span class="legend-item" data-hl="noise-cloud-se"><span class="swatch" id="sw-sgd-cloud"></span>Late-step noise cloud ($t = 30\text{–}60$)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -166,7 +166,7 @@ print(f"L_gd={L(t_gd):.5f}  L_mom={L(t_m):.6f}  L_blowup={L(t_bad):.0f}")</code>
       <div class="viz-readout" id="sgd-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="sqrt-batch-law">
         <div class="control-label">
           <span>Mini-batch size $B$ ($N = 64$ total)</span>
           <span class="control-val" id="val-sgd-b">B = 4</span>
@@ -184,7 +184,7 @@ print(f"L_gd={L(t_gd):.5f}  L_mom={L(t_m):.6f}  L_blowup={L(t_bad):.0f}")</code>
     <div class="eq-bridge" id="sgd-eq"></div>
   </div>
 
-  $$\mathrm{SE}\!\bigl(\nabla \hat{\mathcal{L}}_{\mathcal{B}}\bigr) \;=\; \sigma_{\mathrm{grad}}\,\sqrt{\frac{N - B}{(N - 1)\,B}} \;\propto\; \frac{1}{\sqrt{B}}, \qquad \mathbb{E}\bigl[\nabla \hat{\mathcal{L}}_{\mathcal{B}}(\theta)\bigr] \;=\; \nabla \mathcal{L}(\theta)$$
+  $$\hl{noise-cloud-se}{teal}{\mathrm{SE}\!\bigl(\nabla \hat{\mathcal{L}}_{\mathcal{B}}\bigr)} \;=\; \sigma_{\mathrm{grad}}\,\hl{sqrt-batch-law}{purple}{\sqrt{\frac{N - B}{(N - 1)\,B}}} \;\propto\; \frac{1}{\sqrt{B}}, \qquad \hl{unbiased-gradient}{blue}{\mathbb{E}\bigl[\nabla \hat{\mathcal{L}}_{\mathcal{B}}(\theta)\bigr]} \;=\; \nabla \mathcal{L}(\theta)$$
 
   <div class="aha-box">
     <span class="aha-label">The Square-Root Tax &amp; Why Constant-$\eta$ SGD Never Sits Still</span>
@@ -275,7 +275,7 @@ for B in (1, 4, 16, 64):
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-nc-gd" style="height:2px;border-top:2px dashed;background:none;"></span>Deterministic GD ($\sigma = 0$)</span>
         <span class="legend-item"><span class="swatch" id="sw-nc-sgd"></span>Noisy SGD (exploratory kicks)</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc-stat"></span>Saddle / target basin</span>
+        <span class="legend-item" data-hl="zero-gradient-trap"><span class="swatch" id="sw-nc-stat"></span>Saddle / target basin</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -301,8 +301,8 @@ for B in (1, 4, 16, 64):
   </div>
 
   $$\begin{aligned}
-    \nabla \mathcal{L}(\theta^*) &= \mathbf{0} \quad \text{(does not guarantee a minimum!)} \\
-    f_{\mathrm{saddle}}(x, y) &= 0.45(x^2 - y^2) + 0.06(x^4 + y^4)
+    \hl{zero-gradient-trap}{crimson}{\nabla \mathcal{L}(\theta^*)} &= \mathbf{0} \quad \text{(does not guarantee a minimum!)} \\
+    f_{\mathrm{saddle}}(x, y) &= \hl{saddle-curvature}{teal}{0.45(x^2 - y^2)} + 0.06(x^4 + y^4)
   \end{aligned}$$
 
   <div class="aha-box">

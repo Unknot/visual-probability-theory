@@ -41,11 +41,11 @@
       <canvas id="canvas-boot-urn" class="viz-canvas" style="height: 360px;"
         aria-label="Two-panel bootstrap urn simulation showing 16 observed sample marbles color-coded by resample multiplicity 0x out-of-bag, 1x, 2x, and 3x or more with animated pours into a resample tray on the left, paired with the live bootstrap histogram, observed statistic line, and 95 percent percentile confidence interval on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bt1-0"></span>0&times; out-of-bag</span>
+        <span class="legend-item" data-hl="oob-prob"><span class="swatch" id="sw-bt1-0"></span>0&times; out-of-bag</span>
         <span class="legend-item"><span class="swatch" id="sw-bt1-1"></span>1&times; picked</span>
         <span class="legend-item"><span class="swatch" id="sw-bt1-2"></span>2&times; picked</span>
         <span class="legend-item"><span class="swatch" id="sw-bt1-3"></span>3&times;+ picked</span>
-        <span class="legend-item"><span class="swatch" id="sw-bt1-ci"></span>95% percentile CI</span>
+        <span class="legend-item" data-hl="pct-interval"><span class="swatch" id="sw-bt1-ci"></span>95% percentile CI</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -54,8 +54,8 @@
     <div class="eq-bridge" id="bt1-eq"></div>
   </div>
 
-  $$\hat{\theta}^*_{(b)} = T\bigl(X^*_{(b)}\bigr), \qquad \widehat{\mathrm{SE}}_{\mathrm{boot}} = \sqrt{\frac{1}{B-1}\sum_{b=1}^{B}\bigl(\hat{\theta}^*_{(b)} - \bar{\theta}^*\bigr)^2}$$
-  $$\mathbb{P}(\text{marble } i \text{ omitted}) = \left(1 - \frac{1}{n}\right)^n \longrightarrow e^{-1} \approx 0.368$$
+  $$\hat{\theta}^*_{(b)} = T\bigl(X^*_{(b)}\bigr), \qquad \hl{boot-se}{blue}{\widehat{\mathrm{SE}}_{\mathrm{boot}}} = \sqrt{\frac{1}{B-1}\sum_{b=1}^{B}\bigl(\hat{\theta}^*_{(b)} - \bar{\theta}^*\bigr)^2}$$
+  $$\mathbb{P}(\text{marble } i \text{ omitted}) = \hl{oob-prob}{gold}{\left(1 - \frac{1}{n}\right)^n} \longrightarrow e^{-1} \approx 0.368$$
 
   <div class="aha-box">
     <span class="aha-label">The 63.2% Rule &amp; Free Out-of-Bag Worlds</span>
@@ -141,9 +141,9 @@ print(f"OOB={oob:.4f} | Mean SE={bm.std(ddof=1):.2f} CI={np.quantile(bm,[.025,.9
       <canvas id="canvas-boot-ci" class="viz-canvas" style="height: 360px;"
         aria-label="Two-panel confidence interval comparison showing the empirical bootstrap histogram overlaid with a symmetric Gaussian CLT bell and stacked interval brackets for CLT, Bootstrap Percentile, and BCa on the left, paired with a lower-arm versus upper-arm asymmetry gauge and BCa bias-shift readout on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bt2-clt"></span>Textbook CLT ($\hat{\theta} \pm z_{\alpha/2}\,\widehat{\mathrm{SE}}$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-bt2-pct"></span>Bootstrap Percentile</span>
-        <span class="legend-item"><span class="swatch" id="sw-bt2-bca"></span>BCa (bias &amp; skew adjusted)</span>
+        <span class="legend-item" data-hl="clt-interval"><span class="swatch" id="sw-bt2-clt"></span>Textbook CLT ($\hat{\theta} \pm z_{\alpha/2}\,\widehat{\mathrm{SE}}$)</span>
+        <span class="legend-item" data-hl="pct-interval"><span class="swatch" id="sw-bt2-pct"></span>Bootstrap Percentile</span>
+        <span class="legend-item" data-hl="bca-bias"><span class="swatch" id="sw-bt2-bca"></span>BCa (bias &amp; skew adjusted)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -161,7 +161,7 @@ print(f"OOB={oob:.4f} | Mean SE={bm.std(ddof=1):.2f} CI={np.quantile(bm,[.025,.9
     <div class="eq-bridge" id="bt2-eq"></div>
   </div>
 
-  $$\text{CLT:}\;\hat{\theta} \pm z_{1-\alpha/2}\,\widehat{\mathrm{SE}}, \qquad \text{Pct:}\;\bigl[q^*_{\alpha/2},\;q^*_{1-\alpha/2}\bigr], \qquad z_0 = \Phi^{-1}\!\left(\frac{1}{B}\sum_{b=1}^{B}\mathbf{1}\{\hat{\theta}^*_{(b)} < \hat{\theta}\}\right)$$
+  $$\text{CLT:}\;\hl{clt-interval}{amber}{\hat{\theta} \pm z_{1-\alpha/2}\,\widehat{\mathrm{SE}}}, \qquad \text{Pct:}\;\hl{pct-interval}{teal}{\bigl[q^*_{\alpha/2},\;q^*_{1-\alpha/2}\bigr]}, \qquad \hl{bca-bias}{purple}{z_0} = \Phi^{-1}\!\left(\frac{1}{B}\sum_{b=1}^{B}\mathbf{1}\{\hat{\theta}^*_{(b)} < \hat{\theta}\}\right)$$
 
   <div class="aha-box">
     <span class="aha-label">Shape Adaptation Beats Blind Symmetry (Plus BCa Bias-Correction)</span>
@@ -271,7 +271,7 @@ print(f"CLT=[{xbar-1.96*se:.2f},{xbar+1.96*se:.2f}] Pct={np.quantile(bm,[.025,.9
     <div class="eq-bridge" id="bt3-eq"></div>
   </div>
 
-  $$\mathbb{P}\bigl(M^*_n = M_{\mathrm{obs}}\bigr) = 1 - \left(1 - \frac{1}{n}\right)^n \xrightarrow{n \to \infty} 1 - e^{-1} \approx 63.2\%, \qquad \mathbb{P}\bigl(M^*_n > M_{\mathrm{obs}}\bigr) = 0$$
+  $$\hl{boundary-spike}{crimson}{\mathbb{P}\bigl(M^*_n = M_{\mathrm{obs}}\bigr)} = 1 - \left(1 - \frac{1}{n}\right)^n \xrightarrow{n \to \infty} 1 - e^{-1} \approx 63.2\%, \qquad \hl{dead-zone}{blue}{\mathbb{P}\bigl(M^*_n > M_{\mathrm{obs}}\bigr) = 0}$$
 
   <div class="aha-box">
     <span class="aha-label">Four Zero-Lies Ways Cloning Your Urn Fails</span>
