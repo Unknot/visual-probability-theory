@@ -3,7 +3,7 @@
   "title": "Exponential Families: One Blueprint for Many Shapes",
   "shortTitle": "Exponential Families",
   "category": "distributions-and-stories",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Tilting a base measure with a lever",
   "summary": "See how Normal, Bernoulli, Poisson, Exponential, and Gamma all emerge by exponentially tilting a reference curve with one natural parameter lever—and why Jaynes’ MaxEnt ↔ Exponential Family duality guarantees every exponential family maximizes entropy for fixed expected sufficient statistics $\\mathbb{E}[T(X)]$.",
   "signatureVisual": "Exponential-tilting dial morphing base distributions while keeping log-partition convex and locking onto the MaxEnt shape for pinned $\\mathbb{E}[T(X)]$",
