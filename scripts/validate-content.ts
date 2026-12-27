@@ -1,7 +1,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import katex from 'katex';
-import { extractInlineMathExpressions, extractLessonMathExpressions } from '../src/lib/markdown.ts';
+import {
+  extractInlineMathExpressions,
+  extractLessonMathExpressions,
+  KATEX_MACROS,
+  KATEX_STRICT,
+  KATEX_TRUST,
+} from '../src/lib/markdown.ts';
 
 const ROOT = resolve(process.cwd());
 const CONTENT_DIR = join(ROOT, 'content');
@@ -50,15 +56,29 @@ const NOTATION_RULES: Array<{ name: string; re: RegExp; hint: string }> = [
   },
 ];
 
+const VALID_HL_COLORS = new Set(['blue', 'amber', 'teal', 'crimson', 'purple', 'gold']);
+const HL_MACRO_RE = /\\hl\{([^}]+)\}\{([^}]+)\}/g;
+
 function checkMath(tex: string, displayMode: boolean, location: string): void {
   try {
     katex.renderToString(tex, {
       displayMode,
       throwOnError: true,
-      strict: 'warn',
+      strict: KATEX_STRICT,
+      trust: KATEX_TRUST,
+      macros: KATEX_MACROS,
     });
   } catch (err) {
     errors.push(`${location}: invalid KaTeX "${tex.slice(0, 80)}" — ${(err as Error).message}`);
+  }
+  for (const m of tex.matchAll(HL_MACRO_RE)) {
+    const [, hlId, hlColor] = m;
+    if (!/^[a-z0-9-]+$/.test(hlId)) {
+      errors.push(`${location}: invalid \\hl id "${hlId}" (use lowercase letters, digits, hyphens).`);
+    }
+    if (!VALID_HL_COLORS.has(hlColor)) {
+      errors.push(`${location}: invalid \\hl color "${hlColor}" (expected blue|amber|teal|crimson|purple|gold).`);
+    }
   }
   for (const rule of NOTATION_RULES) {
     if (rule.re.test(tex)) {
@@ -248,6 +268,36 @@ for (const [slug, meta] of topics.entries()) {
     const targetId = selMatch[1] ?? selMatch[2];
     if (!knownIds.has(targetId)) {
       errors.push(`${slug}/toys.ts: queries "#${targetId}" which does not exist in lesson.md (or dynamic template HTML).`);
+    }
+  }
+
+  // 2f-bis. Interactive KaTeX hover-highlight cross-links (\hl{id}{color}{...} and data-hl="id")
+  const hlIds = new Set<string>();
+  for (const m of lessonMd.matchAll(HL_MACRO_RE)) {
+    hlIds.add(m[1]);
+  }
+  for (const m of lessonMd.matchAll(/\bdata-hl="([^"]+)"/g)) {
+    hlIds.add(m[1]);
+  }
+  for (const m of toysTs.matchAll(/\\\\hl\{([^}]+)\}\{([^}]+)\}/g)) {
+    const [, hlId, hlColor] = m;
+    if (!/^[a-z0-9-]+$/.test(hlId)) {
+      errors.push(`${slug}/toys.ts: invalid \\\\hl id "${hlId}".`);
+    }
+    if (!VALID_HL_COLORS.has(hlColor)) {
+      errors.push(`${slug}/toys.ts: invalid \\\\hl color "${hlColor}".`);
+    }
+    hlIds.add(hlId);
+  }
+  if (hlIds.size > 0) {
+    if (!/\bwireMathHighlights\s*\(/.test(toysTs)) {
+      errors.push(`${slug}/toys.ts: uses ${hlIds.size} math highlight id(s), but wireMathHighlights() is not called.`);
+    }
+    for (const id of hlIds) {
+      const keyRe = new RegExp(`['"]${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]\\s*:`);
+      if (!keyRe.test(toysTs)) {
+        errors.push(`${slug}/toys.ts: highlight id "${id}" is referenced in lesson.md/toys.ts but missing from MATH_HIGHLIGHTS definitions.`);
+      }
     }
   }
 

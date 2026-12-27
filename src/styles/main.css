@@ -2224,3 +2224,145 @@ dialog.cmd-palette::backdrop {
     display: none;
   }
 }
+
+/* Interactive KaTeX Hover-Highlight Cross-Links */
+.math-hl {
+  --hl-color: var(--accent);
+  --hl-soft: var(--accent-soft);
+  border-bottom: 1.5px dotted color-mix(in srgb, var(--hl-color) 72%, transparent);
+  border-radius: 3px;
+  padding: 0.04em 0.14em;
+  margin: 0 -0.05em;
+  cursor: help;
+  transition: background 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.math-hl-blue {
+  --hl-color: var(--c-blue);
+  --hl-soft: var(--c-blue-soft);
+}
+.math-hl-amber {
+  --hl-color: var(--c-amber);
+  --hl-soft: var(--c-amber-soft);
+}
+.math-hl-teal {
+  --hl-color: var(--c-teal);
+  --hl-soft: var(--c-teal-soft);
+}
+.math-hl-crimson {
+  --hl-color: var(--c-crimson);
+  --hl-soft: var(--c-crimson-soft);
+}
+.math-hl-purple {
+  --hl-color: var(--c-purple);
+  --hl-soft: var(--c-purple-soft);
+}
+.math-hl-gold {
+  --hl-color: var(--c-gold);
+  --hl-soft: var(--c-gold-soft);
+}
+
+[data-hl].is-hl-active > .math-hl {
+  background: var(--hl-soft);
+  border-bottom-style: solid;
+  border-bottom-color: var(--hl-color);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--hl-color) 52%, transparent);
+}
+
+[data-hl]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.legend-item[data-hl] {
+  cursor: pointer;
+  padding: 0.14rem 0.4rem;
+  margin: -0.14rem -0.4rem;
+  border-radius: 5px;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.legend-item[data-hl]:hover,
+.legend-item[data-hl].is-hl-active {
+  background: var(--accent-soft);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.control-item[data-hl] {
+  border-radius: 6px;
+  padding: 0.2rem 0.35rem;
+  margin: -0.2rem -0.35rem;
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+
+.control-item[data-hl].is-hl-active {
+  background: var(--accent-soft);
+  box-shadow: inset 2.5px 0 0 var(--accent);
+}
+
+.math-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  max-width: min(330px, calc(100vw - 24px));
+  pointer-events: none;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 0.55rem 0.72rem;
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  line-height: 1.48;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.math-tip.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.math-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  margin-bottom: 0.22rem;
+}
+
+.math-tip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.math-tip-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--fg);
+}
+
+.math-tip-body {
+  color: var(--muted);
+}
+
+.math-tip-body .katex {
+  font-size: 0.96em;
+  color: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .math-hl,
+  .legend-item[data-hl],
+  .control-item[data-hl],
+  .math-tip {
+    transition: none;
+  }
+}

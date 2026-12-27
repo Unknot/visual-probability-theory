@@ -273,6 +273,32 @@ async function main(): Promise<void> {
             failures.push(`${r.name}: quiz feedback contains ${quizKatexErr} .katex-error element(s)`);
           }
         }
+        const hlEl = page.locator('#view-lesson .math-display [data-hl]').first();
+        if (await hlEl.count()) {
+          await hlEl.scrollIntoViewIfNeeded();
+          await hlEl.hover();
+          await page.waitForTimeout(80);
+          const tipCheck = await page.evaluate(() => {
+            const tip = document.getElementById('vp-math-tip');
+            return {
+              visible: Boolean(tip?.classList.contains('is-visible')),
+              textLen: tip?.textContent?.trim().length ?? 0,
+              katexErr: tip ? tip.querySelectorAll('.katex-error').length : 0,
+              overflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+            };
+          });
+          if (!tipCheck.visible || tipCheck.textLen === 0) {
+            failures.push(`${r.name}: hovering [data-hl] did not show #vp-math-tip`);
+          }
+          if (tipCheck.katexErr > 0) {
+            failures.push(`${r.name}: #vp-math-tip contains ${tipCheck.katexErr} .katex-error element(s)`);
+          }
+          if (tipCheck.overflow) {
+            failures.push(`${r.name}: horizontal overflow while showing #vp-math-tip`);
+          }
+          await page.mouse.move(0, 0);
+          await page.waitForTimeout(40);
+        }
         const drawer = page.locator('#view-lesson .code-drawer').first();
         if (await drawer.count()) {
           await drawer.locator('> summary').click();

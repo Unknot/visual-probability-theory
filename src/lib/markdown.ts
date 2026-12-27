@@ -6,12 +6,24 @@ const marked = new Marked({
   gfm: true,
 });
 
+export const KATEX_MACROS: Record<string, string> = {
+  '\\hl': '\\htmlData{hl=#1}{\\htmlClass{math-hl math-hl-#2}{#3}}',
+};
+
+export const KATEX_TRUST = (ctx: { command: string }): boolean =>
+  ctx.command === '\\htmlClass' || ctx.command === '\\htmlData';
+
+export const KATEX_STRICT = (errorCode: string): 'ignore' | 'warn' =>
+  errorCode === 'htmlExtension' ? 'ignore' : 'warn';
+
 export function renderInlineMath(tex: string, displayMode = false): string {
   try {
     return katex.renderToString(tex, {
       displayMode,
       throwOnError: false,
       strict: 'ignore',
+      trust: KATEX_TRUST,
+      macros: KATEX_MACROS,
     });
   } catch {
     return tex;
