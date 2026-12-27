@@ -3,7 +3,7 @@
   "title": "Joint, Marginal & Conditional 2D Landscapes",
   "shortTitle": "Joint & Marginal",
   "category": "probability-foundations",
-  "status": "planned",
+  "status": "live",
   "metaphor": "Terrain hill & flashlight shadows",
   "summary": "Lift the flat unit square into a 3D probability hill: shine a flashlight along an axis to read marginal shadows, and slice the terrain with a knife to get conditional curves.",
   "signatureVisual": "Interactive 2D contour heatmap with axis-projection shadows and draggable slice line",
