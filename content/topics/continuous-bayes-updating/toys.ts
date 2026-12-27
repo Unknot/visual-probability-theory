@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 const GRID_N = 240;
 const TH_MIN = 0.002;
@@ -91,8 +96,51 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   b: 'By the Jacobian transform $p(\\phi) = p_\\Sigma(e^\\phi)\\,e^\\phi$, Jaynes’ $1/\\sigma$ cancels $e^\\phi$ to become completely flat on $\\log\\sigma$, while a flat prior on $\\sigma$ gets multiplied by $e^\\phi$ and skews sharply toward large scales.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'prior-density': {
+    label: 'Prior Density',
+    tip: 'Encodes belief before data arrives; setting $p(\\theta) = 0$ triggers Cromwell’s trap because zero times any finite likelihood stays zero forever.',
+    color: 'blue',
+  },
+  'marginal-evidence': {
+    label: 'Evidence Normalizer',
+    tip: 'Averages prior times likelihood over every possible $u$ so dividing rescales the surviving curve back into an area-1 posterior density.',
+    color: 'teal',
+  },
+  'prior-precision': {
+    label: 'Prior Precision',
+    tip: 'Inverse prior variance $\\tau_0 = 1/\\sigma_0^2$; shrinking $\\sigma_0$ inflates this weight so the anchor mass at $\\mu_0$ resists pulling toward new data.',
+    color: 'blue',
+  },
+  'data-precision': {
+    label: 'Data Precision',
+    tip: 'Total information $n/\\sigma^2$ from $n$ noisy measurements; quadrupling $n$ adds $4\\times$ more precision, halving posterior $\\mathrm{SD}$ until data dominates.',
+    color: 'amber',
+  },
+  'posterior-fulcrum': {
+    label: 'Posterior Balance Point',
+    tip: 'Balances the prior mean $\\mu_0$ and sample mean $\\bar{x}$ by their precisions, pulling smoothly from $\\mu_0$ toward $\\bar{x}$ as sample size $n$ grows.',
+    color: 'teal',
+  },
+  'jacobian-factor': {
+    label: 'Jacobian Stretch Factor',
+    tip: 'Conserves probability mass when changing coordinates, warping a flat prior on $\\sigma$ into an exploding $e^\\phi$ cliff on the log-scale axis.',
+    color: 'amber',
+  },
+  'scale-prior': {
+    label: 'Jaynes Scale Prior',
+    tip: 'Cancels the log-scale Jacobian $|d\\sigma/d\\phi| = \\sigma$ so equal probability lands in every doubling octave, invariant to meter-versus-centimeter unit changes.',
+    color: 'teal',
+  },
+};
+
+const BETA_HLS = new Set(['prior-density', 'marginal-evidence']);
+const NORM_HLS = new Set(['prior-precision', 'data-precision', 'posterior-fulcrum']);
+const INV_HLS = new Set(['scale-prior', 'jacobian-factor']);
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -226,16 +274,24 @@ export function mountToys(root: HTMLElement): () => void {
     const toLX = (th: number) => leftBox.x + th * leftBox.w;
     const toLY = (d: number) => leftBox.y + leftBox.h - (d / maxD) * leftBox.h;
 
+    const betaHlActive = activeHl !== null && BETA_HLS.has(activeHl);
+    const hlPrior = activeHl === 'prior-density';
+    const hlEvidence = activeHl === 'marginal-evidence';
+    const priorAlpha = betaHlActive && !hlPrior ? 0.3 : 1;
+    const likAlpha = betaHlActive ? 0.3 : 1;
+    const postAlpha = betaHlActive && !hlEvidence ? 0.32 : 1;
+    const trajAlpha = betaHlActive ? 0.36 : 1;
+
     // Forbidden zone hatching for Cromwell Trap
     if (priorMode === 'cromwell') {
       const xHalf = toLX(0.5);
-      ctx.fillStyle = rgba(T.crimson, 0.1);
+      ctx.fillStyle = rgba(T.crimson, hlPrior ? 0.16 : 0.1);
       ctx.fillRect(xHalf, leftBox.y, leftBox.x + leftBox.w - xHalf, leftBox.h);
       ctx.save();
       ctx.beginPath();
       ctx.rect(xHalf, leftBox.y, leftBox.x + leftBox.w - xHalf, leftBox.h);
       ctx.clip();
-      ctx.strokeStyle = rgba(T.crimson, 0.24);
+      ctx.strokeStyle = rgba(T.crimson, hlPrior ? 0.34 : 0.24);
       ctx.lineWidth = 1.2;
       for (let hx = xHalf - leftBox.h; hx < leftBox.x + leftBox.w + leftBox.h; hx += 12) {
         ctx.beginPath();
@@ -244,8 +300,16 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.stroke();
       }
       ctx.restore();
+      if (hlPrior) {
+        ctx.strokeStyle = rgba(T.crimson, T.dark ? 0.36 : 0.26);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(xHalf, leftBox.y);
+        ctx.lineTo(xHalf, leftBox.y + leftBox.h);
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.crimson, 0.85);
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = hlPrior ? 2.4 : 1.5;
       ctx.beginPath();
       ctx.moveTo(xHalf, leftBox.y);
       ctx.lineTo(xHalf, leftBox.y + leftBox.h);
@@ -292,7 +356,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // 95% credible interval shading under posterior
-    ctx.fillStyle = rgba(T.teal, 0.25);
+    ctx.fillStyle = rgba(T.teal, (hlEvidence ? 0.34 : 0.25) * postAlpha);
     ctx.beginPath();
     let startedCi = false;
     for (let i = 0; i < GRID_N; i++) {
@@ -311,7 +375,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Posterior fill & stroke
-    ctx.fillStyle = rgba(T.teal, 0.14);
+    ctx.fillStyle = rgba(T.teal, (hlEvidence ? 0.24 : 0.14) * postAlpha);
     ctx.beginPath();
     ctx.moveTo(toLX(TH_GRID[0]), toLY(0));
     for (let i = 0; i < GRID_N; i++) ctx.lineTo(toLX(TH_GRID[i]), toLY(post[i]));
@@ -319,8 +383,20 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlEvidence) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.36 : 0.24);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      for (let i = 0; i < GRID_N; i++) {
+        const px = toLX(TH_GRID[i]);
+        const py = toLY(post[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, 0.98 * postAlpha);
+    ctx.lineWidth = hlEvidence ? 3.3 : 2.4;
     ctx.beginPath();
     for (let i = 0; i < GRID_N; i++) {
       const px = toLX(TH_GRID[i]);
@@ -332,9 +408,21 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Prior curve (dashed blue)
     ctx.save();
+    if (hlPrior) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.34 : 0.24);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i < GRID_N; i++) {
+        const px = toLX(TH_GRID[i]);
+        const py = toLY(prior[i]);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.92);
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = rgba(T.blue, 0.92 * priorAlpha);
+    ctx.lineWidth = hlPrior ? 3.1 : 1.8;
     ctx.beginPath();
     for (let i = 0; i < GRID_N; i++) {
       const px = toLX(TH_GRID[i]);
@@ -349,7 +437,7 @@ export function mountToys(root: HTMLElement): () => void {
     if (cur.h + cur.t > 0) {
       ctx.save();
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = rgba(T.amber, 0.96);
+      ctx.strokeStyle = rgba(T.amber, 0.96 * likAlpha);
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       for (let i = 0; i < GRID_N; i++) {
@@ -363,12 +451,29 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Posterior mean vertical marker
-    ctx.strokeStyle = rgba(T.teal, 0.72);
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = rgba(T.teal, 0.72 * postAlpha);
+    ctx.lineWidth = hlEvidence ? 1.8 : 1.3;
     ctx.beginPath();
     ctx.moveTo(toLX(postMean), leftBox.y + 4);
     ctx.lineTo(toLX(postMean), leftBox.y + leftBox.h);
     ctx.stroke();
+
+    if (hlEvidence) {
+      const tag = '∫ area = 1';
+      ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const tw = ctx.measureText(tag).width + 10;
+      const bx = clamp(toLX(postMean) - tw / 2, leftBox.x + 4, leftBox.x + leftBox.w - tw - 4);
+      const by = leftBox.y + 6;
+      ctx.fillStyle = rgba(T.card, 0.92);
+      ctx.fillRect(bx, by, tw, 18);
+      ctx.strokeStyle = rgba(T.teal, 0.8);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, tw, 18);
+      ctx.fillStyle = rgba(T.teal, 0.98);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, bx + tw / 2, by + 9);
+    }
 
     // Left x-axis ticks
     ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -455,7 +560,7 @@ export function mountToys(root: HTMLElement): () => void {
       // Alternate full path (subtle dashed)
       ctx.save();
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = rgba(T.purple, 0.78);
+      ctx.strokeStyle = rgba(T.purple, 0.78 * trajAlpha);
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       for (let s = 0; s <= total; s++) {
@@ -468,7 +573,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.restore();
 
       // Active full path faint preview
-      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.strokeStyle = rgba(T.teal, 0.28 * trajAlpha);
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       for (let s = 0; s <= total; s++) {
@@ -480,7 +585,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // Active progress up to betaStep
-      ctx.strokeStyle = rgba(T.teal, 0.98);
+      ctx.strokeStyle = rgba(T.teal, 0.98 * trajAlpha);
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       for (let s = 0; s <= betaStep; s++) {
@@ -492,14 +597,21 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // Start and final convergence dots
+      if (hlPrior) {
+        ctx.strokeStyle = rgba(T.blue, T.dark ? 0.4 : 0.28);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.arc(toRX(0), toRY(activeMeans[0]), 6.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.arc(toRX(0), toRY(activeMeans[0]), 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.blue, 0.95);
+      ctx.arc(toRX(0), toRY(activeMeans[0]), hlPrior ? 5.6 : 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.blue, hlPrior ? 1 : 0.95 * trajAlpha);
       ctx.fill();
 
       ctx.beginPath();
       ctx.arc(toRX(total), toRY(hfMeans[total]), 5.0, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.teal, 0.95);
+      ctx.fillStyle = rgba(T.teal, 0.95 * trajAlpha);
       ctx.fill();
       ctx.strokeStyle = rgba(T.card, 1);
       ctx.lineWidth = 1.5;
@@ -508,7 +620,7 @@ export function mountToys(root: HTMLElement): () => void {
       // Active step dot
       ctx.beginPath();
       ctx.arc(toRX(betaStep), toRY(activeMeans[betaStep]), 4.8, 0, Math.PI * 2);
-      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillStyle = rgba(T.amber, trajAlpha);
       ctx.fill();
       ctx.strokeStyle = rgba(T.card, 1);
       ctx.lineWidth = 1.5;
@@ -552,15 +664,15 @@ export function mountToys(root: HTMLElement): () => void {
         const aP = betaA + cur.h;
         const bP = betaB + cur.t;
         betaEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Conjugate</span>${renderInlineMath(`\\mathrm{Beta}(${betaA.toFixed(1)}, ${betaB.toFixed(1)}) \\xrightarrow{${cur.h}\\text{H},\\,${cur.t}\\text{T}} \\mathrm{Beta}(${aP.toFixed(1)}, ${bP.toFixed(1)})`, false)}</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Conjugate</span>${renderInlineMath(`\\hl{prior-density}{blue}{\\mathrm{Beta}(${betaA.toFixed(1)}, ${betaB.toFixed(1)})} \\xrightarrow{${cur.h}\\text{H},\\,${cur.t}\\text{T}} \\mathrm{Beta}(${aP.toFixed(1)}, ${bP.toFixed(1)})`, false)}</div>` +
           `<div class="eq-bridge-row"><span class="eq-bridge-tag">Posterior</span>${renderInlineMath(`\\mathbb{E}[\\theta \\mid x_{1:${betaStep}}] = \\frac{${aP.toFixed(1)}}{${(aP + bP).toFixed(1)}} = \\mathbf{${(aP / (aP + bP)).toFixed(3)}}`, false)}, &nbsp;95% CI ${renderInlineMath(`[${ciLo.toFixed(2)},\\, ${ciHi.toFixed(2)}]`, false)}</div>`;
       } else if (priorMode === 'cromwell') {
         betaEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Cromwell Trap</span>${renderInlineMath(`p(\\theta) = 0 \\;(\\theta > 0.5) \\implies p(\\theta \\mid x) = 0 \\;(\\theta > 0.5)`, false)}</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Cromwell Trap</span>${renderInlineMath(`\\hl{prior-density}{blue}{p(\\theta) = 0} \\;(\\theta > 0.5) \\implies p(\\theta \\mid x) = 0 \\;(\\theta > 0.5)`, false)}</div>` +
           `<div class="eq-bridge-row"><span class="eq-bridge-tag">Posterior</span>${renderInlineMath(`\\mathbb{E}[\\theta \\mid ${cur.h}\\text{H}, ${cur.t}\\text{T}] = \\mathbf{${postMean.toFixed(3)}}`, false)} (trapped below 0.50 even at data ${renderInlineMath(`${cur.h}/${Math.max(1, cur.h + cur.t)} = ${(cur.h + cur.t > 0 ? cur.h / (cur.h + cur.t) : 0).toFixed(2)}`, false)})</div>`;
       } else {
         betaEq.innerHTML =
-          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Cromwell Escape</span>${renderInlineMath(`p(\\theta) \\propto 0.02 \\;(\\theta > 0.5) \\implies`, false)} positive floor lets likelihood rescue the posterior</div>` +
+          `<div class="eq-bridge-row"><span class="eq-bridge-tag">Cromwell Escape</span>${renderInlineMath(`\\hl{prior-density}{blue}{p(\\theta) \\propto 0.02} \\;(\\theta > 0.5) \\implies`, false)} positive floor lets likelihood rescue the posterior</div>` +
           `<div class="eq-bridge-row"><span class="eq-bridge-tag">Posterior</span>${renderInlineMath(`\\mathbb{E}[\\theta \\mid ${cur.h}\\text{H}, ${cur.t}\\text{T}] = \\mathbf{${postMean.toFixed(3)}}`, false)}, &nbsp;95% CI ${renderInlineMath(`[${ciLo.toFixed(2)},\\, ${ciHi.toFixed(2)}]`, false)}</div>`;
       }
     }
@@ -747,8 +859,16 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(leftBox.x + leftBox.w, leftBox.y + leftBox.h);
     ctx.stroke();
 
+    const normHlActive = activeHl !== null && NORM_HLS.has(activeHl);
+    const hlPriorP = activeHl === 'prior-precision';
+    const hlDataP = activeHl === 'data-precision';
+    const hlFulcrum = activeHl === 'posterior-fulcrum';
+    const nPriorAlpha = normHlActive && !hlPriorP ? 0.3 : 1;
+    const nDataAlpha = normHlActive && !hlDataP ? 0.3 : 1;
+    const nPostAlpha = normHlActive && !hlFulcrum ? 0.3 : 1;
+
     // 95% CI fill under posterior
-    ctx.fillStyle = rgba(T.teal, 0.24);
+    ctx.fillStyle = rgba(T.teal, (hlFulcrum ? 0.32 : 0.24) * nPostAlpha);
     ctx.beginPath();
     let started = false;
     for (let i = 0; i <= 180; i++) {
@@ -768,9 +888,22 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Prior (dashed blue)
     ctx.save();
+    if (hlPriorP) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.36 : 0.24);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const x = xLo + (i / 180) * (xHi - xLo);
+        const px = toLX(x);
+        const py = toLY(normalPdf(x, NORM_MU0, normS0));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.92);
-    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = rgba(T.blue, 0.92 * nPriorAlpha);
+    ctx.lineWidth = hlPriorP ? 3.1 : 1.9;
     ctx.beginPath();
     for (let i = 0; i <= 180; i++) {
       const x = xLo + (i / 180) * (xHi - xLo);
@@ -784,9 +917,22 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Likelihood (dotted amber)
     ctx.save();
+    if (hlDataP) {
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.36 : 0.24);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const x = xLo + (i / 180) * (xHi - xLo);
+        const px = toLX(x);
+        const py = toLY(normalPdf(x, normXbar, sLik));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = rgba(T.amber, 0.96 * nDataAlpha);
+    ctx.lineWidth = hlDataP ? 3.2 : 2.0;
     ctx.beginPath();
     for (let i = 0; i <= 180; i++) {
       const x = xLo + (i / 180) * (xHi - xLo);
@@ -799,8 +945,30 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     // Posterior (solid teal)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.5;
+    if (hlFulcrum) {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = rgba(T.teal, 0.85);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(toLX(muN), toLY(normalPdf(muN, muN, sN)));
+      ctx.lineTo(toLX(muN), leftBox.y + leftBox.h);
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.36 : 0.24);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const x = xLo + (i / 180) * (xHi - xLo);
+        const px = toLX(x);
+        const py = toLY(normalPdf(x, muN, sN));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, 0.98 * nPostAlpha);
+    ctx.lineWidth = hlFulcrum ? 3.4 : 2.5;
     ctx.beginPath();
     for (let i = 0; i <= 180; i++) {
       const x = xLo + (i / 180) * (xHi - xLo);
@@ -813,11 +981,11 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Deterministic sample ticks centered at xBar
     const offsets = sampleJitter(normN);
-    ctx.fillStyle = rgba(T.amber, 0.72);
+    ctx.fillStyle = rgba(T.amber, (hlDataP ? 0.98 : 0.72) * nDataAlpha);
     for (let i = 0; i < offsets.length; i++) {
       const sx = clamp(normXbar + offsets[i], xLo + 0.15, xHi - 0.15);
       ctx.beginPath();
-      ctx.arc(toLX(sx), leftBox.y + leftBox.h - 4, normN > 25 ? 2.4 : 3.2, 0, Math.PI * 2);
+      ctx.arc(toLX(sx), leftBox.y + leftBox.h - 4, (normN > 25 ? 2.4 : 3.2) + (hlDataP ? 0.8 : 0), 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -843,13 +1011,35 @@ export function mountToys(root: HTMLElement): () => void {
     const w0 = (tau0 / maxTau) * rightBox.w;
     const wD = (tauData / maxTau) * rightBox.w;
 
-    ctx.fillStyle = rgba(T.blue, 0.85);
+    ctx.fillStyle = rgba(T.blue, (hlPriorP ? 1 : 0.85) * (normHlActive && !hlPriorP && !hlFulcrum ? 0.35 : 1));
     ctx.fillRect(rightBox.x, barY, w0, barH);
-    ctx.fillStyle = rgba(T.amber, 0.88);
+    ctx.fillStyle = rgba(T.amber, (hlDataP ? 1 : 0.88) * (normHlActive && !hlDataP && !hlFulcrum ? 0.35 : 1));
     ctx.fillRect(rightBox.x + w0, barY, wD, barH);
     ctx.strokeStyle = rgba(T.border, 0.9);
     ctx.lineWidth = 1;
     ctx.strokeRect(rightBox.x, barY, w0 + wD, barH);
+    if (hlPriorP) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.45 : 0.32);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(rightBox.x, barY, w0, barH);
+      ctx.strokeStyle = rgba(T.blue, 1);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rightBox.x, barY, w0, barH);
+    } else if (hlDataP) {
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.45 : 0.32);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(rightBox.x + w0, barY, wD, barH);
+      ctx.strokeStyle = rgba(T.amber, 1);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rightBox.x + w0, barY, wD, barH);
+    } else if (hlFulcrum) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.4 : 0.28);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(rightBox.x, barY, w0 + wD, barH);
+      ctx.strokeStyle = rgba(T.teal, 1);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rightBox.x, barY, w0 + wD, barH);
+    }
 
     // Label cleanly to the right of the stacked bar (card-backed fallback)
     const totLbl = `τ_n=${tauN.toFixed(2)}`;
@@ -916,13 +1106,34 @@ export function mountToys(root: HTMLElement): () => void {
     // Prior & Data mass blocks sized by share
     const szP = 12 + (1 - wData) * 20;
     const szD = 12 + wData * 20;
-    ctx.fillStyle = rgba(T.blue, 0.88);
+    if (hlPriorP) {
+      ctx.strokeStyle = rgba(T.blue, T.dark ? 0.45 : 0.32);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(pX - szP / 2, beamY - szP - 2, szP, szP);
+    }
+    ctx.fillStyle = rgba(T.blue, (hlPriorP ? 1 : 0.88) * nPriorAlpha);
     ctx.fillRect(pX - szP / 2, beamY - szP - 2, szP, szP);
-    ctx.fillStyle = rgba(T.amber, 0.9);
+    if (hlDataP) {
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.45 : 0.32);
+      ctx.lineWidth = 6;
+      ctx.strokeRect(dX - szD / 2, beamY - szD - 2, szD, szD);
+    }
+    ctx.fillStyle = rgba(T.amber, (hlDataP ? 1 : 0.9) * nDataAlpha);
     ctx.fillRect(dX - szD / 2, beamY - szD - 2, szD, szD);
 
     // Fulcrum triangle at posterior mean muN
-    ctx.fillStyle = rgba(T.teal, 0.95);
+    if (hlFulcrum) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.48 : 0.34);
+      ctx.lineWidth = 7;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mX, beamY + 2);
+      ctx.lineTo(mX - 9, beamY + 22);
+      ctx.lineTo(mX + 9, beamY + 22);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba(T.teal, (hlFulcrum ? 1 : 0.95) * nPostAlpha);
     ctx.beginPath();
     ctx.moveTo(mX, beamY + 2);
     ctx.lineTo(mX - 9, beamY + 22);
@@ -932,13 +1143,13 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Block labels
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(T.blue, 0.98);
+    ctx.fillStyle = rgba(T.blue, 0.98 * nPriorAlpha);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.fillText('μ₀', pX, beamY - szP - 4);
-    ctx.fillStyle = rgba(T.amber, 0.98);
+    ctx.fillStyle = rgba(T.amber, 0.98 * nDataAlpha);
     ctx.fillText('x̄', dX, beamY - szD - 4);
-    ctx.fillStyle = rgba(T.teal, 0.98);
+    ctx.fillStyle = rgba(T.teal, 0.98 * nPostAlpha);
     ctx.textBaseline = 'top';
     ctx.fillText(`μ_n=${muN.toFixed(2)}`, clamp(mX, rightBox.x + 36, rightBox.x + rightBox.w - 36), beamY + 46);
 
@@ -952,8 +1163,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== normEqKey) {
       normEqKey = eqKey;
       normEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Precision</span>${renderInlineMath(`\\tau_n = \\tau_0 + \\tau_{\\mathrm{data}} = ${tau0.toFixed(2)} + ${tauData.toFixed(2)} = \\mathbf{${tauN.toFixed(2)}}`, false)} &nbsp;(${renderInlineMath(`\\sigma_n = ${sN.toFixed(3)}`, false)})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Fulcrum</span>${renderInlineMath(`\\mu_n = ${(1 - wData).toFixed(2)}\\,(0) + ${wData.toFixed(2)}\\,(${normXbar.toFixed(1)}) = \\mathbf{${muN.toFixed(2)}}`, false)}, &nbsp;95% CI ${renderInlineMath(`[${ciLo.toFixed(2)},\\, ${ciHi.toFixed(2)}]`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Precision</span>${renderInlineMath(`\\tau_n = \\hl{prior-precision}{blue}{\\tau_0} + \\hl{data-precision}{amber}{\\tau_{\\mathrm{data}}} = \\hl{prior-precision}{blue}{${tau0.toFixed(2)}} + \\hl{data-precision}{amber}{${tauData.toFixed(2)}} = \\mathbf{${tauN.toFixed(2)}}`, false)} &nbsp;(${renderInlineMath(`\\sigma_n = ${sN.toFixed(3)}`, false)})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Fulcrum</span>${renderInlineMath(`\\hl{posterior-fulcrum}{teal}{\\mu_n} = \\hl{prior-precision}{blue}{${(1 - wData).toFixed(2)}}\\,(0) + \\hl{data-precision}{amber}{${wData.toFixed(2)}}\\,(${normXbar.toFixed(1)}) = \\mathbf{${muN.toFixed(2)}}`, false)}, &nbsp;95% CI ${renderInlineMath(`[${ciLo.toFixed(2)},\\, ${ciHi.toFixed(2)}]`, false)}</div>`;
     }
   }
 
@@ -1056,6 +1267,12 @@ export function mountToys(root: HTMLElement): () => void {
     const toLX = (s: number) => leftBox.x + (s / sigmaMax) * leftBox.w;
     const toLY = (d: number) => leftBox.y + leftBox.h - (d / maxLS) * leftBox.h;
 
+    const invHlActive = activeHl !== null && INV_HLS.has(activeHl);
+    const hlScale = activeHl === 'scale-prior';
+    const hlJac = activeHl === 'jacobian-factor';
+    const jaynesAlpha = invHlActive && !hlScale ? 0.3 : 1;
+    const flatAlpha = invHlActive && !hlJac ? 0.3 : 1;
+
     // Alternating octave bands
     octaves.forEach(([a, b], idx) => {
       if (idx % 2 === 1) {
@@ -1085,7 +1302,7 @@ export function mountToys(root: HTMLElement): () => void {
     });
 
     // Jaynes 1/sigma curve
-    ctx.fillStyle = rgba(T.teal, 0.16);
+    ctx.fillStyle = rgba(T.teal, (hlScale ? 0.26 : 0.16) * jaynesAlpha);
     ctx.beginPath();
     ctx.moveTo(toLX(SIGMA_MIN), toLY(0));
     for (let i = 0; i <= 140; i++) {
@@ -1096,8 +1313,21 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlScale) {
+      ctx.strokeStyle = rgba(T.teal, T.dark ? 0.38 : 0.26);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 140; i++) {
+        const s = SIGMA_MIN + (i / 140) * (sigmaMax - SIGMA_MIN);
+        const px = toLX(s);
+        const py = toLY(pJ(s));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, 0.98 * jaynesAlpha);
+    ctx.lineWidth = hlScale ? 3.3 : 2.4;
     ctx.beginPath();
     for (let i = 0; i <= 140; i++) {
       const s = SIGMA_MIN + (i / 140) * (sigmaMax - SIGMA_MIN);
@@ -1110,9 +1340,17 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Flat prior curve (amber dashed)
     ctx.save();
+    if (hlJac) {
+      ctx.strokeStyle = rgba(T.amber, T.dark ? 0.38 : 0.26);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(toLX(SIGMA_MIN), toLY(pF));
+      ctx.lineTo(toLX(sigmaMax), toLY(pF));
+      ctx.stroke();
+    }
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = rgba(T.amber, 0.96 * flatAlpha);
+    ctx.lineWidth = hlJac ? 3.2 : 2.1;
     ctx.beginPath();
     ctx.moveTo(toLX(SIGMA_MIN), toLY(pF));
     ctx.lineTo(toLX(sigmaMax), toLY(pF));
@@ -1160,10 +1398,18 @@ export function mountToys(root: HTMLElement): () => void {
       });
 
       // Jaynes flat rectangle
-      ctx.fillStyle = rgba(T.teal, 0.16);
+      ctx.fillStyle = rgba(T.teal, (hlScale ? 0.28 : 0.16) * jaynesAlpha);
       ctx.fillRect(rightBox.x, toRY(dPhiJ), rightBox.w, rightBox.y + rightBox.h - toRY(dPhiJ));
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.4;
+      if (hlScale) {
+        ctx.strokeStyle = rgba(T.teal, T.dark ? 0.38 : 0.26);
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        ctx.moveTo(rightBox.x, toRY(dPhiJ));
+        ctx.lineTo(rightBox.x + rightBox.w, toRY(dPhiJ));
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, 0.98 * jaynesAlpha);
+      ctx.lineWidth = hlScale ? 3.3 : 2.4;
       ctx.beginPath();
       ctx.moveTo(rightBox.x, toRY(dPhiJ));
       ctx.lineTo(rightBox.x + rightBox.w, toRY(dPhiJ));
@@ -1171,9 +1417,23 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Flat-in-sigma warped into exp(phi)
       ctx.save();
+      if (hlJac) {
+        ctx.strokeStyle = rgba(T.amber, T.dark ? 0.38 : 0.26);
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 140; i++) {
+          const phi = phiLo + (i / 140) * (phiHi - phiLo);
+          const d = Math.exp(phi) / linRange;
+          const px = toRX(phi);
+          const py = toRY(d);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
       ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.96);
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = rgba(T.amber, 0.96 * flatAlpha);
+      ctx.lineWidth = hlJac ? 3.2 : 2.1;
       ctx.beginPath();
       for (let i = 0; i <= 140; i++) {
         const phi = phiLo + (i / 140) * (phiHi - phiLo);
@@ -1218,8 +1478,21 @@ export function mountToys(root: HTMLElement): () => void {
       const toRY = (d: number) => rightBox.y + rightBox.h - (clamp(d, 0, maxRY) / maxRY) * rightBox.h;
 
       // Jaynes 1/v curve
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.4;
+      if (hlScale) {
+        ctx.strokeStyle = rgba(T.teal, T.dark ? 0.38 : 0.26);
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const v = vLo + (i / 160) * (vHi - vLo);
+          const px = toRX(v);
+          const py = toRY(pvJ(v));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.teal, 0.98 * jaynesAlpha);
+      ctx.lineWidth = hlScale ? 3.3 : 2.4;
       ctx.beginPath();
       for (let i = 0; i <= 160; i++) {
         const v = vLo + (i / 160) * (vHi - vLo);
@@ -1232,9 +1505,22 @@ export function mountToys(root: HTMLElement): () => void {
 
       // Flat-in-sigma warped into 1/(2 sqrt(v))
       ctx.save();
+      if (hlJac) {
+        ctx.strokeStyle = rgba(T.amber, T.dark ? 0.38 : 0.26);
+        ctx.lineWidth = 8.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 160; i++) {
+          const v = vLo + (i / 160) * (vHi - vLo);
+          const px = toRX(v);
+          const py = toRY(pvF(v));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
       ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.96);
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = rgba(T.amber, 0.96 * flatAlpha);
+      ctx.lineWidth = hlJac ? 3.2 : 2.1;
       ctx.beginPath();
       for (let i = 0; i <= 160; i++) {
         const v = vLo + (i / 160) * (vHi - vLo);
@@ -1289,9 +1575,19 @@ export function mountToys(root: HTMLElement): () => void {
         const jH = rightBox.y + rightBox.h - toRY(jMasses[idx]);
         const fH = rightBox.y + rightBox.h - toRY(fMasses[idx]);
 
-        ctx.fillStyle = rgba(T.teal, 0.82);
+        if (hlScale) {
+          ctx.strokeStyle = rgba(T.teal, T.dark ? 0.42 : 0.3);
+          ctx.lineWidth = 5;
+          ctx.strokeRect(cx - bw - 2, toRY(jMasses[idx]), bw, jH);
+        }
+        ctx.fillStyle = rgba(T.teal, (hlScale ? 0.98 : 0.82) * jaynesAlpha);
         ctx.fillRect(cx - bw - 2, toRY(jMasses[idx]), bw, jH);
-        ctx.fillStyle = rgba(T.amber, 0.82);
+        if (hlJac) {
+          ctx.strokeStyle = rgba(T.amber, T.dark ? 0.42 : 0.3);
+          ctx.lineWidth = 5;
+          ctx.strokeRect(cx + 2, toRY(fMasses[idx]), bw, fH);
+        }
+        ctx.fillStyle = rgba(T.amber, (hlJac ? 0.98 : 0.82) * flatAlpha);
         ctx.fillRect(cx + 2, toRY(fMasses[idx]), bw, fH);
 
         ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -1330,10 +1626,10 @@ export function mountToys(root: HTMLElement): () => void {
       invEqKey = eqKey;
       const modeLine =
         invMode === 'log'
-          ? `p(\\phi) = p_\\Sigma(e^\\phi)\\,e^\\phi \\implies 1/\\sigma \\mapsto \\mathbf{\\text{const}},\\quad \\text{flat }\\sigma \\mapsto e^\\phi`
+          ? `p(\\phi) = p_\\Sigma(e^\\phi)\\,\\hl{jacobian-factor}{amber}{e^\\phi} \\implies \\hl{scale-prior}{teal}{1/\\sigma} \\mapsto \\mathbf{\\text{const}},\\quad \\text{flat }\\sigma \\mapsto \\hl{jacobian-factor}{amber}{e^\\phi}`
           : invMode === 'var'
-            ? `p(v) = p_\\Sigma(\\sqrt{v})\\,\\tfrac{1}{2\\sqrt{v}} \\implies 1/\\sigma \\mapsto \\mathbf{1/v},\\quad \\text{flat }\\sigma \\mapsto 1/\\sqrt{v}`
-            : `p(\\sigma') = p_\\Sigma(\\sigma'/c)/c \\implies \\mathbf{1/\\sigma} \\text{ keeps equal octave mass under } c=${scaleC.toFixed(1)}`;
+            ? `p(v) = p_\\Sigma(\\sqrt{v})\\,\\hl{jacobian-factor}{amber}{\\tfrac{1}{2\\sqrt{v}}} \\implies \\hl{scale-prior}{teal}{1/\\sigma} \\mapsto \\mathbf{1/v},\\quad \\text{flat }\\sigma \\mapsto \\hl{jacobian-factor}{amber}{1/\\sqrt{v}}`
+            : `p(\\sigma') = p_\\Sigma(\\sigma'/c)\\hl{jacobian-factor}{amber}{/c} \\implies \\hl{scale-prior}{teal}{\\mathbf{1/\\sigma}} \\text{ keeps equal octave mass under } c=${scaleC.toFixed(1)}`;
       invEq.innerHTML =
         `<div class="eq-bridge-row"><span class="eq-bridge-tag">Jacobian</span>${renderInlineMath(modeLine, false)}</div>` +
         `<div class="eq-bridge-row"><span class="eq-bridge-tag">Octaves</span>Jaynes ${renderInlineMath(`${firstOctJ.toFixed(1)}\\%`)} per doubling vs. Flat ${renderInlineMath(`${firstOctF.toFixed(1)}\\%`)} bottom / ${renderInlineMath(`${lastOctF.toFixed(1)}\\%`)} top</div>`;
@@ -1380,6 +1676,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawBeta();
+    drawNormal();
+    drawInvariance();
+  });
   let lastW = Math.max(260, Math.floor(betaCanvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1396,6 +1698,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   return () => {
     stopPlay();
+    offMathHl();
     offTheme();
     offResize();
   };

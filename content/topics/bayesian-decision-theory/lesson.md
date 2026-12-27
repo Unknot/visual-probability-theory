@@ -39,9 +39,9 @@
       <canvas id="canvas-bd-cradle" class="viz-canvas" style="height: 430px;"
         aria-label="Two-panel vertical Bayesian decision theory visualization. The top panel displays a posterior belief density curve with a draggable action marker and translucent cost cradle overlaid, pinned to mean, median, mode, and optimal action. The bottom panel plots expected posterior loss R(a) across candidate actions, highlighting the minimum at a* and the current regret gap."></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-bd1-post"></span>Posterior $p(\theta \mid x)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bd1-cradle"></span>Loss cradle $L(\theta, a)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bd1-opt"></span>Optimal $a^*$</span>
+        <span class="legend-item" data-hl="posterior-weight"><span class="swatch" id="sw-bd1-post"></span>Posterior $p(\theta \mid x)$</span>
+        <span class="legend-item" data-hl="loss-cradle"><span class="swatch" id="sw-bd1-cradle"></span>Loss cradle $L(\theta, a)$</span>
+        <span class="legend-item" data-hl="optimal-action"><span class="swatch" id="sw-bd1-opt"></span>Optimal $a^*$</span>
         <span class="legend-item"><span class="swatch" id="sw-bd1-act"></span>Your action $a$</span>
       </div>
     </div>
@@ -56,7 +56,7 @@
         </div>
         <input id="sl-bd1-a" type="range" min="0" max="10" step="0.02" value="2.00" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="loss-cradle">
         <div class="control-label">
           <span>Asymmetric ratio $c_{\mathrm{under}} / c_{\mathrm{over}}$</span>
           <span class="control-val" id="val-bd1-ratio">4.0 : 1</span>
@@ -67,7 +67,7 @@
     <div class="eq-bridge" id="bd1-eq"></div>
   </div>
 
-  $$a^* = \arg\min_a R(a), \qquad R(a) = \int L(\theta, a)\,p(\theta \mid x)\,d\theta$$
+  $$\hl{optimal-action}{teal}{a^*} = \arg\min_a R(a), \qquad R(a) = \int \hl{loss-cradle}{amber}{L(\theta, a)}\,\hl{posterior-weight}{blue}{p(\theta \mid x)}\,d\theta$$
 
   <div class="aha-box">
     <span class="aha-label">One Posterior, Four Different &ldquo;Best&rdquo; Answers</span>
@@ -160,7 +160,7 @@ print(f"Asym(4:1): R(q80)={r_asym(a_q80):.3f} R(mean)={r_asym(a_l2):.3f} R(mode)
         <span class="legend-item"><span class="swatch" id="sw-bd2-act"></span>Act (Treat / Evacuate / Flag)</span>
         <span class="legend-item"><span class="swatch" id="sw-bd2-wait"></span>Wait (Discharge / Stay / Pass)</span>
         <span class="legend-item"><span class="swatch" id="sw-bd2-watch"></span>Watch (3-Action Triage)</span>
-        <span class="legend-item"><span class="swatch" id="sw-bd2-thr"></span>Optimal threshold $t^*$</span>
+        <span class="legend-item" data-hl="optimal-threshold"><span class="swatch" id="sw-bd2-thr"></span>Optimal threshold $t^*$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -174,7 +174,7 @@ print(f"Asym(4:1): R(q80)={r_asym(a_q80):.3f} R(mean)={r_asym(a_l2):.3f} R(mode)
         </div>
         <input id="sl-bd2-q" type="range" min="0.01" max="0.99" step="0.01" value="0.15" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="cost-ratio">
         <div class="control-label">
           <span>Missed-event ratio $c_{\mathrm{FN}} / c_{\mathrm{FP}}$</span>
           <span class="control-val" id="val-bd2-ratio">9.0 : 1</span>
@@ -185,7 +185,7 @@ print(f"Asym(4:1): R(q80)={r_asym(a_q80):.3f} R(mean)={r_asym(a_l2):.3f} R(mode)
     <div class="eq-bridge" id="bd2-eq"></div>
   </div>
 
-  $$t^* = \frac{c_{\mathrm{FP}}}{c_{\mathrm{FP}} + c_{\mathrm{FN}}}, \qquad \text{Act when } \mathbb{P}(\text{Event} \mid x) \ge t^* \iff \text{odds}(x) \ge \frac{c_{\mathrm{FP}}}{c_{\mathrm{FN}}}$$
+  $$\hl{optimal-threshold}{teal}{t^*} = \frac{c_{\mathrm{FP}}}{c_{\mathrm{FP}} + c_{\mathrm{FN}}}, \qquad \text{Act when } \mathbb{P}(\text{Event} \mid x) \ge \hl{optimal-threshold}{teal}{t^*} \iff \text{odds}(x) \ge \hl{cost-ratio}{crimson}{\frac{c_{\mathrm{FP}}}{c_{\mathrm{FN}}}}$$
 
   <div class="aha-box">
     <span class="aha-label">Why 0.50 Is Almost Always Wrong</span>
@@ -279,9 +279,9 @@ print(f"Triage: t1*={t1:.3f} (Wait-&gt;Watch), t2*={t2:.3f} (Watch-&gt;Treat)")<
         aria-label="Two-panel risk comparison visualization. The left panel plots exact frequentist squared-error risk R(theta, delta) versus true norm ||theta|| for the flat MLE line, the curved Conjugate Bayes shrinkage parabola, and the James-Stein curve that stays strictly below MLE for d at least 3, overlaid with the prior density band. The right panel compares integrated Bayes risk against worst-case minimax risk with an admissibility status badge."></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-bd3-mle"></span>MLE $\delta(\mathbf{x}) = \mathbf{x}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bd3-js"></span>James&ndash;Stein $\delta_{\mathrm{JS}}$</span>
+        <span class="legend-item" data-hl="js-shrinkage-gain"><span class="swatch" id="sw-bd3-js"></span>James&ndash;Stein $\delta_{\mathrm{JS}}$</span>
         <span class="legend-item"><span class="swatch" id="sw-bd3-bayes"></span>Conjugate Bayes $\delta_\tau$</span>
-        <span class="legend-item"><span class="swatch" id="sw-bd3-prior"></span>Prior weight $\tau$</span>
+        <span class="legend-item" data-hl="prior-weight"><span class="swatch" id="sw-bd3-prior"></span>Prior weight $\tau$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -295,7 +295,7 @@ print(f"Triage: t1*={t1:.3f} (Wait-&gt;Watch), t2*={t2:.3f} (Watch-&gt;Treat)")<
         </div>
         <input id="sl-bd3-d" type="range" min="1" max="12" step="1" value="6" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="prior-weight">
         <div class="control-label">
           <span>Prior scale $\tau$ (for Bayes risk &amp; $\delta_\tau$)</span>
           <span class="control-val" id="val-bd3-tau">1.5</span>
@@ -313,7 +313,7 @@ print(f"Triage: t1*={t1:.3f} (Wait-&gt;Watch), t2*={t2:.3f} (Watch-&gt;Treat)")<
     <div class="eq-bridge" id="bd3-eq"></div>
   </div>
 
-  $$r(\pi, \delta) = \int R(\boldsymbol{\theta}, \delta)\,\pi(\boldsymbol{\theta})\,d\boldsymbol{\theta}, \qquad R(\boldsymbol{\theta}, \delta_{\mathrm{JS}}) = d - (d - 2)^2\,\mathbb{E}\!\left[\frac{1}{\|\mathbf{x}\|^2}\right]$$
+  $$r(\pi, \delta) = \int R(\boldsymbol{\theta}, \delta)\,\hl{prior-weight}{purple}{\pi(\boldsymbol{\theta})}\,d\boldsymbol{\theta}, \qquad R(\boldsymbol{\theta}, \delta_{\mathrm{JS}}) = d - \hl{js-shrinkage-gain}{teal}{(d - 2)^2\,\mathbb{E}\!\left[\frac{1}{\|\mathbf{x}\|^2}\right]}$$
 
   <div class="aha-box">
     <span class="aha-label">Sharing Strength Beats the Unbiased MLE Everywhere for $d \ge 3$</span>

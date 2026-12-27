@@ -32,9 +32,9 @@
       <canvas id="canvas-jm-landscape" class="viz-canvas" style="height: 390px;"
         aria-label="Interactive 2D contour heatmap of joint density f_{X,Y}(x,y) with top marginal shadow f_X(x), right marginal shadow f_Y(y), a draggable horizontal slice line y = y_0, and a live conditional density panel comparing the raw cross-section against the normalized unit-area curve f_{X|Y}(x|y_0)"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-jm1-mx"></span>Marginal shadow $f_X(x)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-jm1-my"></span>Marginal shadow $f_Y(y)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-jm1-cond"></span>Normalized slice $f_{X\mid Y}(x \mid y_0)$</span>
+        <span class="legend-item" data-hl="marginal-shadow"><span class="swatch" id="sw-jm1-mx"></span>Marginal shadow $f_X(x)$</span>
+        <span class="legend-item" data-hl="slice-normalizer"><span class="swatch" id="sw-jm1-my"></span>Marginal shadow $f_Y(y)$</span>
+        <span class="legend-item" data-hl="cond-slice"><span class="swatch" id="sw-jm1-cond"></span>Normalized slice $f_{X\mid Y}(x \mid y_0)$</span>
         <span class="legend-item"><span class="swatch" id="sw-jm1-raw" style="height:2px;border-top:2px dashed;background:none;"></span>Raw slice $f_{X,Y}(x, y_0)$</span>
       </div>
     </div>
@@ -42,7 +42,7 @@
       <div class="viz-readout" id="jm1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="cond-slice">
         <div class="control-label">
           <span>Knife slice position $y_0$ (or drag directly on heatmap)</span>
           <span class="control-val" id="val-jm1-y0">y₀ = 1.20</span>
@@ -53,7 +53,7 @@
     <div class="eq-bridge" id="jm1-eq"></div>
   </div>
 
-  $$f_X(x) = \int_{-\infty}^{\infty} f_{X,Y}(x, y)\,dy, \qquad f_{X\mid Y}(x \mid y_0) = \frac{f_{X,Y}(x, y_0)}{f_Y(y_0)} = \frac{f_{X,Y}(x, y_0)}{\int_{-\infty}^{\infty} f_{X,Y}(u, y_0)\,du}$$
+  $$f_X(x) = \hl{marginal-shadow}{blue}{\int_{-\infty}^{\infty} f_{X,Y}(x, y)\,dy}, \qquad \hl{cond-slice}{amber}{f_{X\mid Y}(x \mid y_0)} = \frac{f_{X,Y}(x, y_0)}{\hl{slice-normalizer}{teal}{f_Y(y_0)}} = \frac{f_{X,Y}(x, y_0)}{\int_{-\infty}^{\infty} f_{X,Y}(u, y_0)\,du}$$
 
   <div class="aha-box">
     <span class="aha-label">Shadow Collapses, Knife Normalizes</span>
@@ -155,7 +155,7 @@ print(f"area={cond.sum()*dx:.4f} mean={mu:.3f} sd={s:.3f} exact=({rho*y0:.3f}, {
     <div class="eq-bridge" id="jm2-eq"></div>
   </div>
 
-  $$\mathrm{TV} = \tfrac{1}{2}\iint \bigl|f_{X,Y}(x,y) - f_X(x)f_Y(y)\bigr|\,dx\,dy, \qquad I(X;Y) = D_{\mathrm{KL}}\!\bigl(f_{X,Y} \parallel f_X f_Y\bigr) = \iint f_{X,Y}\log\frac{f_{X,Y}}{f_X f_Y}\,dx\,dy$$
+  $$\mathrm{TV} = \tfrac{1}{2}\iint \hl{tv-residual}{crimson}{\bigl|f_{X,Y}(x,y) - f_X(x)f_Y(y)\bigr|}\,dx\,dy, \qquad \hl{mutual-info}{teal}{I(X;Y) = D_{\mathrm{KL}}\!\bigl(f_{X,Y} \parallel f_X f_Y\bigr)} = \iint f_{X,Y}\log\frac{f_{X,Y}}{f_X f_Y}\,dx\,dy$$
 
   <div class="aha-box">
     <span class="aha-label">Zero Correlation Does Not Mean Independent Shadows</span>
@@ -244,8 +244,8 @@ print("Banana:    ", metrics(nd(Y, 0, 0.90) * nd(X, 0.45 * (Y**2 - 0.81), 0.36))
       <canvas id="canvas-jm-moments" class="viz-canvas" style="height: 370px;"
         aria-label="Two-panel conditional moments explorer: left panel shows the 2D density contour landscape with the conditional mean curve E[X|Y=y], plus-or-minus 1 SD ribbon, and draggable horizontal slice y = y_0; right panel plots conditional variance Var(X|Y=y) across y versus unconditional Var(X) with crimson shading wherever conditioning increases variance, plus a Law of Total Variance stacked bar"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-jm3-mean"></span>Conditional mean $\mathbb{E}[X \mid Y = y]$</span>
-        <span class="legend-item"><span class="swatch" id="sw-jm3-sd"></span>Within-slice $\mathrm{Var}(X \mid Y = y)$</span>
+        <span class="legend-item" data-hl="between-slice-var"><span class="swatch" id="sw-jm3-mean"></span>Conditional mean $\mathbb{E}[X \mid Y = y]$</span>
+        <span class="legend-item" data-hl="within-slice-var"><span class="swatch" id="sw-jm3-sd"></span>Within-slice $\mathrm{Var}(X \mid Y = y)$</span>
         <span class="legend-item"><span class="swatch" id="sw-jm3-over"></span>Exceeds unconditional $\mathrm{Var}(X)$</span>
         <span class="legend-item"><span class="swatch" id="sw-jm3-uncond" style="height:2px;border-top:2px dashed;background:none;"></span>Unconditional $\mathrm{Var}(X)$</span>
       </div>
@@ -265,7 +265,7 @@ print("Banana:    ", metrics(nd(Y, 0, 0.90) * nd(X, 0.45 * (Y**2 - 0.81), 0.36))
     <div class="eq-bridge" id="jm3-eq"></div>
   </div>
 
-  $$\mathrm{Var}(X) = \underbrace{\mathbb{E}\bigl[\mathrm{Var}(X \mid Y)\bigr]}_{\text{average within-slice}} + \underbrace{\mathrm{Var}\bigl(\mathbb{E}[X \mid Y]\bigr)}_{\text{between-slice drift}}$$
+  $$\mathrm{Var}(X) = \underbrace{\hl{within-slice-var}{teal}{\mathbb{E}\bigl[\mathrm{Var}(X \mid Y)\bigr]}}_{\text{average within-slice}} + \underbrace{\hl{between-slice-var}{gold}{\mathrm{Var}\bigl(\mathbb{E}[X \mid Y]\bigr)}}_{\text{between-slice drift}}$$
 
   <div class="aha-box">
     <span class="aha-label">Conditioning Lowers Variance on Average&mdash;Not on Every Slice</span>

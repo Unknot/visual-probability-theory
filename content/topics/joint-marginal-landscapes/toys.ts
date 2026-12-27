@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, lerp, normalPdf } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 const GRID_MIN = -3.6;
 const GRID_MAX = 3.6;
@@ -520,8 +525,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'The Law of Total Variance states $\\mathrm{Var}(X) = \\mathbb{E}[\\mathrm{Var}(X \\mid Y)] + \\mathrm{Var}(\\mathbb{E}[X \\mid Y])$, so conditioning reduces variance *on average*. Individual slices can still exceed $\\mathrm{Var}(X)$: on Split Ridge, the twin-peaked fork at $y_0 = 1.00$ hits $1.966$ while the narrow stem at $y_0 = -1.04$ drops to $0.179$, averaging to $1.322$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'marginal-shadow': {
+    label: 'Marginal shadow integral',
+    color: 'blue',
+    tip: 'Integrating out $y$ collapses every depth slice into the top shadow $f_X(x)$, keeping only the overall $x$-profile while erasing how $X$ and $Y$ couple.',
+  },
+  'cond-slice': {
+    label: 'Normalized conditional slice',
+    color: 'amber',
+    tip: 'Rescaling the raw knife cut $f_{X,Y}(x, y_0)$ by $1/f_Y(y_0)$ restores unit area, yielding the exact distribution of $X$ once $Y = y_0$ is observed.',
+  },
+  'slice-normalizer': {
+    label: 'Marginal slice normalizer',
+    color: 'teal',
+    tip: 'The shadow height $f_Y(y_0)$ equals the raw cross-section area; dividing by it inflates the slice to area $1$, though tiny tail values amplify noise.',
+  },
+  'tv-residual': {
+    label: 'Independence residual mass',
+    color: 'crimson',
+    tip: 'The signed residual $f_{X,Y} - f_X f_Y$ vanishes everywhere under independence; half its absolute integral gives total variation distance, catching curved ridges missed by $\\rho$.',
+  },
+  'mutual-info': {
+    label: 'Mutual information divergence',
+    color: 'teal',
+    tip: 'The $D_{\\mathrm{KL}}$ divergence averages log-density lift across the hill in nats, strictly hitting zero if and only if $f_{X,Y} = f_X f_Y$ everywhere.',
+  },
+  'within-slice-var': {
+    label: 'Average within-slice variance',
+    color: 'teal',
+    tip: 'Averaging $\\mathrm{Var}(X \\mid Y = y)$ over $f_Y(y)$ never exceeds $\\mathrm{Var}(X)$, even when individual wide slices spike above it like the Split-Ridge fork.',
+  },
+  'between-slice-var': {
+    label: 'Between-slice mean drift',
+    color: 'gold',
+    tip: 'This measures how far the gold curve $\\mathbb{E}[X \\mid Y = y]$ swings horizontally across $y$; steeper, winding regressions explain a larger share of $\\mathrm{Var}(X)$.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -623,8 +667,11 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText(`Joint Hill f(x, y) & Flashlight Shadows`, hmX, 18);
 
     // Top marginal shadow f_X(x)
+    const hlMarginal = activeHl === 'marginal-shadow';
+    const hlCond = activeHl === 'cond-slice';
+    const hlNorm = activeHl === 'slice-normalizer';
     const tmY = hmY - gapMarg - topMargH;
-    ctx.fillStyle = rgba(T.surface, 0.7);
+    ctx.fillStyle = rgba(T.surface, hlMarginal ? 0.92 : 0.7);
     ctx.fillRect(hmX, tmY, hmW, topMargH);
     ctx.beginPath();
     ctx.moveTo(hmX, tmY + topMargH);
@@ -636,9 +683,10 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(hmX + hmW, tmY + topMargH);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.blue, 0.25);
+    ctx.fillStyle = rgba(T.blue, hlMarginal ? 0.44 : hlCond || hlNorm ? 0.16 : 0.25);
     ctx.fill();
 
+    ctx.save();
     ctx.beginPath();
     let started = false;
     for (let ix = 0; ix < GRID_N; ix++) {
@@ -652,17 +700,29 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(toHX(wx), py);
       }
     }
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2;
+    if (hlMarginal) {
+      ctx.shadowColor = rgba(T.blue, T.dark ? 0.85 : 0.55);
+      ctx.shadowBlur = 10;
+    }
+    ctx.strokeStyle = rgba(T.blue, hlMarginal ? 1 : hlCond || hlNorm ? 0.55 : 0.95);
+    ctx.lineWidth = hlMarginal ? 3.2 : 2;
     ctx.stroke();
-    ctx.strokeStyle = rgba(T.border, 0.9);
-    ctx.lineWidth = 1;
+    ctx.restore();
+
+    ctx.save();
+    if (hlMarginal) {
+      ctx.shadowColor = rgba(T.blue, T.dark ? 0.65 : 0.42);
+      ctx.shadowBlur = 9;
+    }
+    ctx.strokeStyle = hlMarginal ? rgba(T.blue, 0.98) : rgba(T.border, 0.9);
+    ctx.lineWidth = hlMarginal ? 2.2 : 1;
     ctx.strokeRect(hmX, tmY, hmW, topMargH);
-    drawPillLabel(ctx, 'f_X(x)', hmX + 4, tmY + 4, rgba(T.bg, 0.8), rgba(T.blue, 1));
+    ctx.restore();
+    drawPillLabel(ctx, 'f_X(x)', hmX + 4, tmY + 4, rgba(T.bg, 0.86), rgba(T.blue, 1));
 
     // Right marginal shadow f_Y(y)
     const rmX = hmX + hmW + gapMarg;
-    ctx.fillStyle = rgba(T.surface, 0.7);
+    ctx.fillStyle = rgba(T.surface, hlNorm ? 0.92 : 0.7);
     ctx.fillRect(rmX, hmY, rightMargW, hmH);
     ctx.beginPath();
     ctx.moveTo(rmX, hmY);
@@ -674,9 +734,10 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(rmX, hmY + hmH);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.25);
+    ctx.fillStyle = rgba(T.teal, hlNorm ? 0.44 : hlMarginal || hlCond ? 0.16 : 0.25);
     ctx.fill();
 
+    ctx.save();
     ctx.beginPath();
     started = false;
     for (let iy = GRID_N - 1; iy >= 0; iy--) {
@@ -690,28 +751,74 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(px, toHY(wy));
       }
     }
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 2;
+    if (hlNorm) {
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.85 : 0.55);
+      ctx.shadowBlur = 10;
+    }
+    ctx.strokeStyle = rgba(T.teal, hlNorm ? 1 : hlMarginal || hlCond ? 0.55 : 0.95);
+    ctx.lineWidth = hlNorm ? 3.2 : 2;
     ctx.stroke();
+    ctx.restore();
 
     // Marker on right marginal showing f_Y(y_0)
     const sy0 = toHY(ySnap);
     const fyx0 = rmX + (field.fy[j0] / (field.maxFy * 1.15)) * (rightMargW - 6);
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2;
+    ctx.save();
+    if (hlNorm) {
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.85 : 0.55);
+      ctx.shadowBlur = 9;
+      ctx.strokeStyle = rgba(T.teal, 1);
+      ctx.lineWidth = 2.8;
+    } else {
+      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.lineWidth = 2;
+    }
     ctx.beginPath();
     ctx.moveTo(rmX, sy0);
     ctx.lineTo(fyx0, sy0);
     ctx.stroke();
-    ctx.fillStyle = rgba(T.amber, 1);
-    ctx.beginPath();
-    ctx.arc(fyx0, sy0, 4, 0, Math.PI * 2);
-    ctx.fill();
+    if (hlNorm) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = rgba(T.teal, 0.28);
+      ctx.beginPath();
+      ctx.arc(fyx0, sy0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.beginPath();
+      ctx.arc(fyx0, sy0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.bg, 1);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.beginPath();
+      ctx.arc(fyx0, sy0, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
-    ctx.strokeStyle = rgba(T.border, 0.9);
-    ctx.lineWidth = 1;
+    ctx.save();
+    if (hlNorm) {
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.65 : 0.42);
+      ctx.shadowBlur = 9;
+    }
+    ctx.strokeStyle = hlNorm ? rgba(T.teal, 0.98) : rgba(T.border, 0.9);
+    ctx.lineWidth = hlNorm ? 2.2 : 1;
     ctx.strokeRect(rmX, hmY, rightMargW, hmH);
-    drawPillLabel(ctx, 'f_Y(y)', rmX + rightMargW - 4, hmY + 4, rgba(T.bg, 0.8), rgba(T.teal, 1), 'right');
+    ctx.restore();
+    drawPillLabel(ctx, 'f_Y(y)', rmX + rightMargW - 4, hmY + 4, rgba(T.bg, 0.86), rgba(T.teal, 1), 'right');
+    if (hlNorm) {
+      drawPillLabel(
+        ctx,
+        `f_Y=${field.fy[j0].toFixed(3)}`,
+        rmX + rightMargW - 4,
+        sy0 > hmY + hmH - 28 ? sy0 - 24 : sy0 + 8,
+        rgba(T.bg, 0.92),
+        rgba(T.teal, 1),
+        'right',
+      );
+    }
 
     // Heatmap & contours
     renderFieldImage(ctx, off1, field.z, field.maxZ, hmX, hmY, hmW, hmH, 'density', T.dark);
@@ -750,21 +857,28 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillText('y', hmX - 24, hmY + hmH / 2 + 4);
 
     // Draggable horizontal knife slice y = y_0
-    ctx.strokeStyle = rgba(T.amber, 0.95);
-    ctx.lineWidth = 2.4;
+    ctx.save();
+    if (hlCond) {
+      ctx.shadowColor = rgba(T.amber, T.dark ? 0.85 : 0.6);
+      ctx.shadowBlur = 12;
+    }
+    ctx.strokeStyle = rgba(T.amber, hlMarginal ? 0.52 : 0.98);
+    ctx.lineWidth = hlCond ? 3.8 : 2.4;
     ctx.beginPath();
     ctx.moveTo(hmX, sy0);
     ctx.lineTo(hmX + hmW, sy0);
     ctx.stroke();
 
     // Drag handle pill on left edge of slice line
-    ctx.fillStyle = rgba(T.amber, 1);
+    ctx.fillStyle = rgba(T.amber, hlMarginal ? 0.55 : 1);
     ctx.beginPath();
-    ctx.arc(hmX + 8, sy0, 5.5, 0, Math.PI * 2);
+    ctx.arc(hmX + 8, sy0, hlCond ? 7 : 5.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.6;
     ctx.stroke();
+    ctx.restore();
     drawPillLabel(
       ctx,
       `y₀ = ${ySnap.toFixed(2)}`,
@@ -820,8 +934,12 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Optional reference: marginal f_X(x) faintly
     ctx.save();
-    ctx.strokeStyle = rgba(T.blue, 0.38);
-    ctx.lineWidth = 1.4;
+    if (hlMarginal) {
+      ctx.shadowColor = rgba(T.blue, T.dark ? 0.85 : 0.52);
+      ctx.shadowBlur = 9;
+    }
+    ctx.strokeStyle = rgba(T.blue, hlMarginal ? 0.95 : hlCond ? 0.2 : 0.38);
+    ctx.lineWidth = hlMarginal ? 2.8 : 1.4;
     ctx.beginPath();
     let st = false;
     for (let ix = 0; ix < GRID_N; ix++) {
@@ -848,9 +966,14 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toCX(VIEW_MAX), cBox.y + cBox.h);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.amber, 0.24);
+      ctx.fillStyle = rgba(T.amber, hlCond ? 0.38 : hlMarginal ? 0.1 : 0.24);
       ctx.fill();
 
+      ctx.save();
+      if (hlCond) {
+        ctx.shadowColor = rgba(T.amber, T.dark ? 0.85 : 0.55);
+        ctx.shadowBlur = 11;
+      }
       ctx.beginPath();
       st = false;
       for (let ix = 0; ix < GRID_N; ix++) {
@@ -864,15 +987,16 @@ export function mountToys(root: HTMLElement): () => void {
           ctx.lineTo(toCX(wx), py);
         }
       }
-      ctx.strokeStyle = rgba(T.amber, 0.98);
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = rgba(T.amber, hlMarginal ? 0.42 : 1);
+      ctx.lineWidth = hlCond ? 3.8 : 2.5;
       ctx.stroke();
+      ctx.restore();
 
       // Mean marker
       if (cMu >= VIEW_MIN && cMu <= VIEW_MAX) {
         const mx = toCX(cMu);
         ctx.save();
-        ctx.strokeStyle = rgba(T.fg, 0.55);
+        ctx.strokeStyle = rgba(T.fg, hlMarginal ? 0.25 : 0.55);
         ctx.setLineDash([4, 3]);
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -886,7 +1010,7 @@ export function mountToys(root: HTMLElement): () => void {
     // Raw unnormalized slice f_{X,Y}(x, y_0)
     ctx.save();
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.crimson, 0.9);
+    ctx.strokeStyle = rgba(T.crimson, hlMarginal || hlCond ? 0.35 : 0.9);
     ctx.lineWidth = 2;
     ctx.beginPath();
     st = false;
@@ -916,14 +1040,24 @@ export function mountToys(root: HTMLElement): () => void {
         'center',
       );
     } else {
+      const rescaleText = `Rescale ×${scaleFactor.toFixed(2)}  (area: ${field.fy[j0].toFixed(3)} → 1.000)`;
       drawPillLabel(
         ctx,
-        `Rescale ×${scaleFactor.toFixed(2)}  (area: ${field.fy[j0].toFixed(3)} → 1.000)`,
+        rescaleText,
         cBox.x + 8,
         cBox.y + 8,
-        rgba(T.bg, 0.88),
-        rgba(T.fg, 0.92),
+        rgba(T.bg, 0.9),
+        hlNorm ? rgba(T.teal, 1) : rgba(T.fg, 0.92),
       );
+      if (hlNorm) {
+        ctx.save();
+        ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+        const tw = ctx.measureText(rescaleText).width + 12;
+        ctx.strokeStyle = rgba(T.teal, 0.95);
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(cBox.x + 8, cBox.y + 8, tw, 18);
+        ctx.restore();
+      }
       drawPillLabel(
         ctx,
         `μ=${cMu.toFixed(2)}  SD=${cSd.toFixed(2)}`,
@@ -936,8 +1070,10 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Subtle marginal reference tag at bottom-left of conditional panel
-    ctx.fillStyle = rgba(T.blue, 0.78);
-    ctx.font = '500 11px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = rgba(T.blue, hlMarginal ? 1 : 0.78);
+    ctx.font = hlMarginal
+      ? '700 11px system-ui, -apple-system, sans-serif'
+      : '500 11px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('faint blue: marginal f_X(x)', cBox.x + 8, cBox.y + cBox.h - 7);
 
@@ -947,7 +1083,7 @@ export function mountToys(root: HTMLElement): () => void {
       `inflate ×${scaleFactor.toFixed(2)} · E[X|Y=y₀] = ${cMu.toFixed(3)} · SD = ${cSd.toFixed(3)} · ` +
       `peak raw density = ${maxRaw.toFixed(3)}`;
     jm1Eq.innerHTML = renderInlineMath(
-      `f_{X\\mid Y}(x \\mid ${ySnap.toFixed(2)}) = \\frac{f_{X,Y}(x, ${ySnap.toFixed(2)})}{${field.fy[j0].toFixed(3)}}, \\qquad ` +
+      `\\hl{cond-slice}{amber}{f_{X\\mid Y}(x \\mid ${ySnap.toFixed(2)})} = \\frac{f_{X,Y}(x, ${ySnap.toFixed(2)})}{\\hl{slice-normalizer}{teal}{${field.fy[j0].toFixed(3)}}}, \\qquad ` +
         `\\mathbb{E}[X \\mid Y = ${ySnap.toFixed(2)}] = ${cMu.toFixed(3)}, \\qquad ` +
         `\\mathrm{SD}(X \\mid Y = ${ySnap.toFixed(2)}) = ${cSd.toFixed(3)}`,
     );
@@ -1093,6 +1229,8 @@ export function mountToys(root: HTMLElement): () => void {
     );
 
     // Panel 3: Signed Residual
+    const hlTv = activeHl === 'tv-residual';
+    const hlMi = activeHl === 'mutual-info';
     renderFieldImage(ctx, off2c, field.zRes, resScale, panels[2].x, panels[2].y, panels[2].size, panels[2].size, 'residual', T.dark);
     if (field.maxAbsRes > 0.005) {
       drawContours(
@@ -1103,18 +1241,58 @@ export function mountToys(root: HTMLElement): () => void {
         panels[2].y,
         panels[2].size,
         panels[2].size,
-        T.dark ? 'rgba(255,255,255,0.24)' : 'rgba(20,30,45,0.22)',
-        0.9,
+        hlTv
+          ? T.dark
+            ? 'rgba(255,255,255,0.52)'
+            : 'rgba(20,30,45,0.44)'
+          : T.dark
+            ? 'rgba(255,255,255,0.24)'
+            : 'rgba(20,30,45,0.22)',
+        hlTv ? 1.5 : 0.9,
       );
+    }
+
+    // Soft veil over sibling panels when residual mass is spotlighted
+    if (hlTv) {
+      ctx.fillStyle = rgba(T.bg, T.dark ? 0.42 : 0.46);
+      ctx.fillRect(panels[0].x, panels[0].y, panels[0].size, panels[0].size);
+      ctx.fillRect(panels[1].x, panels[1].y, panels[1].size, panels[1].size);
     }
 
     // Borders, operators, labels, ticks
     panels.forEach((p, idx) => {
-      ctx.strokeStyle = rgba(T.border, 1);
-      ctx.lineWidth = 1;
+      const spotCrimson = hlTv && idx === 2;
+      const spotTeal = hlMi && (idx === 0 || idx === 1);
+      ctx.save();
+      if (spotCrimson) {
+        ctx.shadowColor = rgba(T.crimson, T.dark ? 0.85 : 0.55);
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = rgba(T.crimson, 1);
+        ctx.lineWidth = 3;
+      } else if (spotTeal) {
+        ctx.shadowColor = rgba(T.teal, T.dark ? 0.8 : 0.5);
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = rgba(T.teal, 1);
+        ctx.lineWidth = 2.6;
+      } else if (hlMi && idx === 2) {
+        ctx.strokeStyle = rgba(T.teal, 0.72);
+        ctx.lineWidth = 1.8;
+      } else {
+        ctx.strokeStyle = rgba(T.border, 1);
+        ctx.lineWidth = 1;
+      }
       ctx.strokeRect(p.x, p.y, p.size, p.size);
-      ctx.fillStyle = rgba(T.fg, 0.92);
-      ctx.font = '600 11.5px system-ui, -apple-system, sans-serif';
+      ctx.restore();
+
+      ctx.fillStyle = spotCrimson
+        ? rgba(T.crimson, 1)
+        : spotTeal
+          ? rgba(T.teal, 1)
+          : rgba(T.fg, hlTv ? 0.48 : 0.92);
+      ctx.font =
+        spotCrimson || spotTeal
+          ? '700 11.5px system-ui, -apple-system, sans-serif'
+          : '600 11.5px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(titles[idx], p.x + p.size / 2, p.y - 10);
       drawAxisTicks(
@@ -1172,8 +1350,22 @@ export function mountToys(root: HTMLElement): () => void {
     grad.addColorStop(1, `rgb(${residualColor(resScale, resScale, T.dark).join(',')})`);
     ctx.fillStyle = grad;
     ctx.fillRect(barX, barY, barW, 8);
-    ctx.strokeStyle = rgba(T.border, 0.9);
+    ctx.save();
+    if (hlTv) {
+      ctx.shadowColor = rgba(T.crimson, T.dark ? 0.75 : 0.45);
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = rgba(T.crimson, 0.95);
+      ctx.lineWidth = 1.6;
+    } else if (hlMi) {
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.75 : 0.45);
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = rgba(T.teal, 0.95);
+      ctx.lineWidth = 1.6;
+    } else {
+      ctx.strokeStyle = rgba(T.border, 0.9);
+    }
     ctx.strokeRect(barX, barY, barW, 8);
+    ctx.restore();
     ctx.fillStyle = rgba(T.muted, 0.95);
     ctx.font = '500 10.5px ui-monospace, SFMono-Regular, monospace';
     ctx.textAlign = 'right';
@@ -1187,8 +1379,8 @@ export function mountToys(root: HTMLElement): () => void {
       `${field.label} · Pearson ρ = ${field.rho.toFixed(3)} · TV = ${field.tv.toFixed(3)} · ` +
       `MI = ${field.miNats.toFixed(3)} nats (${miBits.toFixed(3)} bits)`;
     jm2Eq.innerHTML = renderInlineMath(
-      `\\rho = ${field.rho.toFixed(3)}, \\qquad \\mathrm{TV}(f_{X,Y},\\,f_X f_Y) = ${field.tv.toFixed(3)}, \\qquad ` +
-        `I(X;Y) = D_{\\mathrm{KL}}(f_{X,Y} \\parallel f_X f_Y) = ${field.miNats.toFixed(3)}\\text{ nats}`,
+      `\\rho = ${field.rho.toFixed(3)}, \\qquad \\hl{tv-residual}{crimson}{\\mathrm{TV}(f_{X,Y},\\,f_X f_Y) = ${field.tv.toFixed(3)}}, \\qquad ` +
+        `\\hl{mutual-info}{teal}{I(X;Y) = D_{\\mathrm{KL}}(f_{X,Y} \\parallel f_X f_Y) = ${field.miNats.toFixed(3)}\\text{ nats}}`,
     );
   }
 
@@ -1320,17 +1512,20 @@ export function mountToys(root: HTMLElement): () => void {
       meanPts.push([toLX(m), toLY(wy)]);
     }
 
+    const hlWithin = activeHl === 'within-slice-var';
+    const hlBetween = activeHl === 'between-slice-var';
+
     if (ribbonLeft.length > 2) {
       ctx.beginPath();
       ctx.moveTo(ribbonLeft[0][0], ribbonLeft[0][1]);
       for (let i = 1; i < ribbonLeft.length; i++) ctx.lineTo(ribbonLeft[i][0], ribbonLeft[i][1]);
       for (let i = ribbonRight.length - 1; i >= 0; i--) ctx.lineTo(ribbonRight[i][0], ribbonRight[i][1]);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.gold, T.dark ? 0.22 : 0.26);
+      ctx.fillStyle = rgba(T.gold, hlBetween ? 0.36 : hlWithin ? 0.1 : T.dark ? 0.22 : 0.26);
       ctx.fill();
 
-      ctx.strokeStyle = rgba(T.gold, 0.72);
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = rgba(T.gold, hlBetween ? 0.95 : hlWithin ? 0.32 : 0.72);
+      ctx.lineWidth = hlBetween ? 1.9 : 1.2;
       ctx.beginPath();
       ctx.moveTo(ribbonLeft[0][0], ribbonLeft[0][1]);
       for (let i = 1; i < ribbonLeft.length; i++) ctx.lineTo(ribbonLeft[i][0], ribbonLeft[i][1]);
@@ -1341,28 +1536,40 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       // Conditional mean curve
-      ctx.strokeStyle = rgba(T.gold, 1);
-      ctx.lineWidth = 2.6;
+      ctx.save();
+      if (hlBetween) {
+        ctx.shadowColor = rgba(T.gold, T.dark ? 0.9 : 0.6);
+        ctx.shadowBlur = 12;
+      }
+      ctx.strokeStyle = rgba(T.gold, hlWithin ? 0.42 : 1);
+      ctx.lineWidth = hlBetween ? 4.0 : 2.6;
       ctx.beginPath();
       ctx.moveTo(meanPts[0][0], meanPts[0][1]);
       for (let i = 1; i < meanPts.length; i++) ctx.lineTo(meanPts[i][0], meanPts[i][1]);
       ctx.stroke();
+      ctx.restore();
     }
 
     // Active slice line on heatmap
     const ly0 = toLY(ySnap);
     const sliceCol = exceeds ? T.crimson : T.teal;
-    ctx.strokeStyle = rgba(sliceCol, 0.96);
-    ctx.lineWidth = 2.3;
+    ctx.strokeStyle = rgba(sliceCol, hlBetween ? 0.55 : 0.96);
+    ctx.lineWidth = hlWithin ? 3.2 : 2.3;
     ctx.beginPath();
     ctx.moveTo(lBox.x, ly0);
     ctx.lineTo(lBox.x + lBox.w, ly0);
     ctx.stroke();
 
     // Mean dot + ±1 SD bar on active slice
-    ctx.fillStyle = rgba(T.gold, 1);
+    if (hlBetween) {
+      ctx.fillStyle = rgba(T.gold, 0.3);
+      ctx.beginPath();
+      ctx.arc(toLX(cMu0), ly0, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.gold, hlWithin ? 0.55 : 1);
     ctx.beginPath();
-    ctx.arc(toLX(cMu0), ly0, 4.8, 0, Math.PI * 2);
+    ctx.arc(toLX(cMu0), ly0, hlBetween ? 6.4 : 4.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.5;
@@ -1430,12 +1637,12 @@ export function mountToys(root: HTMLElement): () => void {
     if (anyPt) {
       ctx.lineTo(rBox.x, lastY);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, 0.22);
+      ctx.fillStyle = rgba(T.teal, hlWithin ? 0.36 : hlBetween ? 0.1 : 0.22);
       ctx.fill();
     }
 
     // Crimson highlight where Var(X|Y=y) > Var(X)
-    ctx.fillStyle = rgba(T.crimson, 0.34);
+    ctx.fillStyle = rgba(T.crimson, hlBetween ? 0.16 : 0.34);
     for (let iy = 0; iy < GRID_N - 1; iy++) {
       const wy = GRID_COORDS[iy];
       const wy2 = GRID_COORDS[iy + 1];
@@ -1456,6 +1663,11 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Stroke Var(X | Y = y) curve
+    ctx.save();
+    if (hlWithin) {
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.9 : 0.55);
+      ctx.shadowBlur = 12;
+    }
     ctx.beginPath();
     anyPt = false;
     for (let iy = 0; iy < GRID_N; iy++) {
@@ -1470,9 +1682,10 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(px, py);
       }
     }
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(T.teal, hlBetween ? 0.4 : 0.98);
+    ctx.lineWidth = hlWithin ? 3.8 : 2.4;
     ctx.stroke();
+    ctx.restore();
 
     // Unconditional Var(X) vertical dashed line
     ctx.save();
@@ -1503,9 +1716,18 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     ctx.restore();
-    ctx.strokeStyle = rgba(T.border, 1);
-    ctx.lineWidth = 1;
+    ctx.save();
+    if (hlWithin) {
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.65 : 0.4);
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = rgba(T.teal, 0.95);
+      ctx.lineWidth = 2.2;
+    } else {
+      ctx.strokeStyle = rgba(T.border, 1);
+      ctx.lineWidth = 1;
+    }
     ctx.strokeRect(rBox.x, rBox.y, rBox.w, rBox.h);
+    ctx.restore();
 
     // Axis ticks for variance panel
     ctx.fillStyle = rgba(T.muted, 0.95);
@@ -1562,12 +1784,31 @@ export function mountToys(root: HTMLElement): () => void {
       barY - 6,
     );
 
-    ctx.fillStyle = rgba(T.teal, 0.85);
+    ctx.fillStyle = rgba(T.teal, hlBetween ? 0.34 : hlWithin ? 1 : 0.85);
     ctx.fillRect(barX, barY, withinW, barH);
-    ctx.fillStyle = rgba(T.gold, 0.9);
+    ctx.fillStyle = rgba(T.gold, hlWithin ? 0.34 : hlBetween ? 1 : 0.9);
     ctx.fillRect(barX + withinW, barY, barW - withinW, barH);
     ctx.strokeStyle = rgba(T.border, 1);
+    ctx.lineWidth = 1;
     ctx.strokeRect(barX, barY, barW, barH);
+
+    if (hlWithin && withinW > 0) {
+      ctx.save();
+      ctx.shadowColor = rgba(T.teal, T.dark ? 0.85 : 0.55);
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = rgba(T.teal, 1);
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(barX, barY, withinW, barH);
+      ctx.restore();
+    } else if (hlBetween && barW - withinW > 0) {
+      ctx.save();
+      ctx.shadowColor = rgba(T.gold, T.dark ? 0.85 : 0.55);
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = rgba(T.gold, 1);
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(barX + withinW, barY, barW - withinW, barH);
+      ctx.restore();
+    }
 
     // Suppress unused warning for firstY
     void firstY;
@@ -1579,8 +1820,8 @@ export function mountToys(root: HTMLElement): () => void {
       `${field.label} · E[X|Y=${ySnap.toFixed(2)}] = ${cMu0.toFixed(3)} · ` +
       `Var(X|Y=${ySnap.toFixed(2)}) = ${cVar0.toFixed(3)} (SD=${cSd0.toFixed(3)}, ${dirWord} than Var(X)=${field.varX.toFixed(3)})`;
     jm3Eq.innerHTML = renderInlineMath(
-      `\\mathrm{Var}(X) = ${field.varX.toFixed(3)} = \\underbrace{${field.eVarCond.toFixed(3)}}_{\\mathbb{E}[\\mathrm{Var}(X\\mid Y)]} + ` +
-        `\\underbrace{${field.varEMean.toFixed(3)}}_{\\mathrm{Var}(\\mathbb{E}[X\\mid Y])}, \\qquad ` +
+      `\\mathrm{Var}(X) = ${field.varX.toFixed(3)} = \\underbrace{\\hl{within-slice-var}{teal}{${field.eVarCond.toFixed(3)}}}_{\\mathbb{E}[\\mathrm{Var}(X\\mid Y)]} + ` +
+        `\\underbrace{\\hl{between-slice-var}{gold}{${field.varEMean.toFixed(3)}}}_{\\mathrm{Var}(\\mathbb{E}[X\\mid Y])}, \\qquad ` +
         `\\mathrm{Var}(X \\mid Y = ${ySnap.toFixed(2)}) = ${cVar0.toFixed(3)}`,
     );
   }
@@ -1671,6 +1912,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawStage1();
+    drawStage2();
+    drawStage3();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1694,6 +1941,7 @@ export function mountToys(root: HTMLElement): () => void {
     s3Canvas.removeEventListener('pointermove', onS3Move);
     s3Canvas.removeEventListener('pointerup', onS3Up);
     s3Canvas.removeEventListener('pointercancel', onS3Up);
+    offMathHl();
     offTheme();
     offResize();
   };

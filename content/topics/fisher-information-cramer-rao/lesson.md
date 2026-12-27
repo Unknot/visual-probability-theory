@@ -37,8 +37,8 @@
         aria-label="Two-panel Fisher information visualization showing the relative log-likelihood hilltop curve, dashed osculating curvature parabola, and half-nat Cramér-Rao standard error band on the left, paired with expected Fisher information across the parameter domain on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-fi1-ell"></span>Log-likelihood $\ell(\theta) - \ell(\hat{\theta})$</span>
-        <span class="legend-item"><span class="swatch" id="sw-fi1-par" style="height:2px;border-top:2px dashed;background:none;"></span>Osculating parabola ($-\ell''(\hat{\theta})$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-fi1-band"></span>$\pm 1/\sqrt{\mathcal{I}_{\mathrm{obs}}}$ band ($\Delta q = -\tfrac{1}{2}$)</span>
+        <span class="legend-item" data-hl="osculating-curvature"><span class="swatch" id="sw-fi1-par" style="height:2px;border-top:2px dashed;background:none;"></span>Osculating parabola ($-\ell''(\hat{\theta})$)</span>
+        <span class="legend-item" data-hl="cr-se-band"><span class="swatch" id="sw-fi1-band"></span>$\pm 1/\sqrt{\mathcal{I}_{\mathrm{obs}}}$ band ($\Delta q = -\tfrac{1}{2}$)</span>
         <span class="legend-item"><span class="swatch" id="sw-fi1-true"></span>True $\theta_0$</span>
       </div>
     </div>
@@ -64,7 +64,7 @@
     <div class="eq-bridge" id="fi1-eq"></div>
   </div>
 
-  $$\mathcal{I}(\theta) = \mathbb{E}\!\left[\bigl(\ell'(\theta)\bigr)^2\right] = -\mathbb{E}\!\left[\ell''(\theta)\right], \qquad \mathrm{SE}_{\mathrm{CR}}(\theta) = \frac{1}{\sqrt{\mathcal{I}(\theta)}}$$
+  $$\hl{fisher-info}{purple}{\mathcal{I}(\theta)} = \mathbb{E}\!\left[\bigl(\ell'(\theta)\bigr)^2\right] = \hl{osculating-curvature}{amber}{-\mathbb{E}\!\left[\ell''(\theta)\right]}, \qquad \mathrm{SE}_{\mathrm{CR}}(\theta) = \hl{cr-se-band}{blue}{\frac{1}{\sqrt{\mathcal{I}(\theta)}}}$$
 
   <div class="aha-box">
     <span class="aha-label">One Coin, Two Sharpnesses &mdash; Plus the Gradient Bridge</span>
@@ -152,7 +152,7 @@ print(f"Rare(0.10) I={I_rare:.1f} (SE={I_rare**-0.5:.4f}, {I_rare/I_coin:.2f}x) 
         aria-label="Two-panel Monte Carlo estimator race showing sampling distributions of Sample Mean, Sample Median, 20% Trimmed Mean, and Biased Shrinkage over 1,000 draws against the Cramér-Rao standard error band on the left, paired with stacked Variance plus Bias-squared bars compared to the vertical dashed Cramér-Rao floor on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-fi2-var"></span>Variance $\mathrm{Var}(\hat{\mu})$</span>
-        <span class="legend-item"><span class="swatch" id="sw-fi2-bias"></span>$\mathrm{Bias}(\hat{\mu})^2$</span>
+        <span class="legend-item" data-hl="bias-penalty"><span class="swatch" id="sw-fi2-bias"></span>$\mathrm{Bias}(\hat{\mu})^2$</span>
         <span class="legend-item"><span class="swatch" id="sw-fi2-cr" style="height:2px;border-top:2px dashed;background:none;"></span>Cram&eacute;r&ndash;Rao floor $1/\mathcal{I}(\mu)$</span>
       </div>
     </div>
@@ -167,14 +167,14 @@ print(f"Rare(0.10) I={I_rare:.1f} (SE={I_rare**-0.5:.4f}, {I_rare/I_coin:.2f}x) 
         </div>
         <input id="sl-fi2-n" type="range" min="8" max="60" step="2" value="20" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="bias-discount">
         <div class="control-label">
           <span>Shrinkage $\alpha$ in $(1-\alpha)\bar{x}$</span>
           <span class="control-val" id="val-fi2-alpha">0.25</span>
         </div>
         <input id="sl-fi2-alpha" type="range" min="0.00" max="0.50" step="0.05" value="0.25" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="bias-penalty">
         <div class="control-label">
           <span>True center $\mu_0$ (move off 0 to expose bias!)</span>
           <span class="control-val" id="val-fi2-mu">0.0</span>
@@ -185,7 +185,7 @@ print(f"Rare(0.10) I={I_rare:.1f} (SE={I_rare**-0.5:.4f}, {I_rare/I_coin:.2f}x) 
     <div class="eq-bridge" id="fi2-eq"></div>
   </div>
 
-  $$\mathrm{Var}(\hat{\theta}) \;\ge\; \frac{\bigl(1 + b'(\theta)\bigr)^2}{\mathcal{I}(\theta)}, \qquad \mathrm{MSE}(\hat{\theta}) = \mathrm{Var}(\hat{\theta}) + b(\theta)^2$$
+  $$\mathrm{Var}(\hat{\theta}) \;\ge\; \frac{\hl{bias-discount}{amber}{\bigl(1 + b'(\theta)\bigr)^2}}{\hl{fisher-info}{purple}{\mathcal{I}(\theta)}}, \qquad \mathrm{MSE}(\hat{\theta}) = \mathrm{Var}(\hat{\theta}) + \hl{bias-penalty}{crimson}{b(\theta)^2}$$
 
   <div class="aha-box">
     <span class="aha-label">Two Ways to &ldquo;Break&rdquo; the Naive Floor (Zero Lies!)</span>
@@ -275,7 +275,7 @@ print("Laplace (1/I=0.0250):", {k: round(float(v), 4) for k, v in stats(xl).item
       <canvas id="canvas-fi-jeffreys" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel Jeffreys invariant prior visualization showing equally spaced Fisher metric ticks versus uniform-in-p ticks stretched across the active parameterization on the left, paired with Jeffreys prior density versus the warped flat-in-p prior density and shaded invariant probability interval on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-fi3-jef"></span>Jeffreys $p_J(\theta) \propto \sqrt{\mathcal{I}(\theta)}$</span>
+        <span class="legend-item" data-hl="jeffreys-density"><span class="swatch" id="sw-fi3-jef"></span>Jeffreys $p_J(\theta) \propto \sqrt{\mathcal{I}(\theta)}$</span>
         <span class="legend-item"><span class="swatch" id="sw-fi3-uni" style="height:2px;border-top:2px dashed;background:none;"></span>Naive flat-in-$p$ (or flat-in-$\sigma$)</span>
         <span class="legend-item"><span class="swatch" id="sw-fi3-band"></span>Tracked interval $[a, b]$ (same mass!)</span>
       </div>
@@ -302,7 +302,7 @@ print("Laplace (1/I=0.0250):", {k: round(float(v), 4) for k, v in stats(xl).item
     <div class="eq-bridge" id="fi3-eq"></div>
   </div>
 
-  $$p_J(\theta) \propto \sqrt{\mathcal{I}(\theta)}, \qquad p_J(\psi) = p_J(\theta)\left|\frac{d\theta}{d\psi}\right| \propto \sqrt{\mathcal{I}(\psi)}$$
+  $$p_J(\theta) \propto \hl{jeffreys-density}{teal}{\sqrt{\mathcal{I}(\theta)}}, \qquad p_J(\psi) = p_J(\theta)\hl{jacobian-stretch}{amber}{\left|\frac{d\theta}{d\psi}\right|} \propto \hl{jeffreys-density}{teal}{\sqrt{\mathcal{I}(\psi)}}$$
 
   <div class="aha-box">
     <span class="aha-label">Unifying Coins &amp; Jaynes&rsquo; $1/\sigma$ Scale Prior</span>

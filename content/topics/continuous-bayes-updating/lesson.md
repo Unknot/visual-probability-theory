@@ -33,7 +33,7 @@
       <canvas id="canvas-beta" class="viz-canvas" style="height: 330px;"
         aria-label="Dual panel showing prior density, unit-area normalized Binomial likelihood, and shaded posterior density with 95% credible interval on the left, paired with sequential posterior mean trajectories comparing H-first and T-first arrival orders on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-beta-prior" style="height:2px;border-top:2px dashed;background:none;"></span>Prior $p(\theta)$</span>
+        <span class="legend-item" data-hl="prior-density"><span class="swatch" id="sw-beta-prior" style="height:2px;border-top:2px dashed;background:none;"></span>Prior $p(\theta)$</span>
         <span class="legend-item"><span class="swatch" id="sw-beta-lik" style="height:2px;border-top:2px dotted;background:none;"></span>Normalized likelihood</span>
         <span class="legend-item"><span class="swatch" id="sw-beta-post"></span>Posterior &amp; 95% CI</span>
         <span class="legend-item"><span class="swatch" id="sw-beta-alt" style="height:2px;border-top:2px dashed;background:none;"></span>Alternate order path</span>
@@ -48,14 +48,14 @@
       <div class="viz-readout" id="beta-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="prior-density">
         <div class="control-label">
           <span>Prior pseudo-Heads $\alpha$</span>
           <span class="control-val" id="val-beta-a">&alpha; = 2.0</span>
         </div>
         <input id="sl-beta-a" type="range" min="0.5" max="15.0" step="0.5" value="2.0" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="prior-density">
         <div class="control-label">
           <span>Prior pseudo-Tails $\beta$</span>
           <span class="control-val" id="val-beta-b">&beta; = 2.0</span>
@@ -80,7 +80,7 @@
     <div class="eq-bridge" id="beta-eq"></div>
   </div>
 
-  $$p(\theta \mid k, m) \;=\; \frac{p(\theta)\,\theta^k(1-\theta)^m}{\int_0^1 p(u)\,u^k(1-u)^m\,du}, \qquad \mathrm{Beta}(\alpha,\beta) \;\xrightarrow{\;k\text{ H},\;m\text{ T}\;}\; \mathrm{Beta}(\alpha + k,\; \beta + m)$$
+  $$p(\theta \mid k, m) \;=\; \frac{\hl{prior-density}{blue}{p(\theta)}\,\theta^k(1-\theta)^m}{\hl{marginal-evidence}{teal}{\int_0^1 p(u)\,u^k(1-u)^m\,du}}, \qquad \mathrm{Beta}(\alpha,\beta) \;\xrightarrow{\;k\text{ H},\;m\text{ T}\;}\; \mathrm{Beta}(\alpha + k,\; \beta + m)$$
 
   <div class="aha-box">
     <span class="aha-label">Pseudo-Counts, Order Invariance &amp; Cromwell&rsquo;s Rule</span>
@@ -167,16 +167,16 @@ print(f"gap={np.max(np.abs(p_hf-p_tf)):.1e} mean={th@p_hf:.4f} exact={9/14:.4f} 
       <canvas id="canvas-normal" class="viz-canvas" style="height: 325px;"
         aria-label="Dual panel showing Normal prior, sampling likelihood centered at x-bar, and narrower posterior with 95% credible interval on the left, paired with an additive precision stacked bar and a precision-weighted balance beam diagram on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-norm-prior" style="height:2px;border-top:2px dashed;background:none;"></span>Prior $\mathcal{N}(0, \sigma_0^2)$ / $\tau_0$</span>
-        <span class="legend-item"><span class="swatch" id="sw-norm-lik" style="height:2px;border-top:2px dotted;background:none;"></span>Likelihood ($\sigma = 2$) / $\tau_{\mathrm{data}}$</span>
-        <span class="legend-item"><span class="swatch" id="sw-norm-post"></span>Posterior $\mathcal{N}(\mu_n, \sigma_n^2)$ &amp; 95% CI</span>
+        <span class="legend-item" data-hl="prior-precision"><span class="swatch" id="sw-norm-prior" style="height:2px;border-top:2px dashed;background:none;"></span>Prior $\mathcal{N}(0, \sigma_0^2)$ / $\tau_0$</span>
+        <span class="legend-item" data-hl="data-precision"><span class="swatch" id="sw-norm-lik" style="height:2px;border-top:2px dotted;background:none;"></span>Likelihood ($\sigma = 2$) / $\tau_{\mathrm{data}}$</span>
+        <span class="legend-item" data-hl="posterior-fulcrum"><span class="swatch" id="sw-norm-post"></span>Posterior $\mathcal{N}(\mu_n, \sigma_n^2)$ &amp; 95% CI</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="norm-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="prior-precision">
         <div class="control-label">
           <span>Prior SD $\sigma_0$ (small = stubborn)</span>
           <span class="control-val" id="val-norm-s0">&sigma;&#8320; = 1.2</span>
@@ -190,7 +190,7 @@ print(f"gap={np.max(np.abs(p_hf-p_tf)):.1e} mean={th@p_hf:.4f} exact={9/14:.4f} 
         </div>
         <input id="sl-norm-xbar" type="range" min="-3.0" max="5.0" step="0.1" value="3.0" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="data-precision">
         <div class="control-label">
           <span>Sample size $n$ (data weight)</span>
           <span class="control-val" id="val-norm-n">n = 4</span>
@@ -201,7 +201,7 @@ print(f"gap={np.max(np.abs(p_hf-p_tf)):.1e} mean={th@p_hf:.4f} exact={9/14:.4f} 
     <div class="eq-bridge" id="norm-eq"></div>
   </div>
 
-  $$\tau_n \;=\; \underbrace{\frac{1}{\sigma_0^2}}_{\tau_0} + \underbrace{\frac{n}{\sigma^2}}_{\tau_{\mathrm{data}}}, \qquad \mu_n \;=\; \frac{\tau_0\,\mu_0 + \tau_{\mathrm{data}}\,\bar{x}}{\tau_0 + \tau_{\mathrm{data}}}, \qquad \sigma_n \;=\; \frac{1}{\sqrt{\tau_n}}$$
+  $$\tau_n \;=\; \hl{prior-precision}{blue}{\underbrace{\frac{1}{\sigma_0^2}}_{\tau_0}} + \hl{data-precision}{amber}{\underbrace{\frac{n}{\sigma^2}}_{\tau_{\mathrm{data}}}}, \qquad \hl{posterior-fulcrum}{teal}{\mu_n} \;=\; \frac{\tau_0\,\mu_0 + \tau_{\mathrm{data}}\,\bar{x}}{\tau_0 + \tau_{\mathrm{data}}}, \qquad \sigma_n \;=\; \frac{1}{\sqrt{\tau_n}}$$
 
   <div class="aha-box">
     <span class="aha-label">Shrinkage Toward the Prior &amp; The Inevitable Data Takeover</span>
@@ -288,8 +288,8 @@ print(f"w_data={tau_d/tau_n:.3f} mu_n={mu_n:.3f} s_n={s_n:.3f} CI=[{lo:.3f}, {hi
       <canvas id="canvas-invariance" class="viz-canvas" style="height: 325px;"
         aria-label="Dual panel comparing Jaynes 1/sigma scale-invariant prior against a flat prior over sigma with doubling octaves shaded on the left, and their Jacobian-transformed densities in log-sigma, variance v = sigma squared, or unit-rescaled coordinates on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-inv-jaynes"></span>Jaynes scale prior $p(\sigma) \propto 1/\sigma$</span>
-        <span class="legend-item"><span class="swatch" id="sw-inv-flat" style="height:2px;border-top:2px dashed;background:none;"></span>Flat prior in $\sigma$ (warps under transform!)</span>
+        <span class="legend-item" data-hl="scale-prior"><span class="swatch" id="sw-inv-jaynes"></span>Jaynes scale prior $p(\sigma) \propto 1/\sigma$</span>
+        <span class="legend-item" data-hl="jacobian-factor"><span class="swatch" id="sw-inv-flat" style="height:2px;border-top:2px dashed;background:none;"></span>Flat prior in $\sigma$ (warps under transform!)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -314,7 +314,7 @@ print(f"w_data={tau_d/tau_n:.3f} mu_n={mu_n:.3f} s_n={s_n:.3f} CI=[{lo:.3f}, {hi
     <div class="eq-bridge" id="inv-eq"></div>
   </div>
 
-  $$p_Y(y) \;=\; p_\Sigma\bigl(\sigma(y)\bigr)\left|\frac{d\sigma}{dy}\right| \quad\Longrightarrow\quad p(\sigma) \propto \frac{1}{\sigma} \;\longleftrightarrow\; p(\log \sigma) = \text{const} \;\longleftrightarrow\; p(\sigma^2) \propto \frac{1}{\sigma^2}$$
+  $$p_Y(y) \;=\; p_\Sigma\bigl(\sigma(y)\bigr)\hl{jacobian-factor}{amber}{\left|\frac{d\sigma}{dy}\right|} \quad\Longrightarrow\quad \hl{scale-prior}{teal}{p(\sigma) \propto \frac{1}{\sigma}} \;\longleftrightarrow\; p(\log \sigma) = \text{const} \;\longleftrightarrow\; p(\sigma^2) \propto \frac{1}{\sigma^2}$$
 
   <div class="aha-box">
     <span class="aha-label">Uniform on One Axis Means Warped on Another</span>

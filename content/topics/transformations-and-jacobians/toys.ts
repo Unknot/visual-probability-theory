@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath, renderTextWithMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalCdf, normalPdf } from '../../../src/lib/math';
 import { onThemeChange, prefersReducedMotion } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -17,6 +22,7 @@ function drawTextPill(
   bgColor: string,
   align: CanvasTextAlign = 'left',
   lineH = 15,
+  borderColor?: string,
 ): void {
   ctx.font = '600 11px system-ui, -apple-system, sans-serif';
   let maxW = 0;
@@ -28,6 +34,11 @@ function drawTextPill(
   const bx = align === 'right' ? x - boxW : align === 'center' ? x - boxW / 2 : x;
   ctx.fillStyle = bgColor;
   ctx.fillRect(bx, y, boxW, boxH);
+  if (borderColor) {
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(bx, y, boxW, boxH);
+  }
   ctx.textAlign = align;
   for (let i = 0; i < lines.length; i++) {
     ctx.fillStyle = lines[i].color;
@@ -81,8 +92,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Method 2 (Random Radius) places uniform measure on $(r, \\theta)$ with $dr\\,d\\theta$, the unique measure invariant under translation, scaling, and rotation. Methods 1 ($1/3$) and 3 ($1/4$) both jump sharply away from their big-circle rates when restricted to a shifted, scaled inner circle.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'area-ink': {
+    label: 'Conserved probability ink',
+    color: 'amber',
+    tip: 'Each ribbon carries identical probability mass $f_Y(y)\\,|dy| = f_X(x)\\,|dx|$; widening the horizontal base forces the vertical density height to drop proportionally.',
+  },
+  'inverse-pullback': {
+    label: 'Inverse pullback coordinate',
+    color: 'blue',
+    tip: 'To score density at output $y$, pull back through $g^{-1}(y)$ to locate the unique input coordinate $x$ whose ink landed there.',
+  },
+  'local-stretch': {
+    label: 'Local stretch factor',
+    color: 'crimson',
+    tip: 'The tangent slope measures local width stretching; dividing by $|g\'(x)|$ converts ink density to the new axis, spiking to $\\infty$ when $g\'(x) = 0$.',
+  },
+  'fold-jacobian': {
+    label: 'Fold Jacobian spike',
+    color: 'crimson',
+    tip: 'Because $g\'(x) = 2\\sqrt{y}$ vanishes at zero, this factor diverges as $y \\to 0^+$ yet remains integrable, spiking density past $1$ while conserving area.',
+  },
+  'branch-sum': {
+    label: 'Summed pre-image branches',
+    color: 'purple',
+    tip: 'Since $y = x^2$ is two-to-one, every positive output collects ink from both $+\\sqrt{y}$ and $-\\sqrt{y}$, stacking their Jacobian-scaled densities together.',
+  },
+  'polar-jacobian': {
+    label: 'Polar area factor',
+    color: 'teal',
+    tip: 'Outer rings of equal width $dr$ have circumference $2\\pi r$, so uniform-area darts fill them linearly faster, producing $f_R(r) = 2r$ instead of flat $1$.',
+  },
+  'invariant-measure': {
+    label: 'Shift-and-zoom invariant measure',
+    color: 'purple',
+    tip: 'Flat density in $(r, \\theta)$ is the unique law preserved by shifting, rotating, and zooming the circle, keeping $\\Delta \\approx 0$ across any inner test disk.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -396,6 +446,11 @@ export function mountToys(root: HTMLElement): () => void {
     const toCY = (y: number) => cBaseY - clamp((y - spec.yMin) / (spec.yMax - spec.yMin), 0, 1) * cPlotH;
 
     // --- LEFT PANEL: Input Density + Equal-Width Ribbons ---
+    const hlArea = activeHl === 'area-ink';
+    const hlPull = activeHl === 'inverse-pullback';
+    const hlStretch = activeHl === 'local-stretch';
+    const s1Active = hlArea || hlPull || hlStretch;
+
     const nRib = src === 'normal' ? 10 : 8;
     const ribDx = (xMax - xMin) / nRib;
     for (let i = 0; i < nRib; i++) {
@@ -410,9 +465,10 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toInX(b), inBaseY);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.blue, i % 2 === 0 ? 0.16 : 0.06);
+      const fillBase = i % 2 === 0 ? 0.16 : 0.06;
+      ctx.fillStyle = rgba(T.blue, hlPull ? fillBase * 1.45 : s1Active ? fillBase * 0.52 : fillBase);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.blue, 0.25);
+      ctx.strokeStyle = rgba(T.blue, hlPull ? 0.44 : s1Active ? 0.14 : 0.25);
       ctx.lineWidth = 0.8;
       ctx.stroke();
     }
@@ -426,10 +482,15 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toInX(xHi), inBaseY);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.5);
+    ctx.fillStyle = rgba(T.amber, hlArea ? 0.68 : s1Active ? 0.26 : 0.5);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.amber, 0.96);
-    ctx.lineWidth = 1.8;
+    if (hlArea) {
+      ctx.strokeStyle = rgba(T.amber, 0.32);
+      ctx.lineWidth = 6.0;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlArea ? 1.0 : s1Active ? 0.55 : 0.96);
+    ctx.lineWidth = hlArea ? 2.6 : 1.8;
     ctx.stroke();
 
     // Input curve outline
@@ -441,14 +502,25 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = rgba(T.blue, 0.98);
-    ctx.lineWidth = 2.2;
+    if (hlPull) {
+      ctx.strokeStyle = rgba(T.blue, 0.3);
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlPull ? 1.0 : s1Active ? 0.55 : 0.98);
+    ctx.lineWidth = hlPull ? 3.1 : 2.2;
     ctx.stroke();
 
     // Probe handle dot on x-axis
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlArea || hlPull) {
+      ctx.fillStyle = rgba(hlPull ? T.blue : T.amber, 0.28);
+      ctx.beginPath();
+      ctx.arc(toInX(x0), inBaseY, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(hlPull ? T.blue : T.amber, 1);
     ctx.beginPath();
-    ctx.arc(toInX(x0), inBaseY, 4.5, 0, Math.PI * 2);
+    ctx.arc(toInX(x0), inBaseY, hlArea || hlPull ? 5.2 : 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.2;
@@ -483,6 +555,8 @@ export function mountToys(root: HTMLElement): () => void {
       bIn.y + 7,
       rgba(T.bg, 0.88),
       'right',
+      15,
+      hlArea ? rgba(T.amber, 0.92) : undefined,
     );
 
     // --- CENTER PANEL: Transformation Curve y = g(x) ---
@@ -492,7 +566,7 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.clip();
 
     // Probe band projection (xLo..xHi -> yLo..yHi)
-    ctx.fillStyle = rgba(T.amber, 0.22);
+    ctx.fillStyle = rgba(T.amber, hlArea ? 0.36 : s1Active ? 0.1 : 0.22);
     ctx.fillRect(toCX(xLo), bMid.y + cPad.t, Math.max(1.5, toCX(xHi) - toCX(xLo)), cPlotH);
     const pyLo = toCY(yLo);
     const pyHi = toCY(yHi);
@@ -500,13 +574,22 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Dashed guide lines to (x0, y0)
     if (y0 >= spec.yMin && y0 <= spec.yMax) {
-      ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = rgba(T.amber, 0.8);
-      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(toCX(x0), cBaseY);
       ctx.lineTo(toCX(x0), toCY(y0));
       ctx.lineTo(bMid.x + cPad.l, toCY(y0));
+      if (hlPull) {
+        ctx.strokeStyle = rgba(T.blue, 0.28);
+        ctx.lineWidth = 6.0;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = rgba(T.blue, 0.98);
+        ctx.lineWidth = 2.2;
+      } else {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = rgba(T.amber, hlArea ? 0.98 : s1Active ? 0.42 : 0.8);
+        ctx.lineWidth = hlArea ? 1.8 : 1.2;
+      }
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -530,27 +613,38 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(px, py);
       }
     }
-    ctx.strokeStyle = rgba(T.purple, 0.96);
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = rgba(T.purple, hlStretch ? 1.0 : s1Active ? 0.56 : 0.96);
+    ctx.lineWidth = hlStretch ? 2.8 : 2.4;
     ctx.stroke();
 
     // Tangent slope line at (x0, y0)
     if (y0 >= spec.yMin && y0 <= spec.yMax && Number.isFinite(slope)) {
-      const dt = (xMax - xMin) * 0.14;
+      const dt = (xMax - xMin) * (hlStretch ? 0.19 : 0.14);
       const sx1 = x0 - dt;
       const sx2 = x0 + dt;
       const sy1 = y0 - slope * dt;
       const sy2 = y0 + slope * dt;
-      ctx.strokeStyle = rgba(T.crimson, 0.92);
-      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(toCX(sx1), toCY(sy1));
       ctx.lineTo(toCX(sx2), toCY(sy2));
+      if (hlStretch) {
+        ctx.strokeStyle = rgba(T.crimson, 0.3);
+        ctx.lineWidth = 7.2;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.crimson, hlStretch ? 1.0 : s1Active ? 0.48 : 0.92);
+      ctx.lineWidth = hlStretch ? 2.9 : 1.8;
       ctx.stroke();
 
-      ctx.fillStyle = rgba(T.amber, 1);
+      if (hlPull || hlStretch) {
+        ctx.fillStyle = rgba(hlPull ? T.blue : T.crimson, 0.3);
+        ctx.beginPath();
+        ctx.arc(toCX(x0), toCY(y0), 9.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(hlPull ? T.blue : T.amber, 1);
       ctx.beginPath();
-      ctx.arc(toCX(x0), toCY(y0), 4.6, 0, Math.PI * 2);
+      ctx.arc(toCX(x0), toCY(y0), hlPull || hlStretch ? 5.3 : 4.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.3;
@@ -590,6 +684,8 @@ export function mountToys(root: HTMLElement): () => void {
       bMid.y + 7,
       rgba(T.bg, 0.88),
       'right',
+      15,
+      hlStretch ? rgba(T.crimson, 0.95) : undefined,
     );
 
     // --- RIGHT PANEL: Output Density f_Y(y) + Mapped Ribbons ---
@@ -613,9 +709,10 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toOutX(hi), outBaseY);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, i % 2 === 0 ? 0.22 : 0.08);
+      const fillOut = i % 2 === 0 ? 0.22 : 0.08;
+      ctx.fillStyle = rgba(T.teal, s1Active ? fillOut * 0.48 : fillOut);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.teal, 0.34);
+      ctx.strokeStyle = rgba(T.teal, s1Active ? 0.16 : 0.34);
       ctx.lineWidth = 0.8;
       ctx.stroke();
     }
@@ -632,10 +729,15 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toOutX(yStripHi), outBaseY);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.amber, 0.52);
+      ctx.fillStyle = rgba(T.amber, hlArea ? 0.7 : s1Active ? 0.26 : 0.52);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.amber, 0.96);
-      ctx.lineWidth = 1.8;
+      if (hlArea) {
+        ctx.strokeStyle = rgba(T.amber, 0.32);
+        ctx.lineWidth = 6.0;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.amber, hlArea ? 1.0 : s1Active ? 0.55 : 0.96);
+      ctx.lineWidth = hlArea ? 2.6 : 1.8;
       ctx.stroke();
     }
 
@@ -651,7 +753,7 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = rgba(T.teal, 0.98);
+    ctx.strokeStyle = rgba(T.teal, s1Active ? 0.55 : 0.98);
     ctx.lineWidth = 2.3;
     ctx.stroke();
     ctx.restore();
@@ -688,6 +790,8 @@ export function mountToys(root: HTMLElement): () => void {
       bOut.y + 7,
       rgba(T.bg, 0.88),
       'right',
+      15,
+      hlArea ? rgba(T.amber, 0.92) : undefined,
     );
 
     const dy = Math.abs(yHi - yLo);
@@ -697,7 +801,7 @@ export function mountToys(root: HTMLElement): () => void {
     const fyTxt = Number.isFinite(fy0) && fy0 < 100 ? fy0.toFixed(3) : '∞';
     j1Readout.textContent = `x₀=${x0.toFixed(2)} → y₀=${y0.toFixed(3)} · Δx=${dx.toFixed(3)} → Δy=${dy.toFixed(3)} · |g′|=${slope.toFixed(2)} · fₓ=${fx0.toFixed(3)} → fᵧ=${fyTxt} · area=${stripArea.toFixed(3)}`;
     j1Eq.innerHTML = renderInlineMath(
-      `${spec.tex}, \\quad f_Y(${y0.toFixed(3)}) = \\frac{f_X(${x0.toFixed(2)})}{|g'(${x0.toFixed(2)})|} = \\frac{${fx0.toFixed(3)}}{${slope.toFixed(2)}} = ${Number.isFinite(fy0) && fy0 < 100 ? fy0.toFixed(3) : '\\infty'}`,
+      `${spec.tex}, \\quad f_Y(${y0.toFixed(3)}) = \\frac{\\hl{inverse-pullback}{blue}{f_X(${x0.toFixed(2)})}}{\\hl{local-stretch}{crimson}{|g'(${x0.toFixed(2)})|}} = \\frac{${fx0.toFixed(3)}}{${slope.toFixed(2)}} = ${Number.isFinite(fy0) && fy0 < 100 ? fy0.toFixed(3) : '\\infty'}`,
     );
   }
 
@@ -912,6 +1016,10 @@ export function mountToys(root: HTMLElement): () => void {
     const toIX = (x: number) => bIn.x + inPad.l + ((x + xSpan) / (2 * xSpan)) * inW;
     const toIY = (f: number) => inBase - (clamp(f, 0, fMax) / fMax) * inH;
 
+    const hlFoldJac = activeHl === 'fold-jacobian';
+    const hlBranch = activeHl === 'branch-sum';
+    const s2FoldActive = hlFoldJac || hlBranch;
+
     // Fill negative side subtle amber, positive side subtle teal
     const fillHalf = (sign: 1 | -1, col: RGB, alpha: number) => {
       ctx.beginPath();
@@ -925,8 +1033,8 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillStyle = rgba(col, alpha);
       ctx.fill();
     };
-    fillHalf(-1, T.amber, 0.16);
-    fillHalf(1, T.teal, 0.16);
+    fillHalf(-1, T.amber, hlBranch ? 0.22 : s2FoldActive ? 0.09 : 0.16);
+    fillHalf(1, T.teal, hlBranch ? 0.22 : s2FoldActive ? 0.09 : 0.16);
 
     // Highlight symmetric pre-image ribbons
     const drawPreRibbon = (lo: number, hi: number, col: RGB) => {
@@ -938,10 +1046,15 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toIX(hi), inBase);
       ctx.closePath();
-      ctx.fillStyle = rgba(col, 0.56);
+      ctx.fillStyle = rgba(col, hlBranch ? 0.72 : s2FoldActive ? 0.34 : 0.56);
       ctx.fill();
-      ctx.strokeStyle = rgba(col, 0.98);
-      ctx.lineWidth = 1.6;
+      if (hlBranch) {
+        ctx.strokeStyle = rgba(col, 0.34);
+        ctx.lineWidth = 5.5;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(col, hlBranch ? 1.0 : s2FoldActive ? 0.6 : 0.98);
+      ctx.lineWidth = hlBranch ? 2.4 : 1.6;
       ctx.stroke();
     };
     drawPreRibbon(-xHi, -xLo, T.amber);
@@ -979,12 +1092,12 @@ export function mountToys(root: HTMLElement): () => void {
     const toMY = (y: number) => mBase - (clamp(y, 0, ySpan) / ySpan) * mH;
 
     // Horizontal probe band yLo..yHi
-    ctx.fillStyle = rgba(T.purple, 0.18);
+    ctx.fillStyle = rgba(T.purple, hlBranch ? 0.34 : s2FoldActive ? 0.12 : 0.18);
     ctx.fillRect(bMid.x + mPad.l, toMY(yHi), mW, Math.max(2, toMY(yLo) - toMY(yHi)));
 
     // Parabola left (-x amber) & right (+x teal)
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = rgba(T.amber, 0.95);
+    ctx.lineWidth = hlBranch ? 2.9 : 2.5;
+    ctx.strokeStyle = rgba(T.amber, hlFoldJac ? 0.65 : 0.95);
     ctx.beginPath();
     for (let i = 0; i <= 60; i++) {
       const xx = -xMSpan + (i / 60) * xMSpan;
@@ -993,7 +1106,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.stroke();
 
-    ctx.strokeStyle = rgba(T.teal, 0.95);
+    ctx.strokeStyle = rgba(T.teal, hlFoldJac ? 0.65 : 0.95);
     ctx.beginPath();
     for (let i = 0; i <= 60; i++) {
       const xx = (i / 60) * xMSpan;
@@ -1002,17 +1115,35 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.stroke();
 
+    // Tangent slopes at ±x0 spotlighting g'(x) = 2 sqrt(y)
+    if (hlFoldJac) {
+      const dt = 0.42;
+      for (const sgn of [-1, 1] as const) {
+        const cx0 = sgn * x0;
+        const slope = 2 * cx0;
+        ctx.beginPath();
+        ctx.moveTo(toMX(cx0 - dt), toMY(y0 - slope * dt));
+        ctx.lineTo(toMX(cx0 + dt), toMY(y0 + slope * dt));
+        ctx.strokeStyle = rgba(T.crimson, 0.3);
+        ctx.lineWidth = 6.5;
+        ctx.stroke();
+        ctx.strokeStyle = rgba(T.crimson, 0.98);
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+    }
+
     // Dashed drop lines at -x0 and +x0
     ctx.setLineDash([3, 3]);
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = rgba(T.amber, 0.85);
+    ctx.lineWidth = hlBranch ? 1.8 : 1.2;
+    ctx.strokeStyle = rgba(T.amber, hlBranch ? 1.0 : 0.85);
     ctx.beginPath();
     ctx.moveTo(toMX(-x0), mBase);
     ctx.lineTo(toMX(-x0), toMY(y0));
     ctx.lineTo(toMX(0), toMY(y0));
     ctx.stroke();
 
-    ctx.strokeStyle = rgba(T.teal, 0.85);
+    ctx.strokeStyle = rgba(T.teal, hlBranch ? 1.0 : 0.85);
     ctx.beginPath();
     ctx.moveTo(toMX(x0), mBase);
     ctx.lineTo(toMX(x0), toMY(y0));
@@ -1021,9 +1152,15 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     for (const [xx, col] of [[-x0, T.amber], [x0, T.teal]] as const) {
+      if (hlBranch || hlFoldJac) {
+        ctx.fillStyle = rgba(hlFoldJac ? T.crimson : col, 0.3);
+        ctx.beginPath();
+        ctx.arc(toMX(xx), toMY(y0), 8.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = rgba(col, 1);
       ctx.beginPath();
-      ctx.arc(toMX(xx), toMY(y0), 4.4, 0, Math.PI * 2);
+      ctx.arc(toMX(xx), toMY(y0), hlBranch || hlFoldJac ? 5.1 : 4.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.2;
@@ -1049,6 +1186,8 @@ export function mountToys(root: HTMLElement): () => void {
       bMid.y + 7,
       rgba(T.bg, 0.88),
       'right',
+      15,
+      hlFoldJac ? rgba(T.crimson, 0.95) : undefined,
     );
 
     // Right panel: Output stacked density f_Y(y)
@@ -1067,6 +1206,12 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.rect(bOut.x + oPad.l, bOut.y + oPad.t - 4, oW, oH + 6);
     ctx.clip();
 
+    // Spike halo zone near y = 0 when fold-jacobian is highlighted
+    if (hlFoldJac) {
+      ctx.fillStyle = rgba(T.crimson, 0.2);
+      ctx.fillRect(toOX(0), bOut.y + oPad.t - 2, toOX(0.22) - toOX(0), oH + 2);
+    }
+
     // Amber bottom half (-x branch)
     ctx.beginPath();
     ctx.moveTo(toOX(0.004), oBase);
@@ -1076,7 +1221,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toOX(ySpan), oBase);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.24);
+    ctx.fillStyle = rgba(T.amber, hlBranch ? 0.34 : s2FoldActive ? 0.12 : 0.24);
     ctx.fill();
 
     // Teal top half (+x branch stacked)
@@ -1092,7 +1237,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toOX(yy), toOY(2 * branchPdf(yy)));
     }
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.28);
+    ctx.fillStyle = rgba(T.teal, hlBranch ? 0.38 : s2FoldActive ? 0.14 : 0.28);
     ctx.fill();
 
     // Probe output strip stacked
@@ -1104,7 +1249,7 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toOX(yHi), oBase);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.65);
+    ctx.fillStyle = rgba(T.amber, hlBranch ? 0.8 : s2FoldActive ? 0.38 : 0.65);
     ctx.fill();
 
     ctx.beginPath();
@@ -1118,7 +1263,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(toOX(yy), toOY(2 * branchPdf(yy)));
     }
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.68);
+    ctx.fillStyle = rgba(T.teal, hlBranch ? 0.82 : s2FoldActive ? 0.4 : 0.68);
     ctx.fill();
 
     // Total outline
@@ -1130,8 +1275,13 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 1) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = rgba(T.purple, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlBranch || hlFoldJac) {
+      ctx.strokeStyle = rgba(hlFoldJac ? T.crimson : T.purple, 0.3);
+      ctx.lineWidth = 6.5;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(hlFoldJac ? T.crimson : T.purple, 0.98);
+    ctx.lineWidth = hlBranch || hlFoldJac ? 3.1 : 2.4;
     ctx.stroke();
     ctx.restore();
 
@@ -1163,13 +1313,15 @@ export function mountToys(root: HTMLElement): () => void {
       bOut.y + 7,
       rgba(T.bg, 0.88),
       'right',
+      15,
+      hlBranch ? rgba(T.purple, 0.95) : undefined,
     );
 
     valJ2Probe.textContent = y0.toFixed(2);
     valJ2Param.textContent = sigma.toFixed(2);
     j2Readout.textContent = `y₀=${y0.toFixed(2)} · ±x₀=±${x0.toFixed(2)} · |g′|=2√y₀=${(2 * x0).toFixed(2)} · fᵧ=${totalVal.toFixed(3)} (${bVal.toFixed(3)} from +x, ${bVal.toFixed(3)} from −x) · strip area=${(2 * areaBranch).toFixed(3)}`;
     j2Eq.innerHTML = renderInlineMath(
-      `f_Y(${y0.toFixed(2)}) = \\frac{f_X(${x0.toFixed(2)}) + f_X(-${x0.toFixed(2)})}{2\\sqrt{${y0.toFixed(2)}}} = ${bVal.toFixed(3)} + ${bVal.toFixed(3)} = ${totalVal.toFixed(3)}`,
+      `f_Y(${y0.toFixed(2)}) = \\hl{fold-jacobian}{crimson}{\\frac{1}{2\\sqrt{${y0.toFixed(2)}}}}\\!\\hl{branch-sum}{purple}{\\bigl[f_X(${x0.toFixed(2)}) + f_X(-${x0.toFixed(2)})\\bigr]} = ${bVal.toFixed(3)} + ${bVal.toFixed(3)} = ${totalVal.toFixed(3)}`,
     );
   }
 
@@ -1217,6 +1369,9 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
 
+    const hlPolar = activeHl === 'polar-jacobian';
+    const hlSumPolar = activeHl === 'branch-sum';
+
     // Highlight inner reference ring (r = 0.22) in amber
     const drawAnnulus = (a: number, b: number, col: RGB, alpha: number) => {
       ctx.beginPath();
@@ -1226,25 +1381,40 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillStyle = rgba(col, alpha);
       ctx.fill();
     };
-    drawAnnulus(refLo, refHi, T.amber, 0.28);
-    drawAnnulus(rLo, rHi, T.teal, 0.28);
+    drawAnnulus(refLo, refHi, T.amber, hlPolar ? 0.16 : 0.28);
+    drawAnnulus(rLo, rHi, T.teal, hlPolar ? 0.44 : 0.28);
+    if (hlPolar) {
+      ctx.strokeStyle = rgba(T.teal, 0.34);
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rLo * R, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, rHi * R, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Wedge patch comparison (Δθ = 0.65 rad)
     const dTh = 0.65;
     const th0 = -0.75;
-    const drawWedge = (a: number, b: number, col: RGB) => {
+    const drawWedge = (a: number, b: number, col: RGB, boost = false) => {
       ctx.beginPath();
       ctx.arc(cx, cy, b * R, th0, th0 + dTh);
       ctx.arc(cx, cy, a * R, th0 + dTh, th0, true);
       ctx.closePath();
-      ctx.fillStyle = rgba(col, 0.52);
+      ctx.fillStyle = rgba(col, boost ? 0.72 : hlPolar ? 0.28 : 0.52);
       ctx.fill();
-      ctx.strokeStyle = rgba(col, 0.98);
-      ctx.lineWidth = 1.6;
+      if (boost) {
+        ctx.strokeStyle = rgba(col, 0.34);
+        ctx.lineWidth = 6.0;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(col, boost ? 1.0 : 0.98);
+      ctx.lineWidth = boost ? 2.6 : 1.6;
       ctx.stroke();
     };
-    drawWedge(refLo, refHi, T.amber);
-    drawWedge(rLo, rHi, T.teal);
+    drawWedge(refLo, refHi, T.amber, false);
+    drawWedge(rLo, rHi, T.teal, hlPolar);
 
     // Plot darts
     let cntRef = 0;
@@ -1310,16 +1480,16 @@ export function mountToys(root: HTMLElement): () => void {
       const isProbe = mid >= rLo && mid <= rHi;
       const isRef = mid >= refLo && mid <= refHi;
       ctx.fillStyle = isProbe
-        ? rgba(T.teal, 0.58)
+        ? rgba(T.teal, hlPolar ? 0.78 : 0.58)
         : isRef
-          ? rgba(T.amber, 0.55)
-          : rgba(T.blue, 0.25);
+          ? rgba(T.amber, hlPolar ? 0.3 : 0.55)
+          : rgba(T.blue, hlPolar ? 0.14 : 0.25);
       ctx.strokeStyle = isProbe
-        ? rgba(T.teal, 0.96)
+        ? rgba(T.teal, hlPolar ? 1.0 : 0.96)
         : isRef
-          ? rgba(T.amber, 0.96)
-          : rgba(T.blue, 0.5);
-      ctx.lineWidth = 1.1;
+          ? rgba(T.amber, hlPolar ? 0.58 : 0.96)
+          : rgba(T.blue, hlPolar ? 0.32 : 0.5);
+      ctx.lineWidth = isProbe && hlPolar ? 2.1 : 1.1;
       const px = toRX(a);
       const pw = toRX(b) - px - 1;
       const py = toRY(dens);
@@ -1329,7 +1499,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Naive uniform f(r) = 1 dashed line
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.crimson, 0.78);
+    ctx.strokeStyle = rgba(T.crimson, hlPolar || hlSumPolar ? 0.38 : 0.78);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(toRX(0), toRY(1));
@@ -1338,17 +1508,28 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Exact linear density f_R(r) = 2r
-    ctx.strokeStyle = rgba(T.purple, 0.98);
-    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(toRX(0), toRY(0));
     ctx.lineTo(toRX(1), toRY(2));
+    if (hlPolar || hlSumPolar) {
+      ctx.strokeStyle = rgba(hlPolar ? T.teal : T.purple, 0.32);
+      ctx.lineWidth = 7.0;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(hlPolar ? T.teal : T.purple, 0.98);
+    ctx.lineWidth = hlPolar || hlSumPolar ? 3.4 : 2.6;
     ctx.stroke();
 
     // Probe point on 2r
+    if (hlPolar || hlSumPolar) {
+      ctx.fillStyle = rgba(hlPolar ? T.teal : T.purple, 0.3);
+      ctx.beginPath();
+      ctx.arc(toRX(r0), toRY(2 * r0), 9.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = rgba(T.teal, 1);
     ctx.beginPath();
-    ctx.arc(toRX(r0), toRY(2 * r0), 4.8, 0, Math.PI * 2);
+    ctx.arc(toRX(r0), toRY(2 * r0), hlPolar || hlSumPolar ? 5.6 : 4.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.2;
@@ -1389,7 +1570,7 @@ export function mountToys(root: HTMLElement): () => void {
     valJ2Param.textContent = dr.toFixed(2);
     j2Readout.textContent = `N=${darts.length} darts · P(R≤0.5)=${empHalf.toFixed(3)} (exact 0.250) · E[R]=${meanR.toFixed(3)} (exact 0.667) · ring r₀=${r0.toFixed(2)} holds ${cntProbe} darts (${exactAreaRatio.toFixed(1)}× ref)`;
     j2Eq.innerHTML = renderInlineMath(
-      `dA = r\\,dr\\,d\\theta \\implies f_R(r) = 2r, \\qquad f_R(${r0.toFixed(2)}) = ${(2 * r0).toFixed(2)}, \\qquad \\mathbb{P}(R \\le 0.5) = 0.250`,
+      `dA = \\hl{polar-jacobian}{teal}{r\\,dr\\,d\\theta} \\implies f_R(r) = \\hl{polar-jacobian}{teal}{2r}, \\qquad f_R(${r0.toFixed(2)}) = ${(2 * r0).toFixed(2)}, \\qquad \\mathbb{P}(R \\le 0.5) = 0.250`,
     );
   }
 
@@ -1657,10 +1838,14 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillStyle = rgba(T.card, 0.94);
     ctx.fill();
 
+    const hlInv = activeHl === 'invariant-measure';
+
     // Draw first 160 chords
     const visN = 160;
     for (let i = 0; i < visN; i++) {
-      const col = pool.longBig[i] ? rgba(T.teal, 0.34) : rgba(T.crimson, 0.28);
+      const col = pool.longBig[i]
+        ? rgba(T.teal, hlInv ? 0.22 : 0.34)
+        : rgba(T.crimson, hlInv ? 0.18 : 0.28);
       drawChordInDisk(ctx, lCx, lCy, lR, pool.nx[i], pool.ny[i], pool.p[i], col, 1.05);
     }
 
@@ -1694,9 +1879,16 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Dashed shifted test circle overlay inside the big circle
+    if (hlInv) {
+      ctx.strokeStyle = rgba(T.purple, 0.3);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.arc(lCx + sx * lR, lCy - sy * lR, sr * lR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 3]);
-    ctx.strokeStyle = rgba(T.purple, 0.96);
-    ctx.lineWidth = 2.1;
+    ctx.strokeStyle = rgba(T.purple, hlInv ? 1.0 : 0.96);
+    ctx.lineWidth = hlInv ? 2.9 : 2.1;
     ctx.beginPath();
     ctx.arc(lCx + sx * lR, lCy - sy * lR, sr * lR, 0, Math.PI * 2);
     ctx.stroke();
@@ -1742,8 +1934,15 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     drawInscribedTriangle(ctx, rCx, rCy, rR, rgba(T.fg, 0.72));
-    ctx.strokeStyle = rgba(T.purple, 0.96);
-    ctx.lineWidth = 2.0;
+    if (hlInv) {
+      ctx.strokeStyle = rgba(T.purple, 0.3);
+      ctx.lineWidth = 7.5;
+      ctx.beginPath();
+      ctx.arc(rCx, rCy, rR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.purple, hlInv ? 1.0 : 0.96);
+    ctx.lineWidth = hlInv ? 3.0 : 2.0;
     ctx.beginPath();
     ctx.arc(rCx, rCy, rR, 0, Math.PI * 2);
     ctx.stroke();
@@ -1752,6 +1951,13 @@ export function mountToys(root: HTMLElement): () => void {
     const barAreaTop = rCy + rR + 18;
     const barX = rBox.x + 86;
     const barW = Math.max(80, rBox.w - 150);
+    if (hlInv) {
+      ctx.fillStyle = rgba(T.purple, 0.1);
+      ctx.strokeStyle = rgba(T.purple, 0.65);
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(rBox.x + 6, barAreaTop - 5, rBox.w - 12, 48);
+      ctx.strokeRect(rBox.x + 6, barAreaTop - 5, rBox.w - 12, 48);
+    }
     const rows = [
       { label: 'Big circle', val: pBig, col: T.blue },
       { label: 'Test circle', val: pSm, col: invariant ? T.teal : T.crimson },
@@ -1795,13 +2001,15 @@ export function mountToys(root: HTMLElement): () => void {
       rBox.y + 8,
       rgba(T.bg, 0.9),
       'right',
+      15,
+      hlInv ? rgba(T.purple, 0.95) : undefined,
     );
 
     valJ3Shift.textContent = effOff.toFixed(2);
     valJ3Scale.textContent = sr.toFixed(2);
     j3Readout.textContent = `${info.label} · exact=${info.theory.toFixed(3)} · big=${pBig.toFixed(3)} · small=${pSm.toFixed(3)} (n=${hitN}) · drift=${driftSign}${drift.toFixed(3)} · ${invariant ? 'survives shift & zoom' : 'breaks invariance'}`;
     j3Eq.innerHTML = renderInlineMath(
-      `\\mathbb{P}_{\\text{big}}(\\ell > \\sqrt{3}) = ${pBig.toFixed(3)} \\;(${info.tex}), \\qquad \\mathbb{P}_{\\text{small}} = ${pSm.toFixed(3)}, \\qquad \\Delta = ${driftSign}${drift.toFixed(3)}`,
+      `\\mathbb{P}_{\\text{big}}(\\ell > \\sqrt{3}) = ${pBig.toFixed(3)} \\;(${info.tex}), \\qquad \\mathbb{P}_{\\text{small}} = ${pSm.toFixed(3)}, \\qquad \\hl{invariant-measure}{purple}{\\Delta = ${driftSign}${drift.toFixed(3)}}`,
     );
   }
 
@@ -1894,6 +2102,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1910,6 +2122,7 @@ export function mountToys(root: HTMLElement): () => void {
 
   return () => {
     stopJ3Anim();
+    offMathHl();
     s1Canvas.removeEventListener('pointerdown', onS1Down);
     s1Canvas.removeEventListener('pointermove', onS1Move);
     s2Canvas.removeEventListener('pointerdown', onS2Down);

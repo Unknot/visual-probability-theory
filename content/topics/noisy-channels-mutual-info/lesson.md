@@ -36,8 +36,8 @@
         aria-label="Interactive two-panel Hamming (7,4) visualization showing MacKay's three overlapping parity circles A, B, and C with clickable data bits s1 to s4 and parity bits t1 to t3 on the left, paired with a parity syndrome ledger and sent-received-repaired codeword strip on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-nc1-ok"></span>Satisfied parity circle (even)</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc1-err"></span>Violated circle / flipped bit</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc1-fix"></span>Decoder target reticle</span>
+        <span class="legend-item" data-hl="syndrome-vector"><span class="swatch" id="sw-nc1-err"></span>Violated circle / flipped bit</span>
+        <span class="legend-item" data-hl="min-distance"><span class="swatch" id="sw-nc1-fix"></span>Decoder target reticle</span>
         <span class="legend-item"><span class="swatch" id="sw-nc1-data"></span>Data bits ($s_1\ldots s_4$)</span>
       </div>
     </div>
@@ -47,7 +47,7 @@
     <div class="eq-bridge" id="nc1-eq"></div>
   </div>
 
-  $$\mathbf{z} = H\mathbf{r} \pmod{2}, \qquad d_{\min} = 3, \qquad R = \frac{4}{7} \approx 0.571$$
+  $$\hl{syndrome-vector}{crimson}{\mathbf{z}} = H\mathbf{r} \pmod{2}, \qquad \hl{min-distance}{gold}{d_{\min} = 3}, \qquad R = \frac{4}{7} \approx 0.571$$
 
   <div class="aha-box">
     <span class="aha-label">One Check, Seven Unique Addresses</span>
@@ -138,9 +138,9 @@ print(f"err1={(dec(r1)!=tx).sum()} err2={(dec(r2)!=tx).sum()} unc={1-(1-f)**4:.4
       <canvas id="canvas-nc-bsc" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel Binary Symmetric Channel visualization showing input-output crossover wires scaled by probability flow and a stacked entropy bar on the left, paired with Shannon capacity C(f) = 1 - H2(f), current mutual information I(X;Y), and Hamming (7,4) and repetition R3 rate lines on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-nc2-cap"></span>Shannon capacity $C_{\mathrm{BSC}}(f)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc2-mi"></span>Active $I(X; Y)$ (depends on $p_1$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc2-noise"></span>Noise crossover / lost $H(X \mid Y)$</span>
+        <span class="legend-item" data-hl="bsc-capacity"><span class="swatch" id="sw-nc2-cap"></span>Shannon capacity $C_{\mathrm{BSC}}(f)$</span>
+        <span class="legend-item" data-hl="bsc-mutual-info"><span class="swatch" id="sw-nc2-mi"></span>Active $I(X; Y)$ (depends on $p_1$)</span>
+        <span class="legend-item" data-hl="noise-entropy"><span class="swatch" id="sw-nc2-noise"></span>Noise crossover / lost $H(X \mid Y)$</span>
         <span class="legend-item"><span class="swatch" id="sw-nc2-rate"></span>Code rates ($4/7$ and $1/3$)</span>
       </div>
     </div>
@@ -148,14 +148,14 @@ print(f"err1={(dec(r1)!=tx).sum()} err2={(dec(r2)!=tx).sum()} unc={1-(1-f)**4:.4
       <div class="viz-readout" id="nc2-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="noise-entropy">
         <div class="control-label">
           <span>Channel flip rate $f$</span>
           <span class="control-val" id="val-nc2-f">0.10</span>
         </div>
         <input id="sl-nc2-f" type="range" min="0.00" max="0.50" step="0.01" value="0.10" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="bsc-mutual-info">
         <div class="control-label">
           <span>Input bias $p_1 = \mathbb{P}(X = 1)$</span>
           <span class="control-val" id="val-nc2-p1">0.50</span>
@@ -166,7 +166,7 @@ print(f"err1={(dec(r1)!=tx).sum()} err2={(dec(r2)!=tx).sum()} unc={1-(1-f)**4:.4
     <div class="eq-bridge" id="nc2-eq"></div>
   </div>
 
-  $$I(X; Y) = H(X) - H(X \mid Y) = H(Y) - H_2(f) \;\le\; C_{\mathrm{BSC}}(f) = 1 - H_2(f)$$
+  $$\hl{bsc-mutual-info}{teal}{I(X; Y)} = H(X) - H(X \mid Y) = H(Y) - \hl{noise-entropy}{amber}{H_2(f)} \;\le\; \hl{bsc-capacity}{blue}{C_{\mathrm{BSC}}(f)} = 1 - H_2(f)$$
 
   <div class="aha-box">
     <span class="aha-label">Capacity Is a Hard Cliff, Not a Guideline</span>
@@ -253,16 +253,16 @@ print(f"C_f10={1-H2(f):.4f} I_p15={H2(q1)-H2(f):.4f} f_ham={f_ham:.4f} f_rep={f_
         aria-label="Two-panel mutual information visualization showing a clickable 2x2 or 3x3 joint probability matrix with marginal sums on the left, paired with two dynamically overlapping entropy circles for H(X), H(Y), conditional entropies H(X|Y) and H(Y|X), and mutual information I(X;Y) plus a stacked decomposition bar on the right"></canvas>
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-nc3-hx"></span>$H(X \mid Y)$ (X alone)</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc3-mi"></span>$I(X; Y)$ (shared bits)</span>
+        <span class="legend-item" data-hl="kl-mutual-info"><span class="swatch" id="sw-nc3-mi"></span>$I(X; Y)$ (shared bits)</span>
         <span class="legend-item"><span class="swatch" id="sw-nc3-hy"></span>$H(Y \mid X)$ (Y alone)</span>
-        <span class="legend-item"><span class="swatch" id="sw-nc3-neg"></span>Negative PMI cell ($p < p_x p_y$)</span>
+        <span class="legend-item" data-hl="pmi-surprise"><span class="swatch" id="sw-nc3-neg"></span>Negative PMI cell ($p < p_x p_y$)</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="nc3-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="kl-mutual-info">
         <div class="control-label">
           <span>Independence Mix $\alpha$ (blend toward $P_X P_Y$)</span>
           <span class="control-val" id="val-nc3-alpha">0.00</span>
@@ -273,7 +273,7 @@ print(f"C_f10={1-H2(f):.4f} I_p15={H2(q1)-H2(f):.4f} f_ham={f_ham:.4f} f_rep={f_
     <div class="eq-bridge" id="nc3-eq"></div>
   </div>
 
-  $$I(X; Y) = D_{\mathrm{KL}}(P_{XY} \parallel P_X P_Y) = \sum_{x, y} p(x, y)\log_2 \frac{p(x, y)}{p(x)\,p(y)} \;\ge\; 0$$
+  $$I(X; Y) = \hl{kl-mutual-info}{teal}{D_{\mathrm{KL}}(P_{XY} \parallel P_X P_Y)} = \sum_{x, y} p(x, y)\,\hl{pmi-surprise}{crimson}{\log_2 \frac{p(x, y)}{p(x)\,p(y)}} \;\ge\; 0$$
 
   <div class="aha-box">
     <span class="aha-label">Zero Mutual Information Truly Means Independence</span>

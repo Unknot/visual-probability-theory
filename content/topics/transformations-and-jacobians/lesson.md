@@ -35,23 +35,23 @@
       <canvas id="canvas-jac-warp" class="viz-canvas" style="height: 345px;"
         aria-label="Three-panel Jacobian warper showing the input density f_X(x) with equal-width ribbons on the left, the monotone transformation curve y = g(x) with tangent slope in the center, and the warped output density f_Y(y) conserving total area 1 on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-j1-in"></span>Input density $f_X(x)$</span>
+        <span class="legend-item" data-hl="inverse-pullback"><span class="swatch" id="sw-j1-in"></span>Input density $f_X(x)$</span>
         <span class="legend-item"><span class="swatch" id="sw-j1-out"></span>Output density $f_Y(y)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-j1-probe"></span>Conserved probe ribbon</span>
+        <span class="legend-item" data-hl="area-ink"><span class="swatch" id="sw-j1-probe"></span>Conserved probe ribbon</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="j1-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="area-ink">
         <div class="control-label">
           <span>Probe position $x_0$ (or drag on sheet)</span>
           <span class="control-val" id="val-j1-x0">0.25</span>
         </div>
         <input id="sl-j1-x0" type="range" min="0.06" max="0.94" step="0.01" value="0.25" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="local-stretch">
         <div class="control-label">
           <span id="lbl-j1-param">Exponent $p$</span>
           <span class="control-val" id="val-j1-param">2.00</span>
@@ -62,7 +62,7 @@
     <div class="eq-bridge" id="j1-eq"></div>
   </div>
 
-  $$f_Y(y)\,|dy| = f_X(x)\,|dx| \qquad\Longrightarrow\qquad f_Y(y) = f_X\!\bigl(g^{-1}(y)\bigr)\left|\frac{dx}{dy}\right| = \frac{f_X(x)}{\bigl|g'(x)\bigr|}$$
+  $$\hl{area-ink}{amber}{f_Y(y)\,|dy|} = \hl{area-ink}{amber}{f_X(x)\,|dx|} \qquad\Longrightarrow\qquad f_Y(y) = \hl{inverse-pullback}{blue}{f_X\!\bigl(g^{-1}(y)\bigr)}\left|\frac{dx}{dy}\right| = \frac{f_X(x)}{\hl{local-stretch}{crimson}{\bigl|g'(x)\bigr|}}$$
 
   <div class="aha-box">
     <span class="aha-label">The Jacobian Is Just a Unit-Conversion Factor for Ink</span>
@@ -151,7 +151,7 @@ print(f"exp_mean={y_exp.mean():.3f} p_gt1={(y_exp&gt;1).mean():.3f} "
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-j2-a"></span><span id="lbl-j2-swa">$+x$ branch / probe ring</span></span>
         <span class="legend-item"><span class="swatch" id="sw-j2-b"></span><span id="lbl-j2-swb">$-x$ branch / inner reference</span></span>
-        <span class="legend-item"><span class="swatch" id="sw-j2-sum"></span><span id="lbl-j2-swsum">Total $f_Y(y)$ / exact $2r$</span></span>
+        <span class="legend-item" data-hl="branch-sum"><span class="swatch" id="sw-j2-sum"></span><span id="lbl-j2-swsum">Total $f_Y(y)$ / exact $2r$</span></span>
       </div>
     </div>
     <div class="viz-actions">
@@ -176,7 +176,7 @@ print(f"exp_mean={y_exp.mean():.3f} p_gt1={(y_exp&gt;1).mean():.3f} "
     <div class="eq-bridge" id="j2-eq"></div>
   </div>
 
-  $$f_Y(y) = \frac{1}{2\sqrt{y}}\!\Bigl[f_X(\sqrt{y}) + f_X(-\sqrt{y})\Bigr], \qquad dx\,dy = \bigl|\det J\bigr|\,dr\,d\theta = r\,dr\,d\theta, \qquad f_R(r) = 2r$$
+  $$f_Y(y) = \hl{fold-jacobian}{crimson}{\frac{1}{2\sqrt{y}}}\!\hl{branch-sum}{purple}{\Bigl[f_X(\sqrt{y}) + f_X(-\sqrt{y})\Bigr]}, \qquad dx\,dy = \bigl|\det J\bigr|\,dr\,d\theta = \hl{polar-jacobian}{teal}{r\,dr\,d\theta}, \qquad f_R(r) = \hl{polar-jacobian}{teal}{2r}$$
 
   <div class="aha-box">
     <span class="aha-label">PDF Height Can Exceed 1&mdash;Even Reach $\infty$!</span>
@@ -265,21 +265,21 @@ print(f"y2_mean={y2.mean():.3f} p_lt01={(y2&lt;0.1).mean():.3f} f_001={f_001:.3f
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-j3-long"></span>Long chord ($\ell > \sqrt{3}\,R$)</span>
         <span class="legend-item"><span class="swatch" id="sw-j3-short"></span>Short chord ($\ell \le \sqrt{3}\,R$)</span>
-        <span class="legend-item"><span class="swatch" id="sw-j3-sub"></span>Shifted inner test circle</span>
+        <span class="legend-item" data-hl="invariant-measure"><span class="swatch" id="sw-j3-sub"></span>Shifted inner test circle</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="j3-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="invariant-measure">
         <div class="control-label">
           <span>Inner circle offset (translation)</span>
           <span class="control-val" id="val-j3-shift">0.38</span>
         </div>
         <input id="sl-j3-shift" type="range" min="0.00" max="0.50" step="0.01" value="0.38" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="invariant-measure">
         <div class="control-label">
           <span>Inner circle radius $s$ (scale)</span>
           <span class="control-val" id="val-j3-scale">0.45</span>
@@ -290,7 +290,7 @@ print(f"y2_mean={y2.mean():.3f} p_lt01={(y2&lt;0.1).mean():.3f} f_001={f_001:.3f
     <div class="eq-bridge" id="j3-eq"></div>
   </div>
 
-  $$p_{\text{inv}}(r, \theta)\,dr\,d\theta = \text{const} \quad\Longrightarrow\quad \mathbb{P}(\ell > \sqrt{3}\,R) = \frac{1}{2}$$
+  $$\hl{invariant-measure}{purple}{p_{\text{inv}}(r, \theta)\,dr\,d\theta} = \text{const} \quad\Longrightarrow\quad \mathbb{P}(\ell > \sqrt{3}\,R) = \frac{1}{2}$$
 
   <div class="aha-box">
     <span class="aha-label">Only One Measure Survives Translation, Scale &amp; Rotation</span>

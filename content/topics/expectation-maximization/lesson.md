@@ -50,7 +50,7 @@
     <div class="eq-bridge" id="em1-eq"></div>
   </div>
 
-  $$r_{ik} = \frac{\pi_k\,\mathcal{N}(x_i \mid \mu_k, \sigma_k^2)}{\sum_{j=1}^{K}\pi_j\,\mathcal{N}(x_i \mid \mu_j, \sigma_j^2)}, \qquad \mu_k^{\mathrm{new}} = \frac{\sum_i r_{ik}\,x_i}{N_k}, \qquad N_k = \sum_i r_{ik}$$
+  $$\hl{responsibility-weight}{teal}{r_{ik}} = \frac{\pi_k\,\mathcal{N}(x_i \mid \mu_k, \sigma_k^2)}{\sum_{j=1}^{K}\pi_j\,\mathcal{N}(x_i \mid \mu_j, \sigma_j^2)}, \qquad \mu_k^{\mathrm{new}} = \hl{weighted-fulcrum}{amber}{\frac{\sum_i r_{ik}\,x_i}{N_k}}, \qquad N_k = \sum_i r_{ik}$$
 
   <div class="aha-box">
     <span class="aha-label">Why Soft Fractional Labels Beat Hard Splits</span>
@@ -145,7 +145,7 @@ print(f"mu={np.round(mu,3)} sd={np.round(s,3)} ll={np.sum(np.log(p[0]*pdf(x,mu[0
     <div class="eq-bridge" id="em2-eq"></div>
   </div>
 
-  $$\boldsymbol{\mu}_k^{\mathrm{new}} = \frac{1}{N_k}\sum_{i=1}^{n} r_{ik}\mathbf{x}_i, \qquad \Sigma_k^{\mathrm{new}} = \frac{1}{N_k}\sum_{i=1}^{n} r_{ik}(\mathbf{x}_i - \boldsymbol{\mu}_k^{\mathrm{new}})(\mathbf{x}_i - \boldsymbol{\mu}_k^{\mathrm{new}})^\top + \epsilon I_2$$
+  $$\boldsymbol{\mu}_k^{\mathrm{new}} = \frac{1}{N_k}\sum_{i=1}^{n} r_{ik}\mathbf{x}_i, \qquad \Sigma_k^{\mathrm{new}} = \hl{covariance-ellipse}{blue}{\frac{1}{N_k}\sum_{i=1}^{n} r_{ik}(\mathbf{x}_i - \boldsymbol{\mu}_k^{\mathrm{new}})(\mathbf{x}_i - \boldsymbol{\mu}_k^{\mathrm{new}})^\top} + \hl{covariance-floor}{crimson}{\epsilon I_2}$$
 
   <div class="aha-box">
     <span class="aha-label">Monotone Climb &ne; Global Optimum &mdash; &amp; the Singularity Trap</span>
@@ -231,9 +231,9 @@ print(f"min_step={np.min(np.diff(lls)):.4f} ll_init={lls[0]:.2f} ll_final={lls[-
       <canvas id="canvas-em-elbo" class="viz-canvas" style="height: 350px;"
         aria-label="Two-panel variational free energy visualization showing the concave teal ELBO parabola touching underneath the marginal log-likelihood curve with a crimson vertical KL gap on the left, paired with the step-by-step history staircase of log-likelihood versus ELBO on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-elb-ll"></span>Log-evidence $\ell(\theta) = \log p(\mathbf{x} \mid \theta)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-elb-l"></span>ELBO $\mathcal{L}(q, \theta) = -\mathcal{F}(q, \theta)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-elb-kl"></span>KL gap $D_{\mathrm{KL}}(q \parallel p) \ge 0$</span>
+        <span class="legend-item" data-hl="log-evidence"><span class="swatch" id="sw-elb-ll"></span>Log-evidence $\ell(\theta) = \log p(\mathbf{x} \mid \theta)$</span>
+        <span class="legend-item" data-hl="elbo-bound"><span class="swatch" id="sw-elb-l"></span>ELBO $\mathcal{L}(q, \theta) = -\mathcal{F}(q, \theta)$</span>
+        <span class="legend-item" data-hl="kl-gap"><span class="swatch" id="sw-elb-kl"></span>KL gap $D_{\mathrm{KL}}(q \parallel p) \ge 0$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -251,7 +251,7 @@ print(f"min_step={np.min(np.diff(lls)):.4f} ll_init={lls[0]:.2f} ll_final={lls[-
     <div class="eq-bridge" id="elb-eq"></div>
   </div>
 
-  $$\ell(\theta) \;=\; \underbrace{\mathbb{E}_{q(Z)}\!\left[\log p(\mathbf{x}, Z \mid \theta)\right] + H(q)}_{\mathrm{ELBO}\;\mathcal{L}(q,\theta) \;=\; -\mathcal{F}(q,\theta)} \;+\; \underbrace{D_{\mathrm{KL}}\!\bigl(q(Z) \parallel p(Z \mid \mathbf{x}, \theta)\bigr)}_{\ge\; 0}$$
+  $$\hl{log-evidence}{blue}{\ell(\theta)} \;=\; \hl{elbo-bound}{teal}{\underbrace{\mathbb{E}_{q(Z)}\!\left[\log p(\mathbf{x}, Z \mid \theta)\right] + H(q)}_{\mathrm{ELBO}\;\mathcal{L}(q,\theta) \;=\; -\mathcal{F}(q,\theta)}} \;+\; \hl{kl-gap}{crimson}{\underbrace{D_{\mathrm{KL}}\!\bigl(q(Z) \parallel p(Z \mid \mathbf{x}, \theta)\bigr)}_{\ge\; 0}}$$
 
   <div class="aha-box">
     <span class="aha-label">One Inequality Powers Both EM &amp; Variational Inference</span>

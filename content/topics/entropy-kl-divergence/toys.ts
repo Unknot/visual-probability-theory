@@ -2,7 +2,7 @@ import { fitCanvas, getThemeColors, observeResize, rgba } from '../../../src/lib
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createLogFactorialTable, createSeededRng } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import { type MathHighlightDef, wireCodeDrawers, wireMathHighlights, wireQuizCards } from '../../../src/components/VizStage';
 
 const SYMBOLS = ['A', 'B', 'C', 'D'] as const;
 const FACES = [1, 2, 3, 4, 5, 6] as const;
@@ -224,10 +224,49 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
   a: 'Every distribution matching $\\mathbb{E}[X] = 4.5$ obeys the constraint, but the Boltzmann ramp $p^*(k) \\propto e^{-\\lambda k}$ maximizes entropy (2.33 bits vs. 1.00 bit for a 50/50 split on 3 and 6). Across $N = 100$ rolls, it realizes about $10^{40}$ times more sequences without smuggling in extra assumptions.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'shannon-entropy': {
+    label: 'Shannon Entropy Floor',
+    tip: 'The irreducible average bit cost per symbol of the true source; no codebook compresses below it, and typical sequences concentrate right around it.',
+    color: 'blue',
+  },
+  'kl-tax': {
+    label: 'KL Compression Tax',
+    tip: 'Extra bits wasted per symbol by coding truth $P$ with belief $Q$; weighting by $p(x)$ punishes missing mass ruthlessly and makes forward $D_{\\mathrm{KL}}$ asymmetric.',
+    color: 'crimson',
+  },
+  'sample-surprise': {
+    label: 'Per-Flip Surprise',
+    tip: 'Average information cost per flip for sequence $\\mathbf{x}$; extreme strings like all-1s drop far below $H(p)$ while rare 0-heavy tails spike high above it.',
+    color: 'crimson',
+  },
+  'typical-set-size': {
+    label: 'Typical Set Size',
+    tip: 'Almost all probability mass lives inside these $\\approx 2^{n H(p)}$ sequences, an exponentially tiny subset of all $2^n$ strings whenever $p \\neq 0.5$.',
+    color: 'teal',
+  },
+  'maxent-kernel': {
+    label: 'Boltzmann-Gaussian Kernel',
+    tip: 'The linear term $-\\lambda_1 k$ tilts the mean into an exponential ramp, while $-\\lambda_2 k^2$ bends spread into a bell or a U-shape when $\\lambda_2 < 0$.',
+    color: 'blue',
+  },
+  'multiplicity-ratio': {
+    label: 'Multiplicity Ratio',
+    tip: 'Counts how many more length-$N$ roll sequences realize MaxEnt $p^*$ than rival $q$; by $N = 100$, even modest entropy edges dominate overwhelmingly.',
+    color: 'teal',
+  },
+  'entropy-gap': {
+    label: 'Entropy Gap (Nats)',
+    tip: 'Natural-log entropy lost by any rival $q$ meeting the same constraints; multiplying by $N$ rolls converts that gap into an exponential multiplicity advantage.',
+    color: 'amber',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
+  let activeHl: string | null = null;
 
   wireCodeDrawers(root);
   wireQuizCards(root, QUIZ_EXPLANATIONS);
@@ -317,6 +356,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     const slotW = leftBox.w / 4;
     const bw = Math.min(26, slotW * 0.32);
+    const hlCbH = activeHl === 'shannon-entropy';
+    const hlCbKl = activeHl === 'kl-tax';
     for (let i = 0; i < 4; i++) {
       const cx = leftBox.x + (i + 0.5) * slotW;
       const px = cx - bw - 3;
@@ -325,12 +366,21 @@ export function mountToys(root: HTMLElement): () => void {
       const qy = toY(qVec[i]);
 
       // P bar
-      ctx.fillStyle = rgba(T.blue, 0.85);
+      if (hlCbH) {
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fillRect(px - 3, py - 3, bw + 6, leftBox.y + leftBox.h - py + 3);
+      }
+      ctx.fillStyle = rgba(T.blue, hlCbH ? 0.98 : hlCbKl ? 0.42 : 0.85);
       ctx.fillRect(px, py, bw, leftBox.y + leftBox.h - py);
+      if (hlCbH) {
+        ctx.strokeStyle = rgba(T.blue, 1);
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(px, py, bw, leftBox.y + leftBox.h - py);
+      }
       // Q bar
-      ctx.fillStyle = rgba(T.amber, 0.82);
+      ctx.fillStyle = rgba(T.amber, hlCbH || hlCbKl ? 0.48 : 0.82);
       ctx.fillRect(qx, qy, bw, leftBox.y + leftBox.h - qy);
-      ctx.strokeStyle = rgba(T.fg, draggingQIdx === i ? 0.95 : 0.25);
+      ctx.strokeStyle = rgba(T.fg, draggingQIdx === i ? 0.95 : hlCbH || hlCbKl ? 0.16 : 0.25);
       ctx.lineWidth = draggingQIdx === i ? 2 : 1;
       ctx.strokeRect(qx, qy, bw, leftBox.y + leftBox.h - qy);
 
@@ -339,7 +389,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.arc(qx + bw / 2, qy, 4.2, 0, Math.PI * 2);
       ctx.fillStyle = rgba(T.card, 1);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.amber, 1);
+      ctx.strokeStyle = rgba(T.amber, hlCbH || hlCbKl ? 0.55 : 1);
       ctx.lineWidth = 2;
       ctx.stroke();
 
@@ -347,9 +397,9 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillStyle = rgba(T.blue, 0.98);
+      ctx.fillStyle = rgba(T.blue, hlCbKl ? 0.5 : 0.98);
       ctx.fillText(pVec[i].toFixed(2), px + bw / 2, py - 3);
-      ctx.fillStyle = rgba(T.amber, 0.98);
+      ctx.fillStyle = rgba(T.amber, hlCbH || hlCbKl ? 0.52 : 0.98);
       ctx.fillText(qVec[i].toFixed(2), qx + bw / 2, qy - 5);
 
       // Symbol + per-symbol bit length underneath
@@ -358,8 +408,11 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillStyle = rgba(T.fg, 0.92);
       ctx.fillText(SYMBOLS[i], cx, leftBox.y + leftBox.h + 6);
       const lenDiff = -log2(qVec[i]) - -log2(pVec[i]);
-      ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = Math.abs(lenDiff) > 1.2 ? rgba(T.crimson, 0.98) : rgba(T.muted, 0.9);
+      ctx.font = hlCbKl && Math.abs(lenDiff) > 0.3 ? '700 11px ui-monospace, SFMono-Regular, Menlo, monospace' : '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle =
+        Math.abs(lenDiff) > 1.2 || (hlCbKl && Math.abs(lenDiff) > 0.3)
+          ? rgba(T.crimson, 0.98)
+          : rgba(T.muted, 0.9);
       ctx.fillText(`${(-log2(qVec[i])).toFixed(1)}b`, cx, leftBox.y + leftBox.h + 21);
     }
 
@@ -391,28 +444,50 @@ export function mountToys(root: HTMLElement): () => void {
     const ghostKL = cbDir === 'pq' ? klQP : klPQ;
 
     const y0 = rightBox.y + 20;
-    const drawHBar = (y: number, label: string, seg1: number, seg2: number, c1: [number, number, number], c2: [number, number, number], dimmed = false) => {
-      const a = dimmed ? 0.34 : 0.88;
-      ctx.font = dimmed ? '11px system-ui, -apple-system, sans-serif' : '700 11.5px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = rgba(T.fg, dimmed ? 0.65 : 0.92);
+    const drawHBar = (
+      y: number,
+      label: string,
+      seg1: number,
+      seg2: number,
+      c1: [number, number, number],
+      c2: [number, number, number],
+      dimmed = false,
+      role: 'opt' | 'cross' | 'ghost' = 'opt',
+    ) => {
+      const w1 = barW(seg1);
+      const w2 = barW(seg2);
+      const isPBase = (role !== 'ghost' && cbDir === 'pq') || (role === 'ghost' && cbDir === 'qp');
+      const spotBase = hlCbH && isPBase;
+      const spotTax = hlCbKl && seg2 > 1e-4 && role === 'cross';
+      const baseAlpha = spotBase ? 0.98 : hlCbKl ? 0.32 : hlCbH ? 0.28 : dimmed ? 0.34 : 0.88;
+      const taxAlpha = spotTax ? 1.0 : hlCbH ? 0.24 : hlCbKl ? 0.42 : dimmed ? 0.32 : 0.92;
+
+      ctx.font = dimmed && !spotBase ? '11px system-ui, -apple-system, sans-serif' : '700 11.5px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.fg, spotBase || spotTax ? 1 : dimmed ? 0.55 : 0.92);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(label, rightBox.x, y - 4);
 
-      const w1 = barW(seg1);
-      const w2 = barW(seg2);
-      ctx.fillStyle = rgba(c1, a);
+      if (spotBase) {
+        ctx.fillStyle = rgba(T.blue, 0.22);
+        ctx.fillRect(rightBox.x - 3, y - 3, w1 + 6, rowH + 6);
+      }
+      ctx.fillStyle = rgba(c1, baseAlpha);
       ctx.fillRect(rightBox.x, y, w1, rowH);
       if (seg2 > 1e-4) {
-        ctx.fillStyle = rgba(c2, dimmed ? 0.32 : 0.92);
+        if (spotTax) {
+          ctx.fillStyle = rgba(T.crimson, 0.24);
+          ctx.fillRect(rightBox.x + w1 - 2, y - 4, w2 + 6, rowH + 8);
+        }
+        ctx.fillStyle = rgba(c2, taxAlpha);
         ctx.fillRect(rightBox.x + w1, y, w2, rowH);
         // Subtle hatch inside tax bar for colorblind clarity
         ctx.save();
         ctx.beginPath();
         ctx.rect(rightBox.x + w1, y, w2, rowH);
         ctx.clip();
-        ctx.strokeStyle = rgba(T.card, dimmed ? 0.2 : 0.35);
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = rgba(T.card, spotTax ? 0.48 : dimmed ? 0.2 : 0.35);
+        ctx.lineWidth = spotTax ? 2 : 1.5;
         for (let hx = rightBox.x + w1 - rowH; hx < rightBox.x + w1 + w2 + rowH; hx += 8) {
           ctx.beginPath();
           ctx.moveTo(hx, y + rowH);
@@ -424,6 +499,16 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.strokeStyle = rgba(T.border, 0.85);
       ctx.lineWidth = 1;
       ctx.strokeRect(rightBox.x, y, w1 + w2, rowH);
+      if (spotBase) {
+        ctx.strokeStyle = rgba(T.blue, 1);
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(rightBox.x, y, w1, rowH);
+      }
+      if (spotTax) {
+        ctx.strokeStyle = rgba(T.crimson, 1);
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(rightBox.x + w1, y, w2, rowH);
+      }
 
       // Value readout right next to bar
       ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -452,6 +537,8 @@ export function mountToys(root: HTMLElement): () => void {
       0,
       cbDir === 'pq' ? T.blue : T.amber,
       T.crimson,
+      false,
+      'opt',
     );
     drawHBar(
       y0 + rowH + 28,
@@ -462,6 +549,8 @@ export function mountToys(root: HTMLElement): () => void {
       activeKL,
       cbDir === 'pq' ? T.blue : T.amber,
       T.crimson,
+      false,
+      'cross',
     );
     drawHBar(
       y0 + 2 * (rowH + 28) + 4,
@@ -473,6 +562,7 @@ export function mountToys(root: HTMLElement): () => void {
       cbDir === 'pq' ? T.amber : T.blue,
       T.crimson,
       true,
+      'ghost',
     );
 
     // Axis ticks at bottom of rightBox
@@ -506,8 +596,12 @@ export function mountToys(root: HTMLElement): () => void {
       const colW = rightBox.w / 4;
       for (let i = 0; i < 4; i++) {
         const term = src[i] * log2(src[i] / Math.max(dst[i], 1e-12));
-        ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillStyle = term > 0.18 ? rgba(T.crimson, 0.98) : term < -0.05 ? rgba(T.teal, 0.95) : rgba(T.fg, 0.85);
+        if (hlCbKl && term > 0.05) {
+          ctx.fillStyle = rgba(T.crimson, 0.14);
+          ctx.fillRect(rightBox.x + i * colW - 3, sy + 14, colW - 2, 18);
+        }
+        ctx.font = hlCbKl && term > 0.05 ? '700 11px ui-monospace, SFMono-Regular, Menlo, monospace' : '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = term > 0.18 ? rgba(T.crimson, 0.98) : term < -0.05 ? rgba(T.teal, 0.95) : rgba(T.fg, hlCbKl ? 0.92 : 0.85);
         ctx.fillText(`${SYMBOLS[i]}: ${term >= 0 ? '+' : ''}${term.toFixed(2)}`, rightBox.x + i * colW, sy + 17);
       }
     }
@@ -522,8 +616,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== cbEqKey) {
       cbEqKey = eqKey;
       cbEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Decomposition</span>${renderInlineMath(`H(P,Q) = H(P) + D_{\\mathrm{KL}}(P \\parallel Q) = ${hP.toFixed(2)} + ${klPQ.toFixed(2)} = \\mathbf{${hPQ.toFixed(2)}\\text{ bits}}`, false)}</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Asymmetry</span>${renderInlineMath(`D_{\\mathrm{KL}}(P \\parallel Q) = \\mathbf{${klPQ.toFixed(3)}} \\;\\text{ vs. }\\; D_{\\mathrm{KL}}(Q \\parallel P) = \\mathbf{${klQP.toFixed(3)}}`, false)} &nbsp;(active: ${renderInlineMath(`${activeCross.toFixed(2)}\\text{ bits}`, false)})</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Decomposition</span>${renderInlineMath(`H(P,Q) = \\hl{shannon-entropy}{blue}{H(P)} + \\hl{kl-tax}{crimson}{D_{\\mathrm{KL}}(P \\parallel Q)} = \\hl{shannon-entropy}{blue}{${hP.toFixed(2)}} + \\hl{kl-tax}{crimson}{${klPQ.toFixed(2)}} = \\mathbf{${hPQ.toFixed(2)}\\text{ bits}}`, false)}</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Asymmetry</span>${renderInlineMath(`\\hl{kl-tax}{crimson}{D_{\\mathrm{KL}}(P \\parallel Q)} = \\hl{kl-tax}{crimson}{\\mathbf{${klPQ.toFixed(3)}}} \\;\\text{ vs. }\\; D_{\\mathrm{KL}}(Q \\parallel P) = \\mathbf{${klQP.toFixed(3)}}`, false)} &nbsp;(active: ${renderInlineMath(`${activeCross.toFixed(2)}\\text{ bits}`, false)})</div>`;
     }
   }
 
@@ -814,20 +908,72 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Bars for P(K = k)
+    const hlTypH = activeHl === 'shannon-entropy';
+    const hlTypSet = activeHl === 'typical-set-size';
+    const hlTypSurp = activeHl === 'sample-surprise';
+    const typDim = hlTypH || hlTypSet || hlTypSurp;
     const barW = Math.max(2, (rightBox.w / (typN + 1)) * 0.78);
+    let typKMin = typN + 1;
+    let typKMax = -1;
+    for (let k = 0; k <= typN; k++) {
+      if (isTyp[k]) {
+        if (k < typKMin) typKMin = k;
+        if (k > typKMax) typKMax = k;
+      }
+    }
+    if (hlTypSet && typKMax >= typKMin) {
+      const bx1 = toRX(typKMin) - barW / 2 - 2;
+      const bx2 = toRX(typKMax) + barW / 2 + 2;
+      ctx.fillStyle = rgba(T.teal, 0.13);
+      ctx.fillRect(bx1, rightBox.y, bx2 - bx1, rightBox.h);
+      ctx.strokeStyle = rgba(T.teal, 0.9);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx1, rightBox.y + 8);
+      ctx.lineTo(bx1, rightBox.y + 2);
+      ctx.lineTo(bx2, rightBox.y + 2);
+      ctx.lineTo(bx2, rightBox.y + 8);
+      ctx.stroke();
+    }
     for (let k = 0; k <= typN; k++) {
       const bx = toRX(k) - barW / 2;
       const by = toRY(probs[k]);
-      ctx.fillStyle = isTyp[k] ? rgba(T.teal, 0.78) : rgba(T.amber, 0.52);
+      const barAlpha = isTyp[k]
+        ? hlTypSet
+          ? 0.95
+          : typDim
+            ? 0.34
+            : 0.78
+        : hlTypSet
+          ? 0.2
+          : typDim
+            ? 0.24
+            : 0.52;
+      ctx.fillStyle = isTyp[k] ? rgba(T.teal, barAlpha) : rgba(T.amber, barAlpha);
       ctx.fillRect(bx, by, barW, rightBox.y + rightBox.h - by);
+      if (hlTypSet && isTyp[k]) {
+        ctx.strokeStyle = rgba(T.teal, 1);
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx, by, barW, rightBox.y + rightBox.h - by);
+      }
     }
 
     // Horizontal dashed H(p) line
+    const hy = toSY(hBin);
+    if (hlTypH) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.25);
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(rightBox.x, hy);
+      ctx.lineTo(rightBox.x + rightBox.w, hy);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.85);
-    ctx.lineWidth = 1.4;
-    const hy = toSY(hBin);
+    ctx.strokeStyle = rgba(T.blue, hlTypH ? 1 : typDim ? 0.36 : 0.85);
+    ctx.lineWidth = hlTypH ? 2.6 : 1.4;
     ctx.beginPath();
     ctx.moveTo(rightBox.x, hy);
     ctx.lineTo(rightBox.x + rightBox.w, hy);
@@ -835,16 +981,32 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.restore();
 
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(T.blue, 0.98);
+    ctx.fillStyle = rgba(T.blue, hlTypH ? 1 : typDim ? 0.48 : 0.98);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     ctx.fillText(`H(p)=${hBin.toFixed(2)}b`, rightBox.x + 4, Math.max(rightBox.y + 12, hy - 3));
 
     // Surprise per flip dashed curve
+    if (hlTypSurp) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.22);
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let k = 0; k <= typN; k++) {
+        const sx = toRX(k);
+        const sy = toSY(surps[k]);
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.setLineDash([6, 3]);
-    ctx.strokeStyle = rgba(T.crimson, 0.94);
-    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = rgba(T.crimson, hlTypSurp ? 1 : typDim ? 0.3 : 0.94);
+    ctx.lineWidth = hlTypSurp ? 3.0 : 1.9;
     ctx.beginPath();
     for (let k = 0; k <= typN; k++) {
       const sx = toRX(k);
@@ -859,12 +1021,18 @@ export function mountToys(root: HTMLElement): () => void {
     const mlk = typP >= 0.5 ? typN : 0;
     const mx = toRX(mlk);
     const my = toRY(probs[mlk]);
+    if (hlTypSurp) {
+      ctx.beginPath();
+      ctx.arc(mx, my, 9, 0, Math.PI * 2);
+      ctx.fillStyle = rgba(T.crimson, 0.26);
+      ctx.fill();
+    }
     ctx.beginPath();
-    ctx.arc(mx, my, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(T.crimson, 1);
+    ctx.arc(mx, my, hlTypSurp ? 5.2 : 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(T.crimson, typDim && !hlTypSurp ? 0.42 : 1);
     ctx.fill();
     ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = rgba(T.crimson, 0.98);
+    ctx.fillStyle = rgba(T.crimson, typDim && !hlTypSurp ? 0.45 : 0.98);
     ctx.textAlign = typP >= 0.5 ? 'right' : 'left';
     ctx.textBaseline = 'bottom';
     ctx.fillText(typP >= 0.5 ? 'all-1s' : 'all-0s', typP >= 0.5 ? mx - 4 : mx + 4, Math.min(rightBox.y + rightBox.h - 14, my - 5));
@@ -890,8 +1058,8 @@ export function mountToys(root: HTMLElement): () => void {
     if (eqKey !== typEqKey) {
       typEqKey = eqKey;
       typEq.innerHTML =
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Dasher Zoom</span>${renderInlineMath(`\\text{width}(\\texttt{${typSeq.join('')}}) = ${seqWidth.toFixed(4)} \\implies -\\log_2 w = \\mathbf{${seqBits.toFixed(2)}\\text{ bits}}`, false)} &nbsp;(avg ${renderInlineMath(`${depth} H(p) = ${expBits.toFixed(2)}`, false)})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Typical Set</span>${renderInlineMath(`|T_{0.12}^{(${typN})}| \\approx 2^{${log2TypCount.toFixed(1)}}`, false)} vs. ${renderInlineMath(`2^{n H(p)} = 2^{${nH.toFixed(1)}}`, false)} &nbsp;(mass ${renderInlineMath(`${(typMass * 100).toFixed(1)}\\%`, false)})</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Dasher Zoom</span>${renderInlineMath(`\\text{width}(\\texttt{${typSeq.join('')}}) = ${seqWidth.toFixed(4)} \\implies \\hl{sample-surprise}{crimson}{-\\tfrac{1}{${depth}}\\log_2 w = ${(seqBits / Math.max(1, depth)).toFixed(2)}\\text{ b/flip}}`, false)} &nbsp;(avg ${renderInlineMath(`${depth} \\hl{shannon-entropy}{blue}{H(p)} = ${expBits.toFixed(2)}\\text{b}`, false)})</div>` +
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Typical Set</span>${renderInlineMath(`\\hl{typical-set-size}{teal}{|T_{0.12}^{(${typN})}| \\approx 2^{${log2TypCount.toFixed(1)}}}`, false)} vs. ${renderInlineMath(`\\hl{typical-set-size}{teal}{2^{n H(p)} = 2^{${nH.toFixed(1)}}}`, false)} &nbsp;(mass ${renderInlineMath(`${(typMass * 100).toFixed(1)}\\%`, false)})</div>`;
     }
   }
 
@@ -1040,22 +1208,35 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Bars (MaxEnt filled + rival outline)
+    const hlMeKernel = activeHl === 'maxent-kernel';
+    const hlMeMult = activeHl === 'multiplicity-ratio';
+    const hlMeGap = activeHl === 'entropy-gap';
+    const meDim = hlMeKernel || hlMeMult || hlMeGap;
     const bw = slotW * 0.62;
     for (let i = 0; i < 6; i++) {
       const cx = leftBox.x + (i + 0.5) * slotW;
       const bx = cx - bw / 2;
       const by = toLY(pMe[i]);
-      ctx.fillStyle = rgba(T.teal, 0.72);
+      if (hlMeMult) {
+        ctx.fillStyle = rgba(T.teal, 0.2);
+        ctx.fillRect(bx - 3, by - 3, bw + 6, leftBox.y + leftBox.h - by + 3);
+      }
+      ctx.fillStyle = rgba(T.teal, hlMeMult ? 0.92 : hlMeGap ? 0.5 : hlMeKernel ? 0.34 : 0.72);
       ctx.fillRect(bx, by, bw, leftBox.y + leftBox.h - by);
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = rgba(T.teal, hlMeMult ? 1 : hlMeKernel ? 0.42 : 0.98);
+      ctx.lineWidth = hlMeMult ? 2.2 : 1;
       ctx.strokeRect(bx, by, bw, leftBox.y + leftBox.h - by);
 
       // Rival dashed/amber marker bar
       if (rival.p[i] > 1e-4) {
         const ry = toLY(rival.p[i]);
-        ctx.strokeStyle = rgba(T.amber, 0.98);
-        ctx.lineWidth = 2.4;
+        if (hlMeGap) {
+          ctx.strokeStyle = rgba(T.amber, 0.32);
+          ctx.lineWidth = 6.5;
+          ctx.strokeRect(bx + 3, ry, bw - 6, Math.max(2, leftBox.y + leftBox.h - ry));
+        }
+        ctx.strokeStyle = rgba(T.amber, hlMeGap ? 1 : meDim ? 0.3 : 0.98);
+        ctx.lineWidth = hlMeGap ? 3.0 : 2.4;
         ctx.strokeRect(bx + 3, ry, bw - 6, Math.max(2, leftBox.y + leftBox.h - ry));
       }
 
@@ -1068,11 +1249,6 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Smooth continuous envelope curve
-    ctx.save();
-    ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
     const zGrid: number[] = [];
     for (let s = 0; s <= 100; s++) {
       const x = 0.65 + (s / 100) * 5.7;
@@ -1083,15 +1259,32 @@ export function mountToys(root: HTMLElement): () => void {
     // Match normalization over discrete integer sum
     let discSum = 0;
     for (let k = 1; k <= 6; k++) discSum += Math.exp(-(lam1 * k + lam2 * k * k) - maxG);
-    for (let s = 0; s <= 100; s++) {
-      const x = 0.65 + (s / 100) * 5.7;
-      const val = exps[s] / discSum;
-      const px = leftBox.x + ((x - 0.5) / 6) * leftBox.w;
-      const py = toLY(clamp(val, 0, maxP * 1.05));
-      if (s === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    const traceEnv = () => {
+      ctx.beginPath();
+      for (let s = 0; s <= 100; s++) {
+        const x = 0.65 + (s / 100) * 5.7;
+        const val = exps[s] / discSum;
+        const px = leftBox.x + ((x - 0.5) / 6) * leftBox.w;
+        const py = toLY(clamp(val, 0, maxP * 1.05));
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    };
+    if (hlMeKernel) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.26);
+      ctx.lineWidth = 8.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      traceEnv();
+      ctx.restore();
     }
-    ctx.stroke();
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = rgba(T.blue, hlMeKernel ? 1 : meDim ? 0.34 : 0.95);
+    ctx.lineWidth = hlMeKernel ? 3.0 : 2.0;
+    traceEnv();
     ctx.restore();
 
     // Mean pin marker triangle on x-axis
@@ -1141,10 +1334,22 @@ export function mountToys(root: HTMLElement): () => void {
     cols.forEach((c, idx) => {
       const cx = rightBox.x + (idx + 0.5) * rSlot;
       const by = toRY(c.val);
-      ctx.fillStyle = rgba(c.col, 0.82);
+      const isMaxCol = idx === 0;
+      const spotCol = (hlMeMult && isMaxCol) || (hlMeGap && !isMaxCol);
+      const colAlpha = spotCol ? 0.98 : hlMeGap && isMaxCol ? 0.55 : meDim ? 0.34 : 0.82;
+      if (spotCol) {
+        ctx.fillStyle = rgba(c.col, 0.2);
+        ctx.fillRect(cx - rbw / 2 - 4, by - 4, rbw + 8, rightBox.y + rightBox.h - by + 4);
+      }
+      ctx.fillStyle = rgba(c.col, colAlpha);
       ctx.fillRect(cx - rbw / 2, by, rbw, rightBox.y + rightBox.h - by);
+      if (spotCol) {
+        ctx.strokeStyle = rgba(c.col, 1);
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(cx - rbw / 2, by, rbw, rightBox.y + rightBox.h - by);
+      }
       ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = rgba(T.fg, 0.95);
+      ctx.fillStyle = rgba(T.fg, meDim && !spotCol ? 0.55 : 0.95);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(`${(c.val / LOG2).toFixed(2)}b`, cx, Math.min(rightBox.y + rightBox.h - 16, by + 6));
@@ -1154,17 +1359,68 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(c.label, cx, rightBox.y + rightBox.h + 6);
     });
 
+    // Vertical gap bracket showing H_nat(p*) - H_nat(q) when entropy-gap is highlighted
+    if (hlMeGap && dHNat > 0.01) {
+      const yTop = toRY(hMeNat);
+      const yBot = toRY(hRvNat);
+      const gx = rightBox.x + rSlot;
+      const x1 = rightBox.x + 0.5 * rSlot + rbw / 2 + 2;
+      const x2 = rightBox.x + 1.5 * rSlot - rbw / 2 - 2;
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = rgba(T.amber, 0.78);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, yTop);
+      ctx.lineTo(gx + 10, yTop);
+      ctx.moveTo(gx - 10, yBot);
+      ctx.lineTo(x2, yBot);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = rgba(T.amber, 1);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(gx, yTop + 1);
+      ctx.lineTo(gx, yBot - 1);
+      ctx.moveTo(gx - 4, yTop + 5);
+      ctx.lineTo(gx, yTop + 1);
+      ctx.lineTo(gx + 4, yTop + 5);
+      ctx.moveTo(gx - 4, yBot - 5);
+      ctx.lineTo(gx, yBot - 1);
+      ctx.lineTo(gx + 4, yBot - 5);
+      ctx.stroke();
+
+      const gapLbl = `ΔH=${dHNat.toFixed(2)}`;
+      ctx.font = '700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const tw = ctx.measureText(gapLbl).width + 8;
+      const gy = (yTop + yBot) / 2;
+      ctx.fillStyle = rgba(T.card, 0.94);
+      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(gx - tw / 2, gy - 9, tw, 18);
+      ctx.strokeRect(gx - tw / 2, gy - 9, tw, 18);
+      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(gapLbl, gx, gy);
+    }
+
     // Ratio pill badge neatly in the headroom above log(6)
     const badgeY = rightBox.y + 6;
-    ctx.fillStyle = rgba(T.surface, 0.92);
-    ctx.strokeStyle = rgba(T.teal, 0.72);
-    ctx.lineWidth = 1.2;
     const bwBadge = Math.min(rightBox.w - 4, 210);
     const bxBadge = rightBox.x + (rightBox.w - bwBadge) / 2;
+    if (hlMeMult) {
+      ctx.fillStyle = rgba(T.teal, 0.22);
+      ctx.fillRect(bxBadge - 4, badgeY - 4, bwBadge + 8, 40);
+    }
+    ctx.fillStyle = rgba(T.surface, hlMeMult ? 0.98 : 0.92);
+    ctx.strokeStyle = rgba(T.teal, hlMeMult ? 1 : meDim ? 0.45 : 0.72);
+    ctx.lineWidth = hlMeMult ? 2.4 : 1.2;
     ctx.fillRect(bxBadge, badgeY, bwBadge, 32);
     ctx.strokeRect(bxBadge, badgeY, bwBadge, 32);
     ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillStyle = rgba(T.teal, meDim && !hlMeMult ? 0.52 : 1);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`W*/W ≈ ${formatPower10(log10Ratio)} (N=${meN})`, bxBadge + bwBadge / 2, badgeY + 16);
@@ -1181,13 +1437,13 @@ export function mountToys(root: HTMLElement): () => void {
       meEqKey = eqKey;
       const distLaw =
         meMode === 'none'
-          ? 'p^*(k) = 1/6'
+          ? 'p^*(k) = \\hl{maxent-kernel}{blue}{1/6}'
           : meMode === 'mean'
-            ? `p^*(k) \\propto \\exp(${(-lam1).toFixed(3)}\\,k)`
-            : `p^*(k) \\propto \\exp(${(-lam1).toFixed(2)}\\,k ${-lam2 >= 0 ? '+' : ''}${(-lam2).toFixed(2)}\\,k^2)`;
+            ? `p^*(k) \\propto \\hl{maxent-kernel}{blue}{\\exp(${(-lam1).toFixed(3)}\\,k)}`
+            : `p^*(k) \\propto \\hl{maxent-kernel}{blue}{\\exp(${(-lam1).toFixed(2)}\\,k ${-lam2 >= 0 ? '+' : ''}${(-lam2).toFixed(2)}\\,k^2)}`;
       meEq.innerHTML =
         `<div class="eq-bridge-row"><span class="eq-bridge-tag">MaxEnt Law</span>${renderInlineMath(distLaw, false)} &nbsp;(entropy ${renderInlineMath(`${hMeBits.toFixed(3)}\\text{ bits}`, false)})</div>` +
-        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Multiplicity</span>${renderInlineMath(`\\frac{W(p^*)}{W(q)} \\approx e^{${meN}\\cdot ${dHNat.toFixed(3)}} \\approx ${formatPower10Tex(log10Ratio)}`, false)}</div>`;
+        `<div class="eq-bridge-row"><span class="eq-bridge-tag">Multiplicity</span>${renderInlineMath(`\\hl{multiplicity-ratio}{teal}{\\frac{W(p^*)}{W(q)}} \\approx e^{${meN}\\cdot \\hl{entropy-gap}{amber}{${dHNat.toFixed(3)}}} \\approx \\hl{multiplicity-ratio}{teal}{${formatPower10Tex(log10Ratio)}}`, false)}</div>`;
     }
   }
 
@@ -1262,6 +1518,13 @@ export function mountToys(root: HTMLElement): () => void {
   redrawAll();
   let lastW = Math.max(260, Math.floor(cbCanvas.getBoundingClientRect().width));
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawCodebook();
+    drawTypical();
+    drawMaxEnt();
+  });
+
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
     redrawAll();
@@ -1279,6 +1542,7 @@ export function mountToys(root: HTMLElement): () => void {
     cbCanvas.removeEventListener('pointermove', onCbMove);
     cbCanvas.removeEventListener('pointerup', onCbUp);
     cbCanvas.removeEventListener('pointercancel', onCbUp);
+    offMathHl();
     offTheme();
     offResize();
   };

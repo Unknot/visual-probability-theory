@@ -49,7 +49,7 @@
     <div class="eq-bridge" id="mc1-eq"></div>
   </div>
 
-  $$v_{t+1} = v_t P, \qquad \pi = \pi P, \qquad \mathrm{TV}(v_t, \pi) = \tfrac{1}{2}\sum_i \bigl|v_t(i) - \pi(i)\bigr|$$
+  $$v_{t+1} = v_t P, \qquad \hl{stationary-eq}{teal}{\pi = \pi P}, \qquad \mathrm{TV}(v_t, \pi) = \hl{tv-distance}{crimson}{\tfrac{1}{2}\sum_i \bigl|v_t(i) - \pi(i)\bigr|}$$
 
   <div class="aha-box">
     <span class="aha-label">Ergodicity: Irreducible + Aperiodic = Memory Forgotten</span>
@@ -131,14 +131,14 @@ print(f"pi={np.round(pi_s,3)} lam2={lam2:.3f} TV_t4={tvs[3]:.3f} TV_t10={tvs[9]:
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-mc2-tv"></span>Exact $\mathrm{TV}(v_t, \pi)$</span>
         <span class="legend-item"><span class="swatch" id="sw-mc2-env" style="height:2px;border-top:2px dashed;background:none;"></span>Spectral decay $\tfrac{1}{2}|\lambda_2|^t$</span>
-        <span class="legend-item"><span class="swatch" id="sw-mc2-gap"></span>Spectral gap $\gamma = 1 - |\lambda_2|$</span>
+        <span class="legend-item" data-hl="spectral-gap"><span class="swatch" id="sw-mc2-gap"></span>Spectral gap $\gamma = 1 - |\lambda_2|$</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="mc2-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="bridge-eps">
         <div class="control-label">
           <span>Bridge probability $\varepsilon$ (shrink to trap!)</span>
           <span class="control-val" id="val-mc2-eps">0.02</span>
@@ -156,7 +156,7 @@ print(f"pi={np.round(pi_s,3)} lam2={lam2:.3f} TV_t4={tvs[3]:.3f} TV_t10={tvs[9]:
     <div class="eq-bridge" id="mc2-eq"></div>
   </div>
 
-  $$\lambda_2 = 1 - 2\varepsilon, \qquad \gamma = 1 - |\lambda_2| = 2\varepsilon, \qquad t_{\mathrm{mix}}(0.05) \;\approx\; \frac{\log(10)}{1 - |\lambda_2|}$$
+  $$\lambda_2 = 1 - \hl{bridge-eps}{amber}{2\varepsilon}, \qquad \hl{spectral-gap}{crimson}{\gamma = 1 - |\lambda_2|} = 2\varepsilon, \qquad t_{\mathrm{mix}}(0.05) \;\approx\; \hl{mixing-time}{crimson}{\frac{\log(10)}{1 - |\lambda_2|}}$$
 
   <div class="aha-box">
     <span class="aha-label">Halve the Gap, Double the Wait</span>
@@ -245,14 +245,14 @@ for eps in (0.25, 0.10, 0.02, 0.01):
       <div class="legend-row">
         <span class="legend-item"><span class="swatch" id="sw-mc3-rwm"></span>Random-Walk Metropolis (RWM)</span>
         <span class="legend-item"><span class="swatch" id="sw-mc3-hmc"></span>Hamiltonian Monte Carlo (HMC)</span>
-        <span class="legend-item"><span class="swatch" id="sw-mc3-cnt"></span>Target 68% / 95% contours</span>
+        <span class="legend-item" data-hl="potential-u"><span class="swatch" id="sw-mc3-cnt"></span>Target 68% / 95% contours</span>
       </div>
     </div>
     <div class="viz-actions">
       <div class="viz-readout" id="mc3-readout"></div>
     </div>
     <div class="viz-controls">
-      <div class="control-item">
+      <div class="control-item" data-hl="potential-u">
         <div class="control-label">
           <span>Ridge correlation $\rho$ (aspect ratio)</span>
           <span class="control-val" id="val-mc3-rho">0.96</span>
@@ -270,7 +270,7 @@ for eps in (0.25, 0.10, 0.02, 0.01):
     <div class="eq-bridge" id="mc3-eq"></div>
   </div>
 
-  $$H(\mathbf{x}, \mathbf{p}) = \underbrace{\tfrac{1}{2}\mathbf{x}^\top\Sigma^{-1}\mathbf{x}}_{U(\mathbf{x})} + \underbrace{\tfrac{1}{2}\|\mathbf{p}\|^2}_{K(\mathbf{p})}, \qquad \frac{d\mathbf{x}}{d\tau} = \mathbf{p}, \qquad \frac{d\mathbf{p}}{d\tau} = -\nabla U(\mathbf{x})$$
+  $$H(\mathbf{x}, \mathbf{p}) = \hl{potential-u}{blue}{\underbrace{\tfrac{1}{2}\mathbf{x}^\top\Sigma^{-1}\mathbf{x}}_{U(\mathbf{x})}} + \hl{kinetic-k}{teal}{\underbrace{\tfrac{1}{2}\|\mathbf{p}\|^2}_{K(\mathbf{p})}}, \qquad \frac{d\mathbf{x}}{d\tau} = \mathbf{p}, \qquad \frac{d\mathbf{p}}{d\tau} = -\nabla U(\mathbf{x})$$
 
   <div class="aha-box">
     <span class="aha-label">Momentum Beats Random Walks by an Order of Magnitude</span>

@@ -2,7 +2,50 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, normalPdf } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
+
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'optimal-action': {
+    label: 'Bayes-Optimal Action',
+    tip: 'Picks the single decision minimizing expected posterior loss, shifting between the mean, median, mode, or a quantile as the cost cradle reshapes.',
+    color: 'teal',
+  },
+  'loss-cradle': {
+    label: 'Loss Function Cradle',
+    tip: 'Scores every mismatch between truth $\\theta$ and action $a$; steep asymmetric walls push the optimal choice away from high-penalty mistakes.',
+    color: 'amber',
+  },
+  'posterior-weight': {
+    label: 'Posterior Belief Weight',
+    tip: 'Weights each hypothetical penalty by your updated probability $p(\\theta \\mid x)$, so costly errors in low-density tails barely move the minimum.',
+    color: 'blue',
+  },
+  'optimal-threshold': {
+    label: 'Optimal Decision Threshold',
+    tip: 'Marks where expected false-alarm and missed-event costs tie, falling below 0.50 whenever missing a true event hurts more than acting falsely.',
+    color: 'teal',
+  },
+  'cost-ratio': {
+    label: 'Error Cost Ratio',
+    tip: 'Sets the minimum posterior odds needed to justify acting; if false alarms become ten times costlier, the required odds jump tenfold.',
+    color: 'crimson',
+  },
+  'prior-weight': {
+    label: 'Prior Risk Weight',
+    tip: 'Determines which true parameters dominate integrated Bayes risk; shrinking scale $\\tau$ concentrates weight near zero and favors stronger shrinkage rules.',
+    color: 'purple',
+  },
+  'js-shrinkage-gain': {
+    label: 'James–Stein Risk Savings',
+    tip: 'Measures the exact squared-error reduction below the flat MLE risk $d$; it vanishes for $d \\le 2$ yet stays strictly positive everywhere once $d \\ge 3$.',
+    color: 'teal',
+  },
+};
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -95,6 +138,7 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
 
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -396,6 +440,11 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.rect(s1Layout.x0, topY, plotW, topH - 1);
     ctx.clip();
 
+    const hlOpt = activeHl === 'optimal-action';
+    const hlCradle = activeHl === 'loss-cradle';
+    const hlPost = activeHl === 'posterior-weight';
+    const dimS1 = hlOpt || hlCradle || hlPost;
+
     // Cost cradle fill (subtle translucent cradle rising from action a)
     ctx.beginPath();
     for (let i = 0; i < cache.visGrid.length; i++) {
@@ -409,7 +458,10 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(toX(preset.max), baseTop);
     ctx.lineTo(toX(preset.min), baseTop);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, T.dark ? 0.14 : 0.12);
+    ctx.fillStyle = rgba(
+      T.amber,
+      hlCradle ? (T.dark ? 0.3 : 0.26) : dimS1 ? (T.dark ? 0.08 : 0.07) : T.dark ? 0.14 : 0.12,
+    );
     ctx.fill();
 
     // Cost cradle stroke
@@ -422,8 +474,13 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = rgba(T.amber, 0.88);
-    ctx.lineWidth = 2.0;
+    if (hlCradle) {
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = 8.0;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlCradle ? 1 : dimS1 ? 0.42 : 0.88);
+    ctx.lineWidth = hlCradle ? 3.0 : dimS1 ? 1.6 : 2.0;
     ctx.setLineDash([5, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -438,7 +495,10 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toX(preset.max), baseTop);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.blue, T.dark ? 0.24 : 0.2);
+    ctx.fillStyle = rgba(
+      T.blue,
+      hlPost ? (T.dark ? 0.38 : 0.34) : dimS1 ? (T.dark ? 0.11 : 0.09) : T.dark ? 0.24 : 0.2,
+    );
     ctx.fill();
 
     ctx.beginPath();
@@ -449,8 +509,13 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
-    ctx.strokeStyle = rgba(T.blue, 0.96);
-    ctx.lineWidth = 2.4;
+    if (hlPost) {
+      ctx.strokeStyle = rgba(T.blue, 0.3);
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlPost ? 1 : dimS1 ? 0.45 : 0.96);
+    ctx.lineWidth = hlPost ? 3.3 : dimS1 ? 1.9 : 2.4;
     ctx.stroke();
 
     // For 0-1 Band loss, highlight the hit band [a-delta, a+delta]
@@ -483,18 +548,32 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Optimal a* vertical dashed pin
     const optX = toX(opt.aStar);
+    if (hlOpt) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 9.0;
+      ctx.beginPath();
+      ctx.moveTo(optX, topY + 6);
+      ctx.lineTo(optX, baseTop);
+      ctx.stroke();
+    }
     ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = rgba(T.teal, hlOpt ? 1 : dimS1 ? 0.48 : 0.95);
+    ctx.lineWidth = hlOpt ? 3.0 : 2.0;
     ctx.beginPath();
     ctx.moveTo(optX, topY + 6);
     ctx.lineTo(optX, baseTop);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = rgba(T.teal, 1);
+    if (hlOpt) {
+      ctx.fillStyle = rgba(T.teal, 0.3);
+      ctx.beginPath();
+      ctx.arc(optX, baseTop, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.teal, hlOpt ? 1 : dimS1 ? 0.55 : 1);
     ctx.beginPath();
-    ctx.arc(optX, baseTop, 5.2, 0, Math.PI * 2);
+    ctx.arc(optX, baseTop, hlOpt ? 6.5 : 5.2, 0, Math.PI * 2);
     ctx.fill();
 
     // User action a solid line + draggable handle
@@ -585,8 +664,8 @@ export function mountToys(root: HTMLElement): () => void {
     const pyNow = toBotY(rNow);
     const pyOpt = toBotY(opt.riskStar);
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = rgba(T.teal, 0.55);
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(T.teal, hlOpt ? 0.9 : 0.55);
+    ctx.lineWidth = hlOpt ? 2.0 : 1.2;
     ctx.beginPath();
     ctx.moveTo(s1Layout.x0, pyOpt);
     ctx.lineTo(s1Layout.x1, pyOpt);
@@ -603,9 +682,15 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Optimal dot & user dot
+    if (hlOpt) {
+      ctx.fillStyle = rgba(T.teal, 0.3);
+      ctx.beginPath();
+      ctx.arc(optX, pyOpt, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = rgba(T.teal, 1);
     ctx.beginPath();
-    ctx.arc(optX, pyOpt, 5.2, 0, Math.PI * 2);
+    ctx.arc(optX, pyOpt, hlOpt ? 6.6 : 5.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba(T.bg, 1);
     ctx.lineWidth = 1.4;
@@ -660,14 +745,14 @@ export function mountToys(root: HTMLElement): () => void {
 
     const eqRule =
       s1State.loss === 'l2'
-        ? `a^* = \\mathbb{E}[\\theta \\mid x] = ${opt.aStar.toFixed(dec)}`
+        ? `\\hl{optimal-action}{teal}{a^*} = \\mathbb{E}[\\theta \\mid x] = ${opt.aStar.toFixed(dec)}`
         : s1State.loss === 'l1'
-          ? `a^* = \\mathrm{Median}(\\theta \\mid x) = ${opt.aStar.toFixed(dec)}`
+          ? `\\hl{optimal-action}{teal}{a^*} = \\mathrm{Median}(\\theta \\mid x) = ${opt.aStar.toFixed(dec)}`
           : s1State.loss === '01'
-            ? `a^* \\approx \\mathrm{Mode}(\\theta \\mid x) = ${opt.aStar.toFixed(dec)}`
-            : `a^* = F^{-1}\\!\\left(\\frac{${s1State.ratio.toFixed(1)}}{${(s1State.ratio + 1).toFixed(1)}}\\right) = ${opt.aStar.toFixed(dec)}`;
+            ? `\\hl{optimal-action}{teal}{a^*} \\approx \\mathrm{Mode}(\\theta \\mid x) = ${opt.aStar.toFixed(dec)}`
+            : `\\hl{optimal-action}{teal}{a^*} = F^{-1}\\!\\left(\\frac{${s1State.ratio.toFixed(1)}}{${(s1State.ratio + 1).toFixed(1)}}\\right) = ${opt.aStar.toFixed(dec)}`;
     bd1Eq.innerHTML = renderInlineMath(
-      `${preset.formula}:\\quad ${eqRule}, \\qquad R(a) - R(a^*) = ${regret.toFixed(3)}`,
+      `\\hl{posterior-weight}{blue}{${preset.formula}}:\\quad ${eqRule}, \\qquad R(a) - R(a^*) = ${regret.toFixed(3)}`,
     );
   }
 
@@ -942,6 +1027,9 @@ export function mountToys(root: HTMLElement): () => void {
       { label: sc.waitLabel, c0: '0.0', c1: cFn.toFixed(1), col: T.blue, win: bestAct.name === sc.waitLabel },
     ];
 
+    const hlThr = activeHl === 'optimal-threshold';
+    const hlRatio = activeHl === 'cost-ratio';
+
     matrixRows.forEach((row, idx) => {
       const ry = ty + 24 + idx * rowH;
       ctx.fillStyle = row.win ? rgba(row.col, T.dark ? 0.22 : 0.12) : rgba(T.card, 0.6);
@@ -949,6 +1037,21 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.strokeStyle = row.win ? rgba(row.col, 0.78) : rgba(T.border, 0.85);
       ctx.lineWidth = row.win ? 1.6 : 1;
       ctx.strokeRect(tx, ry, tw, rowH);
+
+      if (hlRatio && idx === 0) {
+        ctx.fillStyle = rgba(T.crimson, T.dark ? 0.34 : 0.22);
+        ctx.fillRect(tx + col0, ry, colW, rowH);
+        ctx.strokeStyle = rgba(T.crimson, 0.96);
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(tx + col0 + 1, ry + 1, colW - 2, rowH - 2);
+      }
+      if (hlRatio && idx === matrixRows.length - 1) {
+        ctx.fillStyle = rgba(T.blue, T.dark ? 0.3 : 0.18);
+        ctx.fillRect(tx + col0 + colW, ry, tw - col0 - colW, rowH);
+        ctx.strokeStyle = rgba(T.blue, 0.96);
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(tx + col0 + colW + 1, ry + 1, tw - col0 - colW - 2, rowH - 2);
+      }
 
       ctx.fillStyle = rgba(row.col, 0.96);
       ctx.font = '700 11px system-ui, -apple-system, sans-serif';
@@ -1036,8 +1139,8 @@ export function mountToys(root: HTMLElement): () => void {
     }
 
     // Optimal lower envelope highlight
-    ctx.strokeStyle = rgba(T.teal, 0.45);
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = rgba(T.teal, hlThr ? 0.68 : hlRatio ? 0.24 : 0.45);
+    ctx.lineWidth = hlThr ? 11 : 7;
     ctx.beginPath();
     for (let i = 0; i <= 100; i++) {
       const qv = i / 100;
@@ -1048,32 +1151,69 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Action cost lines
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = rgba(T.crimson, 0.95);
+    ctx.lineWidth = hlRatio ? 3.0 : hlThr ? 1.8 : 2.2;
+    ctx.strokeStyle = rgba(T.crimson, hlThr ? 0.55 : 0.95);
     ctx.beginPath();
     ctx.moveTo(toRX(0), toRY(cFp));
     ctx.lineTo(toRX(1), toRY(0));
     ctx.stroke();
 
-    ctx.strokeStyle = rgba(T.blue, 0.95);
+    ctx.strokeStyle = rgba(T.blue, hlThr ? 0.55 : 0.95);
     ctx.beginPath();
     ctx.moveTo(toRX(0), toRY(0));
     ctx.lineTo(toRX(1), toRY(cFn));
     ctx.stroke();
 
     if (sc.hasWatch) {
-      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.strokeStyle = rgba(T.amber, hlThr || hlRatio ? 0.48 : 0.95);
       ctx.beginPath();
       ctx.moveTo(toRX(0), toRY(cW0));
       ctx.lineTo(toRX(1), toRY(cW1));
       ctx.stroke();
     }
 
+    if (hlRatio) {
+      ctx.fillStyle = rgba(T.crimson, 0.3);
+      ctx.beginPath();
+      ctx.arc(toRX(0), toRY(cFp), 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.beginPath();
+      ctx.arc(toRX(0), toRY(cFp), 5.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.bg, 1);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = rgba(T.blue, 0.3);
+      ctx.beginPath();
+      ctx.arc(toRX(1), toRY(cFn), 10.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(T.blue, 1);
+      ctx.beginPath();
+      ctx.arc(toRX(1), toRY(cFn), 5.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(T.bg, 1);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
     // Optimal threshold dashed line(s)
-    ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = rgba(T.teal, 0.95);
-    ctx.lineWidth = 1.9;
     const thrList = hasMiddle ? [t1, t2] : [tStar];
+    if (hlThr) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 9.0;
+      for (const thr of thrList) {
+        const txPos = toRX(thr);
+        ctx.beginPath();
+        ctx.moveTo(txPos, y0);
+        ctx.lineTo(txPos, y1);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = rgba(T.teal, hlRatio ? 0.5 : 0.98);
+    ctx.lineWidth = hlThr ? 3.0 : 1.9;
     for (const thr of thrList) {
       const txPos = toRX(thr);
       ctx.beginPath();
@@ -1081,9 +1221,15 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(txPos, y1);
       ctx.stroke();
       const hitCost = hasMiddle && thr === t1 ? rWait(thr) : rAct(thr);
+      if (hlThr) {
+        ctx.fillStyle = rgba(T.teal, 0.32);
+        ctx.beginPath();
+        ctx.arc(txPos, toRY(hitCost), 10.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.fillStyle = rgba(T.teal, 1);
       ctx.beginPath();
-      ctx.arc(txPos, toRY(hitCost), 4.6, 0, Math.PI * 2);
+      ctx.arc(txPos, toRY(hitCost), hlThr ? 6.0 : 4.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.setLineDash([]);
@@ -1136,12 +1282,12 @@ export function mountToys(root: HTMLElement): () => void {
     if (hasMiddle) {
       bd2Readout.textContent = `q=${qNow.toFixed(2)} · Winner: ${bestAct.name} (cost ${bestAct.cost.toFixed(2)}) · t₁*=${t1.toFixed(3)}, t₂*=${t2.toFixed(3)}`;
       bd2Eq.innerHTML = renderInlineMath(
-        `t_1^* = ${t1.toFixed(3)}, \\quad t_2^* = ${t2.toFixed(3)} \\implies \\text{at } q = ${qNow.toFixed(2)},\\; \\textbf{${bestAct.name}} \\text{ minimizes cost } (${bestAct.cost.toFixed(2)})`,
+        `\\hl{optimal-threshold}{teal}{t_1^*} = ${t1.toFixed(3)}, \\quad \\hl{optimal-threshold}{teal}{t_2^*} = ${t2.toFixed(3)} \\implies \\text{at } q = ${qNow.toFixed(2)},\\; \\textbf{${bestAct.name}} \\text{ minimizes cost } (${bestAct.cost.toFixed(2)})`,
       );
     } else {
       bd2Readout.textContent = `q=${qNow.toFixed(2)} · Winner: ${bestAct.name} (cost ${bestAct.cost.toFixed(2)}) · t*=${tStar.toFixed(3)} · c_FN/c_FP=${s2State.ratio.toFixed(2)}`;
       bd2Eq.innerHTML = renderInlineMath(
-        `t^* = \\frac{${cFp.toFixed(1)}}{${cFp.toFixed(1)} + ${cFn.toFixed(1)}} = ${tStar.toFixed(3)}, \\qquad R_{\\mathrm{Act}}(${qNow.toFixed(2)}) = ${rAct(qNow).toFixed(2)}, \\quad R_{\\mathrm{Wait}}(${qNow.toFixed(2)}) = ${rWait(qNow).toFixed(2)}`,
+        `\\hl{optimal-threshold}{teal}{t^*} = \\frac{${cFp.toFixed(1)}}{${cFp.toFixed(1)} + ${cFn.toFixed(1)}} = ${tStar.toFixed(3)}, \\qquad R_{\\mathrm{Act}}(${qNow.toFixed(2)}) = ${rAct(qNow).toFixed(2)}, \\quad R_{\\mathrm{Wait}}(${qNow.toFixed(2)}) = ${rWait(qNow).toFixed(2)}`,
       );
     }
   }
@@ -1262,6 +1408,10 @@ export function mountToys(root: HTMLElement): () => void {
     const toLX = (nt: number) => x0 + (nt / maxNorm) * (x1 - x0);
     const toLY = (rv: number) => y1 - clamp(rv / yMax, 0, 1) * (y1 - y0);
 
+    const hlPrior = activeHl === 'prior-weight';
+    const hlJsGain = activeHl === 'js-shrinkage-gain';
+    const dimS3 = hlPrior || hlJsGain;
+
     // Subtle shaded prior belief density band along bottom of chart: theta_i ~ N(0, tau^2)
     ctx.save();
     ctx.beginPath();
@@ -1277,13 +1427,48 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(maxNorm), y1);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.purple, T.dark ? 0.2 : 0.14);
+    ctx.fillStyle = rgba(
+      T.purple,
+      hlPrior ? (T.dark ? 0.42 : 0.3) : dimS3 ? (T.dark ? 0.08 : 0.06) : T.dark ? 0.2 : 0.14,
+    );
     ctx.fill();
+
+    if (hlPrior) {
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const nt = (i / 120) * maxNorm;
+        const wPrior = Math.exp(-0.5 * (nt / Math.max(0.2, tau)) ** 2);
+        const px = toLX(nt);
+        const py = y1 - wPrior * (y1 - y0) * 0.22;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = rgba(T.purple, 0.28);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      ctx.strokeStyle = rgba(T.purple, 0.96);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // James-Stein risk savings band below MLE ceiling when highlighted
+    if (hlJsGain && d >= 3) {
+      ctx.beginPath();
+      ctx.moveTo(toLX(0), toLY(d));
+      ctx.lineTo(toLX(maxNorm), toLY(d));
+      for (let i = 120; i >= 0; i--) {
+        const nt = (i / 120) * maxNorm;
+        ctx.lineTo(toLX(nt), toLY(jsRisk(d, nt)));
+      }
+      ctx.closePath();
+      ctx.fillStyle = rgba(T.teal, T.dark ? 0.26 : 0.18);
+      ctx.fill();
+    }
 
     // MLE constant line
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.amber, 0.92);
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = rgba(T.amber, hlPrior ? 0.45 : hlJsGain ? 0.78 : 0.92);
+    ctx.lineWidth = hlJsGain ? 2.2 : 2.0;
     ctx.beginPath();
     ctx.moveTo(toLX(0), toLY(d));
     ctx.lineTo(toLX(maxNorm), toLY(d));
@@ -1291,8 +1476,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Conjugate Bayes parabola
-    ctx.strokeStyle = rgba(T.blue, 0.94);
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = rgba(T.blue, hlPrior ? 0.55 : hlJsGain ? 0.35 : 0.94);
+    ctx.lineWidth = hlJsGain ? 1.7 : 2.2;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const nt = (i / 120) * maxNorm;
@@ -1303,8 +1488,6 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // James-Stein curve (strictly below MLE for d >= 3)
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.5;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const nt = (i / 120) * maxNorm;
@@ -1312,6 +1495,13 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(toLX(nt), toLY(rv));
       else ctx.lineTo(toLX(nt), toLY(rv));
     }
+    if (hlJsGain) {
+      ctx.strokeStyle = rgba(T.teal, 0.28);
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlPrior ? 0.45 : 0.98);
+    ctx.lineWidth = hlJsGain ? 3.4 : 2.5;
     ctx.stroke();
 
     // Vertical cursor at true norm ||theta||
@@ -1319,6 +1509,15 @@ export function mountToys(root: HTMLElement): () => void {
     const rMleNow = d;
     const rJsNow = jsRisk(d, norm);
     const rBNow = bayesShrinkRisk(d, tau, norm);
+
+    if (hlJsGain && d >= 3) {
+      ctx.strokeStyle = rgba(T.teal, 0.9);
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(nx, toLY(rMleNow));
+      ctx.lineTo(nx, toLY(rJsNow));
+      ctx.stroke();
+    }
 
     ctx.strokeStyle = rgba(T.fg, 0.65);
     ctx.lineWidth = 1.4;
@@ -1408,8 +1607,13 @@ export function mountToys(root: HTMLElement): () => void {
 
       ctx.fillStyle = rgba(T.border, 0.45);
       ctx.fillRect(bx + 44, ry + 3, barW, 13);
-      ctx.fillStyle = rgba(row.col, 0.92);
+      ctx.fillStyle = rgba(row.col, hlJsGain && idx !== 1 ? 0.42 : 0.92);
       ctx.fillRect(bx + 44, ry + 3, clamp((row.val / maxBr) * barW, 2, barW), 13);
+      if (hlJsGain && idx === 1) {
+        ctx.strokeStyle = rgba(T.teal, 0.96);
+        ctx.lineWidth = 2.0;
+        ctx.strokeRect(bx + 43, ry + 2, clamp((row.val / maxBr) * barW, 2, barW) + 2, 15);
+      }
 
       ctx.fillStyle = rgba(T.fg, 0.94);
       ctx.font = '600 10.5px ui-monospace, SFMono-Regular, monospace';
@@ -1447,7 +1651,7 @@ export function mountToys(root: HTMLElement): () => void {
     valBd3Norm.textContent = norm.toFixed(1);
     bd3Readout.textContent = `d=${d} · τ=${tau.toFixed(1)} · ‖θ‖=${norm.toFixed(1)} · R(MLE)=${rMleNow.toFixed(2)}, R(JS)=${rJsNow.toFixed(2)}, R(Bayes)=${rBNow.toFixed(2)} · BayesRisk: MLE=${brMle.toFixed(2)}, JS=${brJs.toFixed(2)}, Bayes=${brBayes.toFixed(2)}`;
     bd3Eq.innerHTML = renderInlineMath(
-      `d = ${d},\\; \\tau = ${tau.toFixed(1)}:\\quad r(\\pi, \\delta_{\\mathrm{MLE}}) = ${brMle.toFixed(2)}, \\quad r(\\pi, \\delta_{\\mathrm{JS}}) = ${brJs.toFixed(2)}, \\quad r(\\pi, \\delta_\\tau) = ${brBayes.toFixed(2)}`,
+      `d = ${d},\\; \\hl{prior-weight}{purple}{\\tau = ${tau.toFixed(1)}}:\\quad r(\\pi, \\delta_{\\mathrm{MLE}}) = ${brMle.toFixed(2)}, \\quad r(\\pi, \\delta_{\\mathrm{JS}}) = ${brJs.toFixed(2)}, \\quad r(\\pi, \\delta_\\tau) = ${brBayes.toFixed(2)}`,
     );
   }
 
@@ -1536,6 +1740,12 @@ export function mountToys(root: HTMLElement): () => void {
 
   syncS1SliderBounds();
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawCradle();
+    drawMatrix();
+    drawRisk();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1566,6 +1776,7 @@ export function mountToys(root: HTMLElement): () => void {
     s3Canvas.removeEventListener('pointerup', onS3Up);
     s3Canvas.removeEventListener('pointercancel', onS3Up);
 
+    offMathHl();
     offTheme();
     offResize();
   };

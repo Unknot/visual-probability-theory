@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath, renderTextWithMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -100,8 +105,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'Under $p = \\sin^2\\phi$, the Jacobian is $dp/d\\phi = 2\\sqrt{p(1-p)}$, so Fisher information transforms to $\\mathcal{I}(\\phi) = \\mathcal{I}(p)(dp/d\\phi)^2 = \\frac{1}{p(1-p)}\\cdot 4p(1-p) = 4$. Thus Jeffreys&rsquo; prior $p_J(\\phi) \\propto \\sqrt{\\mathcal{I}(\\phi)}$ is a flat constant $2/\\pi$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'fisher-info': {
+    label: 'Expected Fisher Information',
+    tip: 'Average sharpness across repeated samples; each independent draw adds curvature, so $\\mathcal{I}(\\theta)$ grows linearly with $n$ and surges near rare-event boundaries.',
+    color: 'purple',
+  },
+  'osculating-curvature': {
+    label: 'Negative Curvature',
+    tip: 'Downward bending at the summit measures how fast plausibility collapses; steeper parabola walls pin $\\hat{\\theta}$ tightly, unless a boundary spike sends curvature to $\\infty$.',
+    color: 'amber',
+  },
+  'cr-se-band': {
+    label: 'Half-Nat SE Band',
+    tip: 'Half-width where the osculating parabola drops by $-0.5$ nats; shrinking only as $1/\\sqrt{n}$, quadrupling sample size cuts this uncertainty band merely in half.',
+    color: 'blue',
+  },
+  'bias-discount': {
+    label: 'Bias-Slope Factor',
+    tip: 'Shrinking by $(1-\\alpha)$ sets $b\'(\\mu) = -\\alpha$, multiplying the variance floor by $(1-\\alpha)^2$ so biased estimators can legally undercut the unbiased limit near zero.',
+    color: 'amber',
+  },
+  'bias-penalty': {
+    label: 'Squared Bias Penalty',
+    tip: 'Systematic offset $b(\\theta)^2$ vanishes at $\\mu_0 = 0$ but grows quadratically off-center, quickly pushing total $\\mathrm{MSE}$ past the unbiased Sample Mean.',
+    color: 'crimson',
+  },
+  'jeffreys-density': {
+    label: 'Jeffreys Prior Density',
+    tip: 'Weighting by $\\sqrt{\\mathcal{I}(\\theta)}$ allocates equal prior mass per distinguishable Fisher step, keeping interval probabilities identical across any smooth coordinate relabeling.',
+    color: 'teal',
+  },
+  'jacobian-stretch': {
+    label: 'Jacobian Stretch Factor',
+    tip: 'Tracks how relabeling stretches or squeezes axis ticks; multiplying by $|d\\theta/d\\psi|$ preserves probability area so Jeffreys stays invariant where naive flat priors warp.',
+    color: 'amber',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -256,7 +300,16 @@ export function mountToys(root: HTMLElement): () => void {
       : { x: lBox.x + lBox.w + gap, y: 34, w: w - (lBox.x + lBox.w + gap) - padR, h: h - 58 };
 
     // Left panel: Log-likelihood crest + osculating parabola
+    const isHlFisher = activeHl === 'fisher-info';
+    const isHlCurv = activeHl === 'osculating-curvature';
+    const isHlBand = activeHl === 'cr-se-band';
+    const dimS1Left = isHlFisher || isHlCurv || isHlBand;
     drawPanelFrame(ctx, lBox, `Log-Likelihood Hilltop & Osculating Parabola (n = ${n})`, T);
+    if (isHlBand || isHlCurv) {
+      ctx.strokeStyle = rgba(isHlBand ? T.blue : T.amber, 0.72);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lBox.x, lBox.y, lBox.w, lBox.h);
+    }
 
     const spanHalf = atBoundary
       ? Math.max(0.2, seTrue * 4.2)
@@ -283,10 +336,20 @@ export function mountToys(root: HTMLElement): () => void {
     if (!atBoundary) {
       const bx1 = toLX(rawHat - seObs);
       const bx2 = toLX(rawHat + seObs);
-      ctx.fillStyle = rgba(T.blue, 0.14);
+      ctx.fillStyle = rgba(T.blue, isHlBand ? 0.28 : dimS1Left ? 0.06 : 0.14);
       ctx.fillRect(bx1, plotT, bx2 - bx1, plotB - plotT);
-      ctx.strokeStyle = rgba(T.blue, 0.55);
-      ctx.lineWidth = 1.2;
+      if (isHlBand) {
+        ctx.strokeStyle = rgba(T.blue, 0.26);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(bx1, plotT);
+        ctx.lineTo(bx1, plotB);
+        ctx.moveTo(bx2, plotT);
+        ctx.lineTo(bx2, plotB);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.blue, isHlBand ? 0.98 : dimS1Left ? 0.25 : 0.55);
+      ctx.lineWidth = isHlBand ? 2.4 : 1.2;
       ctx.beginPath();
       ctx.moveTo(bx1, plotT);
       ctx.lineTo(bx1, plotB);
@@ -303,8 +366,17 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(plotR, toLY(0));
     ctx.stroke();
 
+    if (isHlBand) {
+      ctx.strokeStyle = rgba(T.blue, 0.24);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(plotL, toLY(-0.5));
+      ctx.lineTo(plotR, toLY(-0.5));
+      ctx.stroke();
+    }
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = rgba(T.blue, 0.72);
+    ctx.strokeStyle = rgba(T.blue, isHlBand ? 1.0 : dimS1Left ? 0.32 : 0.72);
+    ctx.lineWidth = isHlBand ? 2.2 : 1.1;
     ctx.beginPath();
     ctx.moveTo(plotL, toLY(-0.5));
     ctx.lineTo(plotR, toLY(-0.5));
@@ -313,7 +385,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // True theta_0 vertical guide
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.crimson, 0.85);
+    ctx.strokeStyle = rgba(T.crimson, dimS1Left ? 0.38 : 0.85);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(toLX(theta0), plotT);
@@ -323,7 +395,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Exact relative log-likelihood curve
     const steps = 160;
-    ctx.strokeStyle = rgba(T.teal, 0.98);
+    ctx.strokeStyle = rgba(T.teal, dimS1Left ? 0.36 : 0.98);
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
@@ -338,34 +410,53 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Osculating parabola q(theta) = -0.5 * I_obs * (theta - hat)^2
     if (!atBoundary) {
-      ctx.setLineDash([6, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.96);
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const th = xLo + (i / steps) * (xHi - xLo);
-        const qv = -0.5 * iObs * (th - rawHat) * (th - rawHat);
-        const px = toLX(th);
-        const py = toLY(qv);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      const drawParabola = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const th = xLo + (i / steps) * (xHi - xLo);
+          const qv = -0.5 * iObs * (th - rawHat) * (th - rawHat);
+          const px = toLX(th);
+          const py = toLY(qv);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      };
+      if (isHlCurv) {
+        ctx.strokeStyle = rgba(T.amber, 0.28);
+        ctx.lineWidth = 8.5;
+        drawParabola();
       }
-      ctx.stroke();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = rgba(T.amber, isHlCurv ? 1.0 : dimS1Left ? 0.28 : 0.96);
+      ctx.lineWidth = isHlCurv ? 3.4 : 2.2;
+      drawParabola();
       ctx.setLineDash([]);
 
       // Mark the exact half-nat kiss points at hat +/- 1/sqrt(I_obs)
       for (const sgn of [-1, 1]) {
         const px = toLX(rawHat + sgn * seObs);
         const py = toLY(-0.5);
-        ctx.fillStyle = rgba(T.blue, 1);
+        if (isHlBand) {
+          ctx.fillStyle = rgba(T.blue, 0.28);
+          ctx.beginPath();
+          ctx.arc(px, py, 9.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = rgba(T.blue, isHlBand ? 1.0 : dimS1Left ? 0.35 : 1.0);
         ctx.beginPath();
-        ctx.arc(px, py, 4.0, 0, Math.PI * 2);
+        ctx.arc(px, py, isHlBand ? 5.8 : 4.0, 0, Math.PI * 2);
         ctx.fill();
+        if (isHlBand) {
+          ctx.strokeStyle = rgba(T.bg, 1);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
       }
     }
 
     // Peak dot at MLE
-    ctx.fillStyle = rgba(T.teal, 1);
+    ctx.fillStyle = rgba(T.teal, dimS1Left ? 0.45 : 1);
     ctx.beginPath();
     ctx.arc(toLX(rawHat), toLY(0), 5.0, 0, Math.PI * 2);
     ctx.fill();
@@ -388,8 +479,8 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(th.toFixed(2), toLX(th), plotB + 15);
     }
     ctx.textAlign = 'left';
-    ctx.fillStyle = rgba(T.blue, 0.92);
-    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = rgba(T.blue, isHlBand ? 1.0 : dimS1Left ? 0.4 : 0.92);
+    ctx.font = `${isHlBand ? '700' : '600'} 10px system-ui, -apple-system, sans-serif`;
     ctx.fillText('Δq = −½ nat', plotL + 4, toLY(-0.5) - 5);
 
     const pillLines = atBoundary
@@ -405,6 +496,11 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Right panel: Expected Fisher Information curve I(theta)
     drawPanelFrame(ctx, rBox, `Fisher Information I(θ) Across Domain`, T);
+    if (isHlFisher) {
+      ctx.strokeStyle = rgba(T.purple, 0.72);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rBox.x, rBox.y, rBox.w, rBox.h);
+    }
 
     const rpL = rBox.x + 42;
     const rpR = rBox.x + rBox.w - 14;
@@ -431,46 +527,66 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toRX(dHi), rpB);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.purple, 0.14);
+    ctx.fillStyle = rgba(T.purple, isHlFisher ? 0.30 : dimS1Left ? 0.06 : 0.14);
     ctx.fill();
 
     // Curve line
-    ctx.strokeStyle = rgba(T.purple, 0.96);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    for (let i = 0; i <= 100; i++) {
-      const th = dLo + (i / 100) * (dHi - dLo);
-      const px = toRX(th);
-      const py = toRY(spec.infoAt(n, th));
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    const drawInfoCurve = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const th = dLo + (i / 100) * (dHi - dLo);
+        const px = toRX(th);
+        const py = toRY(spec.infoAt(n, th));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    };
+    if (isHlFisher) {
+      ctx.strokeStyle = rgba(T.purple, 0.28);
+      ctx.lineWidth = 8.5;
+      drawInfoCurve();
     }
-    ctx.stroke();
+    ctx.strokeStyle = rgba(T.purple, isHlFisher ? 1.0 : dimS1Left ? 0.35 : 0.96);
+    ctx.lineWidth = isHlFisher ? 3.6 : 2.4;
+    drawInfoCurve();
 
     // True theta_0 dot
     const tx0 = toRX(clamp(theta0, dLo, dHi));
     const ty0 = toRY(iTrue);
-    ctx.strokeStyle = rgba(T.crimson, 0.45);
+    ctx.strokeStyle = rgba(T.crimson, isHlFisher ? 0.72 : dimS1Left ? 0.25 : 0.45);
     ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(tx0, rpB);
     ctx.lineTo(tx0, ty0);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = rgba(T.crimson, 1);
+    ctx.fillStyle = rgba(T.crimson, isHlFisher ? 1.0 : dimS1Left ? 0.42 : 1.0);
     ctx.beginPath();
-    ctx.arc(tx0, ty0, 5.2, 0, Math.PI * 2);
+    ctx.arc(tx0, ty0, isHlFisher ? 6.2 : 5.2, 0, Math.PI * 2);
     ctx.fill();
 
     // Observed hat marker
     if (!atBoundary) {
       const hx = toRX(clamp(rawHat, dLo, dHi));
       const hy = toRY(iObs);
-      ctx.fillStyle = rgba(T.amber, 1);
+      if (isHlCurv) {
+        ctx.fillStyle = rgba(T.amber, 0.30);
+        ctx.beginPath();
+        ctx.arc(hx, hy, 11.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(T.amber, isHlCurv ? 1.0 : dimS1Left ? 0.35 : 1.0);
       ctx.beginPath();
-      ctx.arc(hx, hy, 4.4, 0, Math.PI * 2);
+      ctx.arc(hx, hy, isHlCurv ? 6.8 : 4.4, 0, Math.PI * 2);
       ctx.fill();
+      if (isHlCurv) {
+        ctx.strokeStyle = rgba(T.bg, 1);
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
     }
 
     drawTextPill(
@@ -499,10 +615,10 @@ export function mountToys(root: HTMLElement): () => void {
 
     const formulaTxt =
       model === 'bernoulli'
-        ? `\\mathcal{I}(p) = \\frac{n}{p(1-p)} = ${iTrue.toFixed(1)}`
+        ? `\\hl{fisher-info}{purple}{\\mathcal{I}(p)} = \\frac{n}{p(1-p)} = ${iTrue.toFixed(1)}`
         : model === 'normal'
-          ? `\\mathcal{I}(\\mu) = \\frac{n}{\\sigma^2} = ${iTrue.toFixed(1)}`
-          : `\\mathcal{I}(\\lambda) = \\frac{n}{\\lambda} = ${iTrue.toFixed(1)}`;
+          ? `\\hl{fisher-info}{purple}{\\mathcal{I}(\\mu)} = \\frac{n}{\\sigma^2} = ${iTrue.toFixed(1)}`
+          : `\\hl{fisher-info}{purple}{\\mathcal{I}(\\lambda)} = \\frac{n}{\\lambda} = ${iTrue.toFixed(1)}`;
     const sampleTxt =
       model === 'bernoulli'
         ? `k=${k}/${n} (p̂=${rawHat.toFixed(3)})`
@@ -515,7 +631,7 @@ export function mountToys(root: HTMLElement): () => void {
     lblFi1Theta.innerHTML = renderTextWithMath(spec.paramLabel);
     fi1Readout.textContent = `${spec.label} · ${sampleTxt} · I(θ₀)=${iTrue.toFixed(1)} · SE_CR=${seTrue.toFixed(4)} · ${atBoundary ? 'I_obs=∞ (boundary!)' : `I_obs=${iObs.toFixed(1)}, SE_obs=${seObs.toFixed(4)}`}`;
     fi1Eq.innerHTML = renderInlineMath(
-      `${formulaTxt}, \\qquad \\mathrm{SE}_{\\mathrm{CR}} = \\frac{1}{\\sqrt{${iTrue.toFixed(1)}}} = ${seTrue.toFixed(4)}${atBoundary ? ', \\qquad \\hat{' + spec.sym + '}\\text{ on boundary!}' : `, \\qquad \\mathcal{I}_{\\mathrm{obs}}(\\hat{${spec.sym}}) = ${iObs.toFixed(1)}`}`,
+      `${formulaTxt}, \\qquad \\mathrm{SE}_{\\mathrm{CR}} = \\hl{cr-se-band}{blue}{\\frac{1}{\\sqrt{${iTrue.toFixed(1)}}}} = ${seTrue.toFixed(4)}${atBoundary ? ', \\qquad \\hat{' + spec.sym + '}\\text{ on boundary!}' : `, \\qquad \\hl{osculating-curvature}{amber}{\\mathcal{I}_{\\mathrm{obs}}(\\hat{${spec.sym}})} = ${iObs.toFixed(1)}`}`,
     );
   }
 
@@ -686,6 +802,10 @@ export function mountToys(root: HTMLElement): () => void {
       : { x: lBox.x + lBox.w + gap, y: 34, w: w - (lBox.x + lBox.w + gap) - padR, h: h - 58 };
 
     // Left panel: Sampling distributions (smooth KDE ridges + true mu0 + CR band)
+    const isHlDiscount = activeHl === 'bias-discount';
+    const isHlPenalty = activeHl === 'bias-penalty';
+    const isHlFisher2 = activeHl === 'fisher-info';
+    const dimS2Sib = isHlDiscount || isHlPenalty || isHlFisher2;
     drawPanelFrame(ctx, lBox, `1,000 Sampling Draws (${dist === 'normal' ? 'Normal σ=1' : 'Laplace b=1/√2'}, n=${n})`, T);
 
     const span = Math.max(0.75, crSe * 4.4, Math.abs(alpha * mu0) * 1.8 + crSe * 3.0);
@@ -698,11 +818,29 @@ export function mountToys(root: HTMLElement): () => void {
     const toLX = (v: number) => plotL + ((v - xLo) / (xHi - xLo)) * (plotR - plotL);
 
     // Shaded CR +-1/sqrt(I) band
-    ctx.fillStyle = rgba(T.blue, 0.12);
+    ctx.fillStyle = rgba(isHlFisher2 ? T.purple : T.blue, isHlFisher2 ? 0.24 : dimS2Sib ? 0.06 : 0.12);
     ctx.fillRect(toLX(mu0 - crSe), plotT, toLX(mu0 + crSe) - toLX(mu0 - crSe), plotB - plotT);
+    if (isHlFisher2) {
+      ctx.strokeStyle = rgba(T.purple, 0.78);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(toLX(mu0 - crSe), plotT);
+      ctx.lineTo(toLX(mu0 - crSe), plotB);
+      ctx.moveTo(toLX(mu0 + crSe), plotT);
+      ctx.lineTo(toLX(mu0 + crSe), plotB);
+      ctx.stroke();
+    }
+    if (isHlPenalty) {
+      ctx.strokeStyle = rgba(T.crimson, 0.26);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(toLX(mu0), plotT);
+      ctx.lineTo(toLX(mu0), plotB);
+      ctx.stroke();
+    }
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.crimson, 0.8);
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = rgba(T.crimson, isHlPenalty ? 1.0 : dimS2Sib ? 0.42 : 0.8);
+    ctx.lineWidth = isHlPenalty ? 2.4 : 1.5;
     ctx.beginPath();
     ctx.moveTo(toLX(mu0), plotT);
     ctx.lineTo(toLX(mu0), plotB);
@@ -714,9 +852,11 @@ export function mountToys(root: HTMLElement): () => void {
 
     ests.forEach((est, idx) => {
       const baseY = plotT + (idx + 1) * rowH - 8;
+      const isShrinkRow = idx === 3;
+      const spotRidge = (isHlDiscount && isShrinkRow) || (isHlPenalty && isShrinkRow);
       // Label on left margin
-      ctx.fillStyle = rgba(T.fg, 0.92);
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.fg, spotRidge ? 1.0 : dimS2Sib ? 0.48 : 0.92);
+      ctx.font = `${spotRidge ? '700' : '600'} 11px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'right';
       ctx.fillText(est.short, plotL - 8, baseY - 6);
 
@@ -736,19 +876,29 @@ export function mountToys(root: HTMLElement): () => void {
       }
 
       const maxRidgeH = rowH * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(plotL, baseY);
-      for (let b = 0; b < bins; b++) {
-        const px = plotL + (b / (bins - 1)) * (plotR - plotL);
-        const py = baseY - (ys[b] / yMax) * maxRidgeH;
-        ctx.lineTo(px, py);
-      }
-      ctx.lineTo(plotR, baseY);
+      const traceRidge = () => {
+        ctx.beginPath();
+        ctx.moveTo(plotL, baseY);
+        for (let b = 0; b < bins; b++) {
+          const px = plotL + (b / (bins - 1)) * (plotR - plotL);
+          const py = baseY - (ys[b] / yMax) * maxRidgeH;
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(plotR, baseY);
+      };
+      traceRidge();
       ctx.closePath();
-      ctx.fillStyle = rgba(est.color, 0.28);
+      ctx.fillStyle = rgba(est.color, isHlDiscount && isShrinkRow ? 0.42 : dimS2Sib && !spotRidge ? 0.09 : 0.28);
       ctx.fill();
-      ctx.strokeStyle = rgba(est.color, 0.96);
-      ctx.lineWidth = 2.0;
+      if (isHlDiscount && isShrinkRow) {
+        traceRidge();
+        ctx.strokeStyle = rgba(T.amber, 0.30);
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+      }
+      traceRidge();
+      ctx.strokeStyle = rgba(est.color, isHlDiscount && isShrinkRow ? 1.0 : dimS2Sib && !spotRidge ? 0.28 : 0.96);
+      ctx.lineWidth = isHlDiscount && isShrinkRow ? 3.0 : 2.0;
       ctx.stroke();
 
       // Baseline + estimator mean dot
@@ -760,9 +910,32 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
 
       const meanX = toLX(clamp(est.bias + mu0, xLo, xHi));
-      ctx.fillStyle = rgba(est.color, 1);
+      // Spotlight crimson bias offset vector from true mu0 to shrinkage mean
+      if (isHlPenalty && isShrinkRow && Math.abs(est.bias) > 0.015) {
+        const muX = toLX(mu0);
+        ctx.strokeStyle = rgba(T.crimson, 0.32);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(muX, baseY);
+        ctx.lineTo(meanX, baseY);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(T.crimson, 1.0);
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(muX, baseY);
+        ctx.lineTo(meanX, baseY);
+        ctx.stroke();
+
+        ctx.fillStyle = rgba(T.crimson, 1.0);
+        ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`b=${est.bias.toFixed(2)}`, 0.5 * (muX + meanX), baseY - 12);
+      }
+
+      ctx.fillStyle = rgba(est.color, spotRidge ? 1.0 : dimS2Sib ? 0.38 : 1.0);
       ctx.beginPath();
-      ctx.arc(meanX, baseY, 3.8, 0, Math.PI * 2);
+      ctx.arc(meanX, baseY, spotRidge ? 5.2 : 3.8, 0, Math.PI * 2);
       ctx.fill();
     });
 
@@ -804,25 +977,48 @@ export function mountToys(root: HTMLElement): () => void {
     ests.forEach((est, idx) => {
       const cy = rpT + (idx + 0.5) * barGap;
       const by = cy - barH / 2;
+      const isShrinkBar = idx === 3;
 
-      ctx.fillStyle = rgba(T.fg, 0.92);
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.fg, (isHlDiscount && isShrinkBar) || !dimS2Sib ? 0.92 : isHlPenalty && est.bias2 > 0.002 ? 0.96 : 0.45);
+      ctx.font = `${(isHlDiscount && isShrinkBar) ? '700' : '600'} 11px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'right';
       ctx.fillText(est.short, rpL - 8, cy + 4);
 
       const vw = Math.max(1, toRX(est.variance) - rpL);
       const bwPx = est.bias2 > 1e-6 ? toRX(est.variance + est.bias2) - toRX(est.variance) : 0;
 
-      ctx.fillStyle = rgba(est.color, 0.88);
+      if (isHlDiscount && isShrinkBar) {
+        ctx.strokeStyle = rgba(T.amber, 0.34);
+        ctx.lineWidth = 7;
+        ctx.strokeRect(rpL, by, vw, barH);
+      }
+      ctx.fillStyle = rgba(est.color, isHlDiscount && isShrinkBar ? 1.0 : dimS2Sib ? 0.28 : 0.88);
       ctx.fillRect(rpL, by, vw, barH);
+      if (isHlDiscount && isShrinkBar) {
+        ctx.strokeStyle = rgba(T.amber, 1.0);
+        ctx.lineWidth = 2.2;
+        ctx.strokeRect(rpL, by, vw, barH);
+      }
       if (bwPx > 0.8) {
-        ctx.fillStyle = rgba(T.crimson, 0.88);
+        if (isHlPenalty) {
+          ctx.strokeStyle = rgba(T.crimson, 0.36);
+          ctx.lineWidth = 7;
+          ctx.strokeRect(rpL + vw, by, bwPx, barH);
+        }
+        ctx.fillStyle = rgba(T.crimson, isHlPenalty ? 1.0 : dimS2Sib ? 0.35 : 0.88);
         ctx.fillRect(rpL + vw, by, bwPx, barH);
+        if (isHlPenalty) {
+          ctx.strokeStyle = rgba(T.fg, 0.9);
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(rpL + vw, by, bwPx, barH);
+        }
       }
 
       const endX = rpL + vw + bwPx;
       const beatsFloor = est.mse < crFloor * 0.985;
-      ctx.fillStyle = beatsFloor ? rgba(T.amber, 1) : rgba(T.fg, 0.9);
+      ctx.fillStyle = beatsFloor
+        ? rgba(T.amber, dimS2Sib && !isHlDiscount ? 0.45 : 1)
+        : rgba(T.fg, dimS2Sib && !(isHlPenalty && est.bias2 > 0.002) ? 0.42 : 0.9);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       const label = est.mse.toFixed(4);
       const tw = ctx.measureText(label).width;
@@ -838,16 +1034,24 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Vertical Cramér-Rao floor line
     const crX = toRX(crFloor);
+    if (isHlFisher2) {
+      ctx.strokeStyle = rgba(T.purple, 0.30);
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(crX, rpT - 10);
+      ctx.lineTo(crX, rpB + 2);
+      ctx.stroke();
+    }
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = rgba(T.fg, 0.9);
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = isHlFisher2 ? rgba(T.purple, 1.0) : rgba(T.fg, dimS2Sib ? 0.42 : 0.9);
+    ctx.lineWidth = isHlFisher2 ? 3.0 : 2.0;
     ctx.beginPath();
     ctx.moveTo(crX, rpT - 10);
     ctx.lineTo(crX, rpB + 2);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    ctx.fillStyle = rgba(T.fg, 0.95);
+    ctx.fillStyle = isHlFisher2 ? rgba(T.purple, 1.0) : rgba(T.fg, dimS2Sib ? 0.45 : 0.95);
     ctx.font = '700 10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = crX > rBox.x + rBox.w * 0.65 ? 'right' : 'left';
     ctx.fillText(
@@ -868,7 +1072,7 @@ export function mountToys(root: HTMLElement): () => void {
     valFi2Mu.textContent = mu0.toFixed(1);
     fi2Readout.textContent = `1/I=${crFloor.toFixed(4)} · Mean MSE=${ests[0].mse.toFixed(4)} · Trim=${ests[1].mse.toFixed(4)} · Med=${ests[2].mse.toFixed(4)} · Shrink MSE=${ests[3].mse.toFixed(4)} (Bias²=${ests[3].bias2.toFixed(4)})`;
     fi2Eq.innerHTML = renderInlineMath(
-      `\\frac{1}{\\mathcal{I}} = ${crFloor.toFixed(4)}, \\qquad \\mathrm{MSE}_{\\mathrm{mean}} = ${ests[0].mse.toFixed(4)}, \\qquad \\mathrm{MSE}_{\\mathrm{med}} = ${ests[2].mse.toFixed(4)}, \\qquad \\mathrm{MSE}_{\\mathrm{shrink}} = ${ests[3].variance.toFixed(4)} + ${ests[3].bias2.toFixed(4)} = ${ests[3].mse.toFixed(4)} \\quad \\text{(${shrinkNote})}`,
+      `\\frac{1}{\\hl{fisher-info}{purple}{\\mathcal{I}}} = ${crFloor.toFixed(4)}, \\qquad \\mathrm{MSE}_{\\mathrm{mean}} = ${ests[0].mse.toFixed(4)}, \\qquad \\mathrm{MSE}_{\\mathrm{med}} = ${ests[2].mse.toFixed(4)}, \\qquad \\mathrm{MSE}_{\\mathrm{shrink}} = \\hl{bias-discount}{amber}{${ests[3].variance.toFixed(4)}} + \\hl{bias-penalty}{crimson}{${ests[3].bias2.toFixed(4)}} = ${ests[3].mse.toFixed(4)} \\quad \\text{(${shrinkNote})}`,
     );
   }
 
@@ -980,6 +1184,10 @@ export function mountToys(root: HTMLElement): () => void {
     // -----------------------------------------------------------------------
     // Left Panel: Probability Paper Ruler (distinguishable Fisher steps)
     // -----------------------------------------------------------------------
+    const isHlJef = activeHl === 'jeffreys-density';
+    const isHlJac = activeHl === 'jacobian-stretch';
+    const isHlFisher3 = activeHl === 'fisher-info';
+    const dimS3Sib = isHlJef || isHlJac || isHlFisher3;
     drawPanelFrame(
       ctx,
       lBox,
@@ -999,12 +1207,20 @@ export function mountToys(root: HTMLElement): () => void {
       const yBot = lBox.y + lBox.h - 68;
 
       // Top bar: Active coordinate with 10 equal-Fisher-distance (phi) ticks
-      ctx.fillStyle = rgba(T.teal, 0.96);
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.teal, isHlJef || isHlFisher3 ? 1.0 : dimS3Sib ? 0.42 : 0.96);
+      ctx.font = `${isHlJef ? '700' : '600'} 11px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'left';
       ctx.fillText('Equal Fisher steps (Δφ = const)', rl, yTop - 22);
 
-      ctx.strokeStyle = rgba(T.border, 1);
+      if (isHlJef) {
+        ctx.strokeStyle = rgba(T.teal, 0.25);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(rl, yTop);
+        ctx.lineTo(rr, yTop);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.border, isHlJef ? 1.0 : dimS3Sib ? 0.45 : 1.0);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(rl, yTop);
@@ -1014,7 +1230,7 @@ export function mountToys(root: HTMLElement): () => void {
       // Highlight tracked interval on top ruler
       const xA = toRulerX(coordForward(coord, pA));
       const xB = toRulerX(coordForward(coord, pB));
-      ctx.fillStyle = rgba(T.purple, 0.28);
+      ctx.fillStyle = rgba(T.purple, dimS3Sib ? 0.14 : 0.28);
       ctx.fillRect(xA, yTop - 12, xB - xA, 24);
 
       const nTicks = 10;
@@ -1022,18 +1238,26 @@ export function mountToys(root: HTMLElement): () => void {
         const phiTick = (i / nTicks) * (Math.PI / 2);
         const pTick = Math.sin(phiTick) ** 2;
         const tx = toRulerX(coordForward(coord, pTick));
-        ctx.strokeStyle = rgba(T.teal, 0.95);
-        ctx.lineWidth = i === 0 || i === nTicks ? 2.4 : 1.7;
+        ctx.strokeStyle = rgba(T.teal, isHlJef || isHlFisher3 ? 1.0 : dimS3Sib ? 0.35 : 0.95);
+        ctx.lineWidth = (i === 0 || i === nTicks ? 2.4 : 1.7) + (isHlJef ? 1.1 : 0);
         ctx.beginPath();
-        ctx.moveTo(tx, yTop - 11);
-        ctx.lineTo(tx, yTop + 11);
+        ctx.moveTo(tx, yTop - (isHlJef ? 14 : 11));
+        ctx.lineTo(tx, yTop + (isHlJef ? 14 : 11));
         ctx.stroke();
 
         // Connecting rubber-band line from Fisher tick down to uniform-p tick
         const pUnif = i / nTicks;
         const bx = rl + pUnif * rw;
-        ctx.strokeStyle = rgba(T.amber, 0.34);
-        ctx.lineWidth = 1;
+        if (isHlJac) {
+          ctx.strokeStyle = rgba(T.amber, 0.22);
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(tx, yTop + 11);
+          ctx.lineTo(bx, yBot - 11);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(T.amber, isHlJac ? 0.94 : dimS3Sib ? 0.14 : 0.34);
+        ctx.lineWidth = isHlJac ? 2.0 : 1.0;
         ctx.beginPath();
         ctx.moveTo(tx, yTop + 11);
         ctx.lineTo(bx, yBot - 11);
@@ -1041,28 +1265,36 @@ export function mountToys(root: HTMLElement): () => void {
       }
 
       // Bottom bar: Raw uniform p ticks for direct visual contrast
-      ctx.fillStyle = rgba(T.amber, 0.98);
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.amber, isHlJac ? 1.0 : dimS3Sib ? 0.38 : 0.98);
+      ctx.font = `${isHlJac ? '700' : '600'} 11px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'left';
       ctx.fillText('Equal raw p steps (Δp = 0.10)', rl, yBot + 30);
 
-      ctx.strokeStyle = rgba(T.border, 1);
+      if (isHlJac) {
+        ctx.strokeStyle = rgba(T.amber, 0.26);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(rl, yBot);
+        ctx.lineTo(rr, yBot);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.border, isHlJac ? 1.0 : dimS3Sib ? 0.45 : 1.0);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(rl, yBot);
       ctx.lineTo(rr, yBot);
       ctx.stroke();
 
-      ctx.fillStyle = rgba(T.purple, 0.28);
+      ctx.fillStyle = rgba(T.purple, dimS3Sib ? 0.14 : 0.28);
       ctx.fillRect(rl + pA * rw, yBot - 12, (pB - pA) * rw, 24);
 
       for (let i = 0; i <= nTicks; i++) {
         const bx = rl + (i / nTicks) * rw;
-        ctx.strokeStyle = rgba(T.amber, 0.95);
-        ctx.lineWidth = i === 0 || i === nTicks ? 2.4 : 1.7;
+        ctx.strokeStyle = rgba(T.amber, isHlJac ? 1.0 : dimS3Sib ? 0.32 : 0.95);
+        ctx.lineWidth = (i === 0 || i === nTicks ? 2.4 : 1.7) + (isHlJac ? 1.0 : 0);
         ctx.beginPath();
-        ctx.moveTo(bx, yBot - 11);
-        ctx.lineTo(bx, yBot + 11);
+        ctx.moveTo(bx, yBot - (isHlJac ? 13 : 11));
+        ctx.lineTo(bx, yBot + (isHlJac ? 13 : 11));
         ctx.stroke();
       }
 
@@ -1086,11 +1318,19 @@ export function mountToys(root: HTMLElement): () => void {
       const yTop = lBox.y + 68;
       const yBot = lBox.y + lBox.h - 68;
 
-      ctx.fillStyle = rgba(T.teal, 0.96);
-      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = rgba(T.teal, isHlJef || isHlFisher3 ? 1.0 : dimS3Sib ? 0.42 : 0.96);
+      ctx.font = `${isHlJef ? '700' : '600'} 11px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'left';
       ctx.fillText('Equal Fisher steps: log(σ) (doublings!)', rl, yTop - 22);
 
+      if (isHlJef) {
+        ctx.strokeStyle = rgba(T.teal, 0.25);
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(rl, yTop);
+        ctx.lineTo(rr, yTop);
+        ctx.stroke();
+      }
       ctx.strokeStyle = rgba(T.border, 1);
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1098,7 +1338,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.lineTo(rr, yTop);
       ctx.stroke();
 
-      ctx.fillStyle = rgba(T.amber, 0.98);
+      ctx.fillStyle = rgba(T.amber, isHlJac ? 1.0 : dimS3Sib ? 0.38 : 0.98);
       ctx.fillText('Linear σ axis (crowded near 0)', rl, yBot + 30);
       ctx.beginPath();
       ctx.moveTo(rl, yBot);
@@ -1108,21 +1348,22 @@ export function mountToys(root: HTMLElement): () => void {
       sigs.forEach((sv, idx) => {
         const tx = rl + (idx / (sigs.length - 1)) * rw;
         const bx = rl + (sv / 8) * rw;
-        ctx.strokeStyle = rgba(T.teal, 0.96);
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = rgba(T.teal, isHlJef || isHlFisher3 ? 1.0 : dimS3Sib ? 0.35 : 0.96);
+        ctx.lineWidth = isHlJef ? 3.2 : 2;
         ctx.beginPath();
-        ctx.moveTo(tx, yTop - 10);
-        ctx.lineTo(tx, yTop + 10);
+        ctx.moveTo(tx, yTop - (isHlJef ? 13 : 10));
+        ctx.lineTo(tx, yTop + (isHlJef ? 13 : 10));
         ctx.stroke();
 
-        ctx.strokeStyle = rgba(T.amber, 0.96);
+        ctx.strokeStyle = rgba(T.amber, isHlJac ? 1.0 : dimS3Sib ? 0.32 : 0.96);
+        ctx.lineWidth = isHlJac ? 3.0 : 2;
         ctx.beginPath();
         ctx.moveTo(bx, yBot - 10);
         ctx.lineTo(bx, yBot + 10);
         ctx.stroke();
 
-        ctx.strokeStyle = rgba(T.purple, 0.36);
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = isHlJac ? rgba(T.amber, 0.92) : rgba(T.purple, dimS3Sib ? 0.16 : 0.36);
+        ctx.lineWidth = isHlJac ? 2.2 : 1.1;
         ctx.beginPath();
         ctx.moveTo(tx, yTop + 10);
         ctx.lineTo(bx, yBot - 10);
@@ -1155,6 +1396,11 @@ export function mountToys(root: HTMLElement): () => void {
       isSigma ? 'Prior Density p(σ): 1/σ vs. Flat σ' : `Prior Density in ${coord === 'p' ? 'p' : coord === 'phi' ? 'φ' : 'η'} Coordinates`,
       T,
     );
+    if (isHlFisher3) {
+      ctx.strokeStyle = rgba(T.purple, 0.65);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rBox.x, rBox.y, rBox.w, rBox.h);
+    }
 
     const rpL = rBox.x + 36;
     const rpR = rBox.x + rBox.w - 14;
@@ -1180,7 +1426,7 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toRX(xB), rpB);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.purple, 0.32);
+      ctx.fillStyle = rgba(T.purple, isHlJac ? 0.14 : 0.32);
       ctx.fill();
 
       // Soft full-area fill under Jeffreys
@@ -1192,36 +1438,52 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toRX(dMax), rpB);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, 0.14);
+      ctx.fillStyle = rgba(T.teal, isHlJef ? 0.28 : isHlJac ? 0.05 : 0.14);
       ctx.fill();
 
       // Naive flat-in-p prior mapped through Jacobian
-      ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.96);
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      for (let i = 0; i <= samples; i++) {
-        const xv = dMin + (i / samples) * (dMax - dMin);
-        const px = toRX(xv);
-        const py = toRY(coinUnifPPdf(coord, xv));
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      const drawUnifCurve = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const xv = dMin + (i / samples) * (dMax - dMin);
+          const px = toRX(xv);
+          const py = toRY(coinUnifPPdf(coord, xv));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      };
+      if (isHlJac) {
+        ctx.strokeStyle = rgba(T.amber, 0.28);
+        ctx.lineWidth = 8;
+        drawUnifCurve();
       }
-      ctx.stroke();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = rgba(T.amber, isHlJac ? 1.0 : dimS3Sib ? 0.28 : 0.96);
+      ctx.lineWidth = isHlJac ? 3.2 : 2.2;
+      drawUnifCurve();
       ctx.setLineDash([]);
 
       // Jeffreys invariant prior curve
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let i = 0; i <= samples; i++) {
-        const xv = dMin + (i / samples) * (dMax - dMin);
-        const px = toRX(xv);
-        const py = toRY(coinJeffreysPdf(coord, xv));
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+      const drawJefCurve = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const xv = dMin + (i / samples) * (dMax - dMin);
+          const px = toRX(xv);
+          const py = toRY(coinJeffreysPdf(coord, xv));
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      };
+      if (isHlJef || isHlFisher3) {
+        ctx.strokeStyle = rgba(isHlFisher3 ? T.purple : T.teal, 0.28);
+        ctx.lineWidth = 8.5;
+        drawJefCurve();
       }
-      ctx.stroke();
+      ctx.strokeStyle = rgba(T.teal, isHlJef || isHlFisher3 ? 1.0 : dimS3Sib ? 0.34 : 0.98);
+      ctx.lineWidth = isHlJef || isHlFisher3 ? 3.6 : 2.6;
+      drawJefCurve();
 
       ctx.fillStyle = rgba(T.subtle, 1);
       ctx.font = '11px system-ui, -apple-system, sans-serif';
@@ -1254,10 +1516,10 @@ export function mountToys(root: HTMLElement): () => void {
       fi3Readout.textContent = `Interval p ∈ [${pA.toFixed(2)}, ${pB.toFixed(2)}] · Jeffreys mass = ${jMass.toFixed(4)} (identical in p, φ, η!) · Uniform-in-p mass = ${uMass.toFixed(4)}`;
       fi3Eq.innerHTML = renderInlineMath(
         coord === 'p'
-          ? `p_J(p) = \\frac{1}{\\pi\\sqrt{p(1-p)}} = \\mathrm{Beta}(\\tfrac{1}{2}, \\tfrac{1}{2}), \\qquad \\mathbb{P}_J(${pA.toFixed(2)} \\le p \\le ${pB.toFixed(2)}) = ${jMass.toFixed(4)}`
+          ? `\\hl{jeffreys-density}{teal}{p_J(p)} = \\frac{1}{\\pi\\sqrt{p(1-p)}} = \\mathrm{Beta}(\\tfrac{1}{2}, \\tfrac{1}{2}), \\qquad \\mathbb{P}_J(${pA.toFixed(2)} \\le p \\le ${pB.toFixed(2)}) = ${jMass.toFixed(4)}`
           : coord === 'phi'
-            ? `\\phi = \\arcsin\\sqrt{p} \\implies \\mathcal{I}(\\phi) = 4, \\qquad p_J(\\phi) = \\frac{2}{\\pi} \\approx 0.6366, \\qquad \\mathbb{P}_J = ${jMass.toFixed(4)}`
-            : `\\eta = \\log\\frac{p}{1-p} \\implies p_J(\\eta) = \\frac{1}{2\\pi\\cosh(\\eta/2)}, \\qquad \\mathbb{P}_J = ${jMass.toFixed(4)}`,
+            ? `\\phi = \\arcsin\\sqrt{p} \\implies \\hl{fisher-info}{purple}{\\mathcal{I}(\\phi)} = 4, \\qquad \\hl{jeffreys-density}{teal}{p_J(\\phi)} = \\frac{2}{\\pi} \\approx 0.6366, \\qquad \\mathbb{P}_J = ${jMass.toFixed(4)}`
+            : `\\eta = \\log\\frac{p}{1-p} \\implies \\hl{jeffreys-density}{teal}{p_J(\\eta)} = \\frac{1}{2\\pi\\cosh(\\eta/2)}, \\qquad \\mathbb{P}_J = ${jMass.toFixed(4)}`,
       );
     } else {
       // Scale sigma plot on [0.25, 4.5], normalized arbitrarily over [0.25, 8] for display
@@ -1279,7 +1541,7 @@ export function mountToys(root: HTMLElement): () => void {
       }
       ctx.lineTo(toRX(sMax), rpB);
       ctx.closePath();
-      ctx.fillStyle = rgba(T.teal, 0.16);
+      ctx.fillStyle = rgba(T.teal, isHlJef ? 0.30 : isHlJac ? 0.06 : 0.16);
       ctx.fill();
 
       // Compare equal-ratio octaves [0.5, 1] and [2, 4]
@@ -1292,28 +1554,44 @@ export function mountToys(root: HTMLElement): () => void {
         }
         ctx.lineTo(toRX(hi), rpB);
         ctx.closePath();
-        ctx.fillStyle = rgba(T.purple, 0.28);
+        ctx.fillStyle = rgba(T.purple, isHlJac ? 0.14 : 0.28);
         ctx.fill();
       }
 
+      if (isHlJac) {
+        ctx.strokeStyle = rgba(T.amber, 0.28);
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(toRX(sMin), toRY(pdfU));
+        ctx.lineTo(toRX(sMax), toRY(pdfU));
+        ctx.stroke();
+      }
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = rgba(T.amber, 0.95);
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = rgba(T.amber, isHlJac ? 1.0 : dimS3Sib ? 0.28 : 0.95);
+      ctx.lineWidth = isHlJac ? 3.2 : 2.2;
       ctx.beginPath();
       ctx.moveTo(toRX(sMin), toRY(pdfU));
       ctx.lineTo(toRX(sMax), toRY(pdfU));
       ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.strokeStyle = rgba(T.teal, 0.98);
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      for (let i = 0; i <= 140; i++) {
-        const sv = sMin + (i / 140) * (sMax - sMin);
-        if (i === 0) ctx.moveTo(toRX(sv), toRY(pdfJ(sv)));
-        else ctx.lineTo(toRX(sv), toRY(pdfJ(sv)));
+      const drawSigJef = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= 140; i++) {
+          const sv = sMin + (i / 140) * (sMax - sMin);
+          if (i === 0) ctx.moveTo(toRX(sv), toRY(pdfJ(sv)));
+          else ctx.lineTo(toRX(sv), toRY(pdfJ(sv)));
+        }
+        ctx.stroke();
+      };
+      if (isHlJef || isHlFisher3) {
+        ctx.strokeStyle = rgba(isHlFisher3 ? T.purple : T.teal, 0.28);
+        ctx.lineWidth = 8.5;
+        drawSigJef();
       }
-      ctx.stroke();
+      ctx.strokeStyle = rgba(T.teal, isHlJef || isHlFisher3 ? 1.0 : dimS3Sib ? 0.34 : 0.98);
+      ctx.lineWidth = isHlJef || isHlFisher3 ? 3.6 : 2.6;
+      drawSigJef();
 
       ctx.fillStyle = rgba(T.subtle, 1);
       ctx.font = '11px system-ui, -apple-system, sans-serif';
@@ -1338,7 +1616,7 @@ export function mountToys(root: HTMLElement): () => void {
       lblFi3A.innerHTML = renderTextWithMath('Coin interval start $p_a$ (switches to $p$)');
       fi3Readout.textContent = `Normal scale N(0, σ²): I(σ)=2/σ² ⇒ p_J(σ) ∝ 1/σ (flat in log σ; shaded octaves [0.5, 1] and [2, 4] carry identical mass log 2!)`;
       fi3Eq.innerHTML = renderInlineMath(
-        `\\mathcal{I}(\\sigma) = \\frac{2}{\\sigma^2} \\implies p_J(\\sigma) \\propto \\sqrt{\\mathcal{I}(\\sigma)} \\propto \\frac{1}{\\sigma} \\iff p_J(\\log\\sigma) = \\text{const}`,
+        `\\hl{fisher-info}{purple}{\\mathcal{I}(\\sigma)} = \\frac{2}{\\sigma^2} \\implies p_J(\\sigma) \\propto \\hl{jeffreys-density}{teal}{\\sqrt{\\mathcal{I}(\\sigma)}} \\propto \\frac{1}{\\sigma} \\iff p_J(\\log\\sigma) = \\text{const}`,
       );
     }
   }
@@ -1387,6 +1665,12 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawCrest();
+    drawRace();
+    drawJeffreys();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1402,6 +1686,7 @@ export function mountToys(root: HTMLElement): () => void {
   });
 
   return () => {
+    offMathHl();
     offTheme();
     offResize();
   };

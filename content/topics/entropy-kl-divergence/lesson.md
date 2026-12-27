@@ -34,9 +34,9 @@
       <canvas id="canvas-codebook" class="viz-canvas" style="height: 325px;"
         aria-label="Interactive two-panel visualization comparing true distribution P and belief distribution Q with draggable Q bars on the left, paired with a stacked code-length bar showing Shannon entropy H(P) plus KL divergence tax D_KL(P || Q) equaling cross-entropy H(P, Q) and its reverse direction on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-cb-p"></span>Truth $P$ / Optimal $H(P)$</span>
+        <span class="legend-item" data-hl="shannon-entropy"><span class="swatch" id="sw-cb-p"></span>Truth $P$ / Optimal $H(P)$</span>
         <span class="legend-item"><span class="swatch" id="sw-cb-q"></span>Model $Q$ (drag bars!) / $H(Q)$</span>
-        <span class="legend-item"><span class="swatch" id="sw-cb-kl"></span>Compression tax $D_{\mathrm{KL}}$ (wasted bits)</span>
+        <span class="legend-item" data-hl="kl-tax"><span class="swatch" id="sw-cb-kl"></span>Compression tax $D_{\mathrm{KL}}$ (wasted bits)</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -68,7 +68,7 @@
     <div class="eq-bridge" id="cb-eq"></div>
   </div>
 
-  $$H(P, Q) \;=\; -\sum_{x} p(x)\log_2 q(x) \;=\; \underbrace{-\sum_{x} p(x)\log_2 p(x)}_{H(P)} \;+\; \underbrace{\sum_{x} p(x)\log_2 \frac{p(x)}{q(x)}}_{D_{\mathrm{KL}}(P \parallel Q) \;\ge\; 0}$$
+  $$H(P, Q) \;=\; -\sum_{x} p(x)\log_2 q(x) \;=\; \hl{shannon-entropy}{blue}{\underbrace{-\sum_{x} p(x)\log_2 p(x)}_{H(P)}} \;+\; \hl{kl-tax}{crimson}{\underbrace{\sum_{x} p(x)\log_2 \frac{p(x)}{q(x)}}_{D_{\mathrm{KL}}(P \parallel Q) \;\ge\; 0}}$$
 
   <div class="aha-box">
     <span class="aha-label">Why KL Is Asymmetric &mdash; &amp; Why ML Minimizes Cross-Entropy</span>
@@ -161,9 +161,9 @@ print(f"H(P)={H_P:.4f} KL(P||Q)={kl_PQ:.4f} H(P,Q)={H_PQ:.4f} gap={H_P+kl_PQ-H_P
       <canvas id="canvas-typical" class="viz-canvas" style="height: 335px;"
         aria-label="Dual panel showing a 5-level arithmetic coding interval zoom inside [0, 1] on the left and the Binomial probability mass versus per-symbol self-information curve highlighting the typical set on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-typ-band"></span>Typical band ($|{-}\frac{1}{n}\log_2 \mathbb{P}(\mathbf{x}) - H| \le 0.12$)</span>
+        <span class="legend-item" data-hl="typical-set-size"><span class="swatch" id="sw-typ-band"></span>Typical band ($|{-}\frac{1}{n}\log_2 \mathbb{P}(\mathbf{x}) - H| \le 0.12$)</span>
         <span class="legend-item"><span class="swatch" id="sw-typ-bar"></span>Symbol <code>1</code> slice / atypical tail</span>
-        <span class="legend-item"><span class="swatch" id="sw-typ-surp" style="height:2px;border-top:2px dashed;background:none;"></span>Avg surprise $-\tfrac{1}{n}\log_2 \mathbb{P}(\mathbf{x})$ vs. $H(p)$</span>
+        <span class="legend-item" data-hl="sample-surprise"><span class="swatch" id="sw-typ-surp" style="height:2px;border-top:2px dashed;background:none;"></span>Avg surprise $-\tfrac{1}{n}\log_2 \mathbb{P}(\mathbf{x})$ vs. $H(p)$</span>
       </div>
     </div>
     <div class="viz-actions">
@@ -177,7 +177,7 @@ print(f"H(P)={H_P:.4f} KL(P||Q)={kl_PQ:.4f} H(P,Q)={H_PQ:.4f} gap={H_P+kl_PQ-H_P
         </div>
         <input id="sl-typ-p" type="range" min="0.05" max="0.95" step="0.01" value="0.80" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="typical-set-size">
         <div class="control-label">
           <span>Sequence length $n$ (typical-set panel)</span>
           <span class="control-val" id="val-typ-n">n = 24</span>
@@ -188,7 +188,7 @@ print(f"H(P)={H_P:.4f} KL(P||Q)={kl_PQ:.4f} H(P,Q)={H_PQ:.4f} gap={H_P+kl_PQ-H_P
     <div class="eq-bridge" id="typ-eq"></div>
   </div>
 
-  $$\mathbf{x} \in T_\epsilon^{(n)} \;\iff\; \left| -\frac{1}{n}\log_2 \mathbb{P}(\mathbf{x}) - H(p) \right| \le \epsilon, \qquad \bigl|T_\epsilon^{(n)}\bigr| \;\approx\; 2^{\,n H(p)}$$
+  $$\mathbf{x} \in T_\epsilon^{(n)} \;\iff\; \left| \hl{sample-surprise}{crimson}{-\frac{1}{n}\log_2 \mathbb{P}(\mathbf{x})} - \hl{shannon-entropy}{blue}{H(p)} \right| \le \epsilon, \qquad \hl{typical-set-size}{teal}{\bigl|T_\epsilon^{(n)}\bigr| \;\approx\; 2^{\,n H(p)}}$$
 
   <div class="aha-box">
     <span class="aha-label">The Most Likely String Is Atypical! (MacKay, Ch.&nbsp;4)</span>
@@ -274,8 +274,8 @@ print(f"H={H_p:.3f} all_1s={p**n:.4f} typ_mass={mass:.3f} count={coefs[typ].sum(
       <canvas id="canvas-maxent" class="viz-canvas" style="height: 325px;"
         aria-label="Two-panel Maximum Entropy loaded-die toy showing optimal face probabilities with smooth Uniform, Exponential/Boltzmann, or Normal envelope compared to a rival distribution with the exact same constraints on the left, and a log-multiplicity bar chart with the astronomical ratio exp(N times delta H) on the right"></canvas>
       <div class="legend-row">
-        <span class="legend-item"><span class="swatch" id="sw-me-max"></span>MaxEnt die $p^*$ (max multiplicity)</span>
-        <span class="legend-item"><span class="swatch" id="sw-me-env" style="height:2px;border-top:2px dashed;background:none;"></span>Smooth shape (Uniform / Boltzmann / Normal)</span>
+        <span class="legend-item" data-hl="multiplicity-ratio"><span class="swatch" id="sw-me-max"></span>MaxEnt die $p^*$ (max multiplicity)</span>
+        <span class="legend-item" data-hl="maxent-kernel"><span class="swatch" id="sw-me-env" style="height:2px;border-top:2px dashed;background:none;"></span>Smooth shape (Uniform / Boltzmann / Normal)</span>
         <span class="legend-item"><span class="swatch" id="sw-me-rival"></span>Rival die (same constraints, lower $H$)</span>
       </div>
     </div>
@@ -297,7 +297,7 @@ print(f"H={H_p:.3f} all_1s={p**n:.4f} typ_mass={mass:.3f} count={coefs[typ].sum(
         </div>
         <input id="sl-me-var" type="range" min="0.40" max="5.80" step="0.05" value="1.20" />
       </div>
-      <div class="control-item">
+      <div class="control-item" data-hl="multiplicity-ratio">
         <div class="control-label">
           <span>Number of rolls $N$ (multiplicity ratio)</span>
           <span class="control-val" id="val-me-n">N = 100</span>
@@ -308,7 +308,7 @@ print(f"H={H_p:.3f} all_1s={p**n:.4f} typ_mass={mass:.3f} count={coefs[typ].sum(
     <div class="eq-bridge" id="me-eq"></div>
   </div>
 
-  $$p^*(k) \;=\; \frac{1}{Z(\lambda)}\exp\!\bigl(-\lambda_1 k - \lambda_2 k^2\bigr), \qquad \frac{W(p^*)}{W(q)} \;\approx\; \exp\!\Bigl(N\,\bigl[H_{\mathrm{nat}}(p^*) - H_{\mathrm{nat}}(q)\bigr]\Bigr)$$
+  $$p^*(k) \;=\; \frac{1}{Z(\lambda)}\hl{maxent-kernel}{blue}{\exp\!\bigl(-\lambda_1 k - \lambda_2 k^2\bigr)}, \qquad \hl{multiplicity-ratio}{teal}{\frac{W(p^*)}{W(q)}} \;\approx\; \exp\!\Bigl(N\,\bigl[\hl{entropy-gap}{amber}{H_{\mathrm{nat}}(p^*) - H_{\mathrm{nat}}(q)}\bigr]\Bigr)$$
 
   <div class="aha-box">
     <span class="aha-label">One Principle Generates the Distribution Zoo</span>

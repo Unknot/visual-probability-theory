@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, normalPdf, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+  type MathHighlightDef,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -94,8 +99,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'A Gaussian mixture log-likelihood is non-convex, so poor initializations can trap EM on a strictly lower local plateau where two clusters merge while another splits. In addition, without a covariance floor $\\epsilon I_2$ or prior, collapsing one Gaussian onto a single point sends $\\det\\Sigma_k \\to 0$ and $\\ell \\to +\\infty$.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'responsibility-weight': {
+    label: 'Posterior Responsibility',
+    tip: 'Measures how much bell $k$ explains dot $x_i$ relative to competing bells; keeping $r_{ik} \\in (0,1)$ fractional prevents hard cuts from chopping off overlapping tails.',
+    color: 'teal',
+  },
+  'weighted-fulcrum': {
+    label: 'Weighted Center of Mass',
+    tip: 'Each dot pulls bell $k$ in proportion to its responsibility $r_{ik}$, so the new center $\\mu_k^{\\mathrm{new}}$ balances the weighted cloud like a seesaw fulcrum.',
+    color: 'amber',
+  },
+  'covariance-ellipse': {
+    label: 'Weighted Covariance Matrix',
+    tip: "Reshapes cluster $k$'s ellipse by averaging outer products around $\\boldsymbol{\\mu}_k^{\\mathrm{new}}$ weighted by $r_{ik}$, capturing both spread and tilt of overlapping diagonal clouds.",
+    color: 'blue',
+  },
+  'covariance-floor': {
+    label: 'Covariance Regularizer',
+    tip: 'Adds a tiny isotropic floor $+\\epsilon I_2$ so no Gaussian can collapse onto a single dot, preventing $\\det\\Sigma_k \\to 0$ from spiking likelihood to $+\\infty$.',
+    color: 'crimson',
+  },
+  'log-evidence': {
+    label: 'Marginal Log-Evidence',
+    tip: 'Evaluates the true mixture log-likelihood $\\ell(\\theta) = \\log p(\\mathbf{x} \\mid \\theta)$ after summing out hidden labels $Z$; non-convex ridges create local traps that EM cannot leap over.',
+    color: 'blue',
+  },
+  'elbo-bound': {
+    label: 'ELBO Lower Bound',
+    tip: 'Forms a tractable concave scaffold $\\mathcal{L}(q, \\theta) = -\\mathcal{F}(q, \\theta)$ sitting safely below $\\ell(\\theta)$; the M-step leaps to its peak knowing $\\ell$ can only rise.',
+    color: 'teal',
+  },
+  'kl-gap': {
+    label: 'KL Divergence Gap',
+    tip: 'Measures how badly guessed labels $q(Z)$ mismatch the true posterior $p(Z \\mid \\mathbf{x}, \\theta)$; always $\\ge 0$, it collapses to zero on every exact E-step.',
+    color: 'crimson',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -302,6 +346,11 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText('hard cut', toLX(cutX), lBox.y + 14);
     }
 
+    const hlResp = activeHl === 'responsibility-weight';
+    const hlFulc = activeHl === 'weighted-fulcrum';
+    const hlEv = activeHl === 'log-evidence';
+    const bellDim = hlResp || hlFulc || hlEv ? 0.52 : 1;
+
     // Component 1 curve
     ctx.beginPath();
     ctx.moveTo(toLX(xMin), baseY);
@@ -311,9 +360,9 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(xMax), baseY);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.teal, 0.2);
+    ctx.fillStyle = rgba(T.teal, 0.2 * bellDim);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.teal, 0.95);
+    ctx.strokeStyle = rgba(T.teal, 0.95 * bellDim);
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
@@ -326,16 +375,13 @@ export function mountToys(root: HTMLElement): () => void {
     }
     ctx.lineTo(toLX(xMax), baseY);
     ctx.closePath();
-    ctx.fillStyle = rgba(T.amber, 0.2);
+    ctx.fillStyle = rgba(T.amber, 0.2 * bellDim);
     ctx.fill();
-    ctx.strokeStyle = rgba(T.amber, 0.95);
+    ctx.strokeStyle = rgba(T.amber, 0.95 * bellDim);
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
     // Dashed mixture sum
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.fg, 0.72);
-    ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const xv = xMin + (i / 120) * (xMax - xMin);
@@ -347,6 +393,17 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlEv) {
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = rgba(T.blue, 0.34);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = hlEv ? rgba(T.blue, 1) : rgba(T.fg, hlResp || hlFulc ? 0.35 : 0.72);
+    ctx.lineWidth = hlEv ? 2.6 : 1.6;
     ctx.stroke();
     ctx.setLineDash([]);
 
@@ -359,62 +416,93 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Triangular balance fulcrums under mu_1, mu_2
-    const drawFulcrum = (mu: number, color: string, label: string) => {
+    const drawFulcrum = (mu: number, colorRgb: RGB, sd: number, pi: number, label: string) => {
       const fx = toLX(mu);
-      ctx.fillStyle = color;
+      if (hlFulc) {
+        const pyPeak = toLY(pi * normalPdf(mu, mu, sd));
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = rgba(colorRgb, 0.72);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(fx, baseY);
+        ctx.lineTo(fx, pyPeak);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgba(colorRgb, 0.25);
+        ctx.beginPath();
+        ctx.arc(fx, baseY + 9, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = rgba(colorRgb, hlResp ? 0.45 : 1);
+      const sz = hlFulc ? 9.2 : 7;
+      const dh = hlFulc ? 16 : 13;
       ctx.beginPath();
       ctx.moveTo(fx, baseY + 1);
-      ctx.lineTo(fx - 7, baseY + 13);
-      ctx.lineTo(fx + 7, baseY + 13);
+      ctx.lineTo(fx - sz, baseY + dh);
+      ctx.lineTo(fx + sz, baseY + dh);
       ctx.closePath();
       ctx.fill();
-      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      if (hlFulc) {
+        ctx.strokeStyle = rgba(T.bg, 0.95);
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.font = hlFulc ? '800 11.5px system-ui, -apple-system, sans-serif' : '700 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(label, fx, baseY + 26);
+      ctx.fillText(label, fx, baseY + (hlFulc ? 29 : 26));
     };
-    drawFulcrum(em1State.mu[0], rgba(T.teal, 1), `μ₁`);
-    drawFulcrum(em1State.mu[1], rgba(T.amber, 1), `μ₂`);
+    drawFulcrum(em1State.mu[0], T.teal, em1State.sd[0], em1State.pi[0], `μ₁`);
+    drawFulcrum(em1State.mu[1], T.amber, em1State.sd[1], em1State.pi[1], `μ₂`);
 
     // Subtle ghost target arrows showing where fulcrums will slide on next M-step
     const nextN1 = em1State.r1.reduce((a, b) => a + b, 0);
     const nextN2 = xs.length - nextN1;
     const nextMu1 = nextN1 > 1e-4 ? em1State.r1.reduce((s, r, i) => s + r * xs[i], 0) / nextN1 : em1State.mu[0];
     const nextMu2 = nextN2 > 1e-4 ? em1State.r1.reduce((s, r, i) => s + (1 - r) * xs[i], 0) / nextN2 : em1State.mu[1];
-    const drawGhostSlide = (fromMu: number, toMu: number, color: string) => {
+    const drawGhostSlide = (fromMu: number, toMu: number, colorRgb: RGB) => {
       if (Math.abs(toMu - fromMu) < 0.06) return;
       const fx = toLX(fromMu);
       const tx = toLX(toMu);
       const gy = baseY + 12;
-      ctx.setLineDash([2, 2]);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.4;
+      ctx.setLineDash(hlFulc ? [4, 2] : [2, 2]);
+      ctx.strokeStyle = rgba(colorRgb, hlFulc ? 1 : hlResp ? 0.3 : 0.8);
+      ctx.lineWidth = hlFulc ? 2.4 : 1.4;
       ctx.beginPath();
       ctx.moveTo(fx, gy);
       ctx.lineTo(tx, gy);
       ctx.stroke();
       ctx.setLineDash([]);
       const dir = tx > fx ? 1 : -1;
-      ctx.fillStyle = color;
+      const ah = hlFulc ? 6.5 : 5;
+      ctx.fillStyle = rgba(colorRgb, hlFulc ? 1 : hlResp ? 0.3 : 0.8);
       ctx.beginPath();
       ctx.moveTo(tx, gy);
-      ctx.lineTo(tx - dir * 5, gy - 3);
-      ctx.lineTo(tx - dir * 5, gy + 3);
+      ctx.lineTo(tx - dir * ah, gy - (hlFulc ? 4 : 3));
+      ctx.lineTo(tx - dir * ah, gy + (hlFulc ? 4 : 3));
       ctx.closePath();
       ctx.fill();
     };
-    drawGhostSlide(em1State.mu[0], nextMu1, rgba(T.teal, 0.8));
-    drawGhostSlide(em1State.mu[1], nextMu2, rgba(T.amber, 0.8));
+    drawGhostSlide(em1State.mu[0], nextMu1, T.teal);
+    drawGhostSlide(em1State.mu[1], nextMu2, T.amber);
 
     // 16 color-blended dots along the baseline
     for (let i = 0; i < xs.length; i++) {
       const r1 = em1State.r1[i];
       const px = toLX(xs[i]);
+      if (hlResp) {
+        ctx.beginPath();
+        ctx.arc(px, baseY, 9.2, 0, Math.PI * 2);
+        ctx.fillStyle = mixRgb([r1, 1 - r1], [T.teal, T.amber], 0.28);
+        ctx.fill();
+      }
       ctx.beginPath();
-      ctx.arc(px, baseY, 5.2, 0, Math.PI * 2);
-      ctx.fillStyle = mixRgb([r1, 1 - r1], [T.teal, T.amber], 0.96);
+      ctx.arc(px, baseY, hlResp ? 6.2 : 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = mixRgb([r1, 1 - r1], [T.teal, T.amber], hlEv ? 0.52 : 0.96);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.bg, 1);
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = hlResp ? rgba(T.fg, 0.72) : rgba(T.bg, 1);
+      ctx.lineWidth = hlResp ? 1.6 : 1.4;
       ctx.stroke();
     }
 
@@ -442,18 +530,31 @@ export function mountToys(root: HTMLElement): () => void {
     const barTop = rBox.y + 20;
     const barH = Math.floor(rBox.h * 0.36);
     const barSlot = (rBox.w - 24) / xs.length;
+    if (hlResp) {
+      ctx.fillStyle = rgba(T.teal, 0.1);
+      ctx.fillRect(rBox.x + 8, barTop - 4, rBox.w - 16, barH + 8);
+      ctx.strokeStyle = rgba(T.teal, 0.72);
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(rBox.x + 8, barTop - 4, rBox.w - 16, barH + 8);
+    }
+    const barDim = hlFulc || hlEv ? 0.38 : 1;
     for (let i = 0; i < xs.length; i++) {
       const r1 = em1State.r1[i];
       const bx = rBox.x + 12 + i * barSlot + 1;
       const bw = Math.max(4, barSlot - 2);
       const h1 = r1 * barH;
-      ctx.fillStyle = rgba(T.teal, 0.88);
+      ctx.fillStyle = rgba(T.teal, (hlResp ? 0.98 : 0.88) * barDim);
       ctx.fillRect(bx, barTop + barH - h1, bw, h1);
-      ctx.fillStyle = rgba(T.amber, 0.85);
+      ctx.fillStyle = rgba(T.amber, (hlResp ? 0.95 : 0.85) * barDim);
       ctx.fillRect(bx, barTop, bw, barH - h1);
+      if (hlResp) {
+        ctx.strokeStyle = rgba(T.bg, 0.72);
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(bx, barTop, bw, barH);
+      }
     }
-    ctx.fillStyle = rgba(T.subtle, 1);
-    ctx.font = '10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = hlResp ? rgba(T.teal, 1) : rgba(T.subtle, 1);
+    ctx.font = hlResp ? '700 10.5px system-ui, -apple-system, sans-serif' : '10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('rᵢ₁ (teal) / rᵢ₂ (amber) across 16 sorted dots', rBox.x + 12, rBox.y + 14);
 
@@ -473,8 +574,6 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.lineTo(rBox.x + rBox.w - 12, llTop + llH);
     ctx.stroke();
 
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let s = 0; s < em1State.lls.length; s++) {
       const px = toSX(s);
@@ -482,24 +581,36 @@ export function mountToys(root: HTMLElement): () => void {
       if (s === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlEv) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.28);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlResp || hlFulc ? 0.35 : 0.98);
+    ctx.lineWidth = hlEv ? 3.0 : 2.2;
     ctx.stroke();
 
     for (let s = 0; s < em1State.lls.length; s++) {
-      ctx.fillStyle = s === em1State.lls.length - 1 ? rgba(T.crimson, 1) : rgba(T.blue, 1);
+      const isLast = s === em1State.lls.length - 1;
+      ctx.fillStyle = isLast
+        ? rgba(T.crimson, hlResp || hlFulc ? 0.45 : 1)
+        : rgba(T.blue, hlResp || hlFulc ? 0.4 : 1);
       ctx.beginPath();
-      ctx.arc(toSX(s), toSY(em1State.lls[s]), s === em1State.lls.length - 1 ? 4.2 : 2.6, 0, Math.PI * 2);
+      ctx.arc(toSX(s), toSY(em1State.lls[s]), isLast ? (hlEv ? 5.4 : 4.2) : hlEv ? 3.4 : 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
 
     const llNow = em1State.lls[em1State.lls.length - 1];
-    ctx.fillStyle = rgba(T.subtle, 1);
-    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = hlEv ? rgba(T.blue, 1) : rgba(T.subtle, 1);
+    ctx.font = hlEv ? '700 10.5px system-ui, -apple-system, sans-serif' : '600 10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`Log-likelihood climb  ℓ = ${llNow.toFixed(3)}`, rBox.x + 12, llTop - 6);
 
     em1Readout.textContent = `step=${em1State.step} · μ=(${em1State.mu[0].toFixed(3)}, ${em1State.mu[1].toFixed(3)}) · σ=(${em1State.sd[0].toFixed(3)}, ${em1State.sd[1].toFixed(3)}) · π=(${em1State.pi[0].toFixed(2)}, ${em1State.pi[1].toFixed(2)}) · ℓ=${llNow.toFixed(3)}`;
     em1Eq.innerHTML = renderInlineMath(
-      `\\ell(\\theta^{(${em1State.step})}) = ${llNow.toFixed(3)}, \\qquad \\mu = (${em1State.mu[0].toFixed(2)},\\, ${em1State.mu[1].toFixed(2)}), \\qquad \\pi = (${em1State.pi[0].toFixed(2)},\\, ${em1State.pi[1].toFixed(2)})`,
+      `\\hl{log-evidence}{blue}{\\ell(\\theta^{(${em1State.step})}) = ${llNow.toFixed(3)}}, \\qquad \\hl{weighted-fulcrum}{amber}{\\mu = (${em1State.mu[0].toFixed(2)},\\, ${em1State.mu[1].toFixed(2)})}, \\qquad \\pi = (${em1State.pi[0].toFixed(2)},\\, ${em1State.pi[1].toFixed(2)})`,
     );
   }
 
@@ -757,20 +868,75 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.rect(lBox.x, lBox.y, lBox.w, lBox.h);
     ctx.clip();
 
+    const hlCov = activeHl === 'covariance-ellipse';
+    const hlFloor = activeHl === 'covariance-floor';
+    const hlEv2 = activeHl === 'log-evidence';
+    const em2OtherDim = hlCov || hlFloor || hlEv2 ? 0.42 : 1;
+
     // Covariance ellipses (68% contour: c = 1.515)
     for (let k = 0; k < 3; k++) {
       const c = em2Clusters[k];
       traceEllipse2(ctx, c.mx, c.my, c.sxx, c.sxy, c.syy, 1.515, toLX, toLY);
-      ctx.fillStyle = rgba(cols[k], 0.14);
+      if (hlCov) {
+        ctx.save();
+        ctx.strokeStyle = rgba(cols[k], 0.28);
+        ctx.lineWidth = 8.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = rgba(cols[k], hlCov ? 0.22 : 0.14 * em2OtherDim);
       ctx.fill();
-      ctx.strokeStyle = rgba(cols[k], 0.92);
-      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = rgba(cols[k], hlCov ? 1 : 0.92 * em2OtherDim);
+      ctx.lineWidth = hlCov ? 2.8 : 2.0;
       ctx.stroke();
+
+      // Principal axes inside each ellipse when spotlighting covariance matrix
+      if (hlCov) {
+        const tr = c.sxx + c.syy;
+        const det = Math.max(0, c.sxx * c.syy - c.sxy * c.sxy);
+        const disc = Math.sqrt(Math.max(0, 0.25 * tr * tr - det));
+        const l1 = Math.max(1e-6, 0.5 * tr + disc);
+        const l2 = Math.max(1e-6, 0.5 * tr - disc);
+        const ang = 0.5 * Math.atan2(2 * c.sxy, c.sxx - c.syy);
+        const r1 = 1.515 * Math.sqrt(l1);
+        const r2 = 1.515 * Math.sqrt(l2);
+        const ux = Math.cos(ang);
+        const uy = Math.sin(ang);
+        ctx.save();
+        ctx.strokeStyle = rgba(cols[k], 0.85);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(toLX(c.mx - ux * r1), toLY(c.my - uy * r1));
+        ctx.lineTo(toLX(c.mx + ux * r1), toLY(c.my + uy * r1));
+        ctx.moveTo(toLX(c.mx + uy * r2), toLY(c.my - ux * r2));
+        ctx.lineTo(toLX(c.mx - uy * r2), toLY(c.my + ux * r2));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Minimum isotropic variance floor ring (eps = 0.025) when spotlighting covariance-floor
+      if (hlFloor) {
+        const rFloor = 1.515 * Math.sqrt(0.025) * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(toLX(c.mx), toLY(c.my), rFloor, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(T.crimson, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = rgba(T.crimson, 0.32);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = rgba(T.crimson, 0.98);
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
 
       // Migration trail
       if (c.trail.length > 1) {
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = rgba(cols[k], 0.65);
+        ctx.strokeStyle = rgba(cols[k], 0.65 * em2OtherDim);
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         c.trail.forEach(([tx, ty], idx) => {
@@ -782,12 +948,32 @@ export function mountToys(root: HTMLElement): () => void {
       }
     }
 
+    if (hlFloor) {
+      const c0 = em2Clusters[0];
+      const fx = toLX(c0.mx);
+      const fy = toLY(c0.my);
+      const rFloor = 1.515 * Math.sqrt(0.025) * scale;
+      const lbl = 'floor εI₂ (√ε ≈ 0.16)';
+      ctx.font = '700 10px system-ui, -apple-system, sans-serif';
+      const lw = ctx.measureText(lbl).width + 8;
+      const lx = clamp(fx - lw / 2, lBox.x + 6, lBox.x + lBox.w - lw - 6);
+      const ly = fy + rFloor + 6;
+      ctx.fillStyle = rgba(T.bg, 0.9);
+      ctx.fillRect(lx, ly, lw, 16);
+      ctx.strokeStyle = rgba(T.crimson, 0.8);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(lx, ly, lw, 16);
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.textAlign = 'left';
+      ctx.fillText(lbl, lx + 4, ly + 11.5);
+    }
+
     // 90 soft-colored points
     for (let i = 0; i < em2Pts.length; i++) {
       const [px, py] = em2Pts[i];
       ctx.beginPath();
       ctx.arc(toLX(px), toLY(py), 3.4, 0, Math.PI * 2);
-      ctx.fillStyle = mixRgb(em2Resp[i], cols, 0.92);
+      ctx.fillStyle = mixRgb(em2Resp[i], cols, 0.92 * (hlCov || hlFloor || hlEv2 ? 0.48 : 1));
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 0.72);
       ctx.lineWidth = 0.8;
@@ -855,8 +1041,8 @@ export function mountToys(root: HTMLElement): () => void {
 
     if (em2Preset === 'bad') {
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = rgba(T.teal, 0.8);
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = rgba(T.teal, hlEv2 ? 1 : 0.8);
+      ctx.lineWidth = hlEv2 ? 2.2 : 1.6;
       ctx.beginPath();
       ctx.moveTo(rBox.x + 12, toRY(em2RefPlateau));
       ctx.lineTo(rBox.x + rBox.w - 12, toRY(em2RefPlateau));
@@ -868,8 +1054,6 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.fillText(`Good Init plateau ${em2RefPlateau.toFixed(1)}`, rBox.x + rBox.w - 12, toRY(em2RefPlateau) - 5);
     }
 
-    ctx.strokeStyle = rgba(T.blue, 0.95);
-    ctx.lineWidth = 2.3;
     ctx.beginPath();
     for (let s = 0; s < em2Lls.length; s++) {
       const px = toRX(s);
@@ -877,11 +1061,20 @@ export function mountToys(root: HTMLElement): () => void {
       if (s === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlEv2) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.3);
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.blue, hlCov || hlFloor ? 0.42 : 0.98);
+    ctx.lineWidth = hlEv2 ? 3.2 : 2.3;
     ctx.stroke();
 
     const llNow = em2Lls[em2Lls.length - 1];
-    ctx.fillStyle = rgba(T.subtle, 1);
-    ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = hlEv2 ? rgba(T.blue, 1) : rgba(T.subtle, 1);
+    ctx.font = hlEv2 ? '700 10.5px system-ui, -apple-system, sans-serif' : '600 10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`ℓ = ${llNow.toFixed(1)}`, rBox.x + 12, rBox.y + 14);
 
@@ -891,15 +1084,15 @@ export function mountToys(root: HTMLElement): () => void {
       const nk = em2Clusters[k].pi * em2Pts.length;
       const by = bTop + k * 21;
       const maxBw = rBox.w - 86;
-      ctx.fillStyle = rgba(T.subtle, 1);
+      ctx.fillStyle = rgba(T.subtle, hlEv2 ? 0.55 : 1);
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(`N${k + 1}`, rBox.x + 12, by + 11);
       ctx.fillStyle = rgba(T.border, 0.45);
       ctx.fillRect(rBox.x + 34, by + 2, maxBw, 11);
-      ctx.fillStyle = rgba(cols[k], 0.9);
+      ctx.fillStyle = rgba(cols[k], hlEv2 ? 0.45 : 0.9);
       ctx.fillRect(rBox.x + 34, by + 2, clamp((nk / 60) * maxBw, 1, maxBw), 11);
-      ctx.fillStyle = rgba(T.fg, 0.9);
+      ctx.fillStyle = rgba(T.fg, hlEv2 ? 0.55 : 0.9);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(nk.toFixed(1), rBox.x + rBox.w - 10, by + 11);
@@ -907,7 +1100,7 @@ export function mountToys(root: HTMLElement): () => void {
 
     em2Readout.textContent = `iter=${em2Step} · ℓ=${llNow.toFixed(2)} · N=(${em2Clusters.map((c) => (c.pi * 90).toFixed(1)).join(', ')})`;
     em2Eq.innerHTML = renderInlineMath(
-      `\\ell(\\theta^{(${em2Step})}) = ${llNow.toFixed(2)}, \\qquad \\pi = (${em2Clusters.map((c) => c.pi.toFixed(2)).join(',\\, ')}), \\qquad \\epsilon = 0.025`,
+      `\\hl{log-evidence}{blue}{\\ell(\\theta^{(${em2Step})}) = ${llNow.toFixed(2)}}, \\qquad \\pi = (${em2Clusters.map((c) => c.pi.toFixed(2)).join(',\\, ')}), \\qquad \\hl{covariance-floor}{crimson}{\\epsilon = 0.025}`,
     );
   }
 
@@ -1110,9 +1303,11 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.rect(lBox.x, lBox.y, lBox.w, lBox.h);
     ctx.clip();
 
+    const hlLl = activeHl === 'log-evidence';
+    const hlElbo = activeHl === 'elbo-bound';
+    const hlKl = activeHl === 'kl-gap';
+
     // True log-likelihood curve
-    ctx.strokeStyle = rgba(T.fg, 0.92);
-    ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const tv = thMin + (i / 120) * (thMax - thMin);
@@ -1121,11 +1316,18 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlLl) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.34);
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = hlLl ? rgba(T.blue, 1) : rgba(T.fg, hlElbo || hlKl ? 0.38 : 0.92);
+    ctx.lineWidth = hlLl ? 3.2 : 2.4;
     ctx.stroke();
 
     // Current ELBO parabola
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.3;
     ctx.beginPath();
     for (let i = 0; i <= 120; i++) {
       const tv = thMin + (i / 120) * (thMax - thMin);
@@ -1134,6 +1336,15 @@ export function mountToys(root: HTMLElement): () => void {
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
+    if (hlElbo) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.32);
+      ctx.lineWidth = 8.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlLl || hlKl ? 0.36 : 0.98);
+    ctx.lineWidth = hlElbo ? 3.2 : 2.3;
     ctx.stroke();
 
     // Crimson vertical KL gap at active theta
@@ -1141,20 +1352,46 @@ export function mountToys(root: HTMLElement): () => void {
     const elNow = elbVal(elbState.q2, elbState.th);
     const klNow = Math.max(0, llNow - elNow);
     const tx = toLX(elbState.th);
-    ctx.strokeStyle = rgba(T.crimson, 0.92);
-    ctx.lineWidth = 3.2;
+    if (hlKl) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.3);
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(tx, toLY(elNow));
+      ctx.lineTo(tx, toLY(llNow));
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.crimson, hlLl || hlElbo ? 0.35 : hlKl ? 1 : 0.92);
+    ctx.lineWidth = hlKl ? 4.4 : 3.2;
     ctx.beginPath();
     ctx.moveTo(tx, toLY(elNow));
     ctx.lineTo(tx, toLY(llNow));
     ctx.stroke();
+    if (hlKl && klNow > 0.08) {
+      ctx.strokeStyle = rgba(T.crimson, 1);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(tx - 7, toLY(elNow));
+      ctx.lineTo(tx + 7, toLY(elNow));
+      ctx.moveTo(tx - 7, toLY(llNow));
+      ctx.lineTo(tx + 7, toLY(llNow));
+      ctx.stroke();
+    }
 
     // Tangent kiss marker with label
     if (elbState.kissTh !== null) {
       const kx = toLX(elbState.kissTh);
       const ky = toLY(elbLogLik(elbState.kissTh));
-      ctx.fillStyle = rgba(T.teal, 1);
+      if (hlElbo) {
+        ctx.fillStyle = rgba(T.teal, 0.28);
+        ctx.beginPath();
+        ctx.arc(kx, ky, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(T.teal, hlLl || hlKl ? 0.4 : 1);
       ctx.beginPath();
-      ctx.arc(kx, ky, 4.8, 0, Math.PI * 2);
+      ctx.arc(kx, ky, hlElbo ? 6 : 4.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = rgba(T.bg, 1);
       ctx.lineWidth = 1.4;
@@ -1166,7 +1403,7 @@ export function mountToys(root: HTMLElement): () => void {
       const klx = kRight ? kx + 7 : kx - kW - 7;
       ctx.fillStyle = rgba(T.bg, 0.84);
       ctx.fillRect(klx, ky + 6, kW, 15);
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = rgba(T.teal, hlLl || hlKl ? 0.45 : 1);
       ctx.textAlign = 'left';
       ctx.fillText(kLbl, klx + 4, ky + 17);
     }
@@ -1178,8 +1415,14 @@ export function mountToys(root: HTMLElement): () => void {
       const pkX = toLX(thPeak);
       const pkY = toLY(elbVal(elbState.q2, thPeak));
       if (pkX > lBox.x + 10 && pkX < lBox.x + lBox.w - 10) {
-        ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = rgba(T.amber, 1);
+        if (hlElbo) {
+          ctx.fillStyle = rgba(T.amber, 0.3);
+          ctx.beginPath();
+          ctx.arc(pkX, pkY, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.font = hlElbo ? '700 10.5px system-ui, -apple-system, sans-serif' : '600 10px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = rgba(T.amber, hlLl || hlKl ? 0.45 : 1);
         ctx.textAlign = thPeak > 2.2 ? 'right' : 'center';
         ctx.fillText('M-step peak', pkX, pkY + 15);
       }
@@ -1188,21 +1431,33 @@ export function mountToys(root: HTMLElement): () => void {
     // Direct KL gap label beside crimson vertical bar
     if (klNow > 0.3) {
       const gMidY = 0.5 * (toLY(elNow) + toLY(llNow));
-      ctx.font = '600 10px system-ui, -apple-system, sans-serif';
+      ctx.font = hlKl ? '700 11px system-ui, -apple-system, sans-serif' : '600 10px system-ui, -apple-system, sans-serif';
       const gRight = tx < lBox.x + lBox.w - 60;
       ctx.textAlign = gRight ? 'left' : 'right';
-      ctx.fillStyle = rgba(T.crimson, 0.98);
-      ctx.fillText('KL gap', tx + (gRight ? 7 : -7), gMidY + 3.5);
+      ctx.fillStyle = rgba(T.crimson, hlLl || hlElbo ? 0.38 : 0.98);
+      ctx.fillText('KL gap', tx + (gRight ? 9 : -9), gMidY + 3.5);
     }
 
     // Active theta points
-    ctx.fillStyle = rgba(T.fg, 0.95);
+    if (hlLl) {
+      ctx.fillStyle = rgba(T.blue, 0.28);
+      ctx.beginPath();
+      ctx.arc(tx, toLY(llNow), 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = hlLl ? rgba(T.blue, 1) : rgba(T.fg, hlElbo || hlKl ? 0.42 : 0.95);
     ctx.beginPath();
-    ctx.arc(tx, toLY(llNow), 4.8, 0, Math.PI * 2);
+    ctx.arc(tx, toLY(llNow), hlLl ? 6 : 4.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rgba(T.amber, 1);
+    if (hlElbo) {
+      ctx.fillStyle = rgba(T.teal, 0.3);
+      ctx.beginPath();
+      ctx.arc(tx, toLY(elNow), 9.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(T.amber, hlLl || hlKl ? 0.45 : 1);
     ctx.beginPath();
-    ctx.arc(tx, toLY(elNow), 4.8, 0, Math.PI * 2);
+    ctx.arc(tx, toLY(elNow), hlElbo ? 5.8 : 4.8, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -1256,35 +1511,60 @@ export function mountToys(root: HTMLElement): () => void {
         ctx.lineTo(toRX(idx), toRY(hist[idx].elbo));
       }
       ctx.closePath();
-      ctx.fillStyle = rgba(T.crimson, 0.16);
+      ctx.fillStyle = rgba(T.crimson, hlKl ? 0.38 : hlLl || hlElbo ? 0.08 : 0.16);
       ctx.fill();
+      if (hlKl) {
+        ctx.strokeStyle = rgba(T.crimson, 0.78);
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
     }
 
     // ll curve
-    ctx.strokeStyle = rgba(T.fg, 0.9);
-    ctx.lineWidth = 2.2;
     ctx.beginPath();
     hist.forEach((pt, idx) => {
       if (idx === 0) ctx.moveTo(toRX(idx), toRY(pt.ll));
       else ctx.lineTo(toRX(idx), toRY(pt.ll));
     });
+    if (hlLl) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.blue, 0.3);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = hlLl ? rgba(T.blue, 1) : rgba(T.fg, hlElbo || hlKl ? 0.38 : 0.9);
+    ctx.lineWidth = hlLl ? 3.0 : 2.2;
     ctx.stroke();
 
     // ELBO curve
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.2;
     ctx.beginPath();
     hist.forEach((pt, idx) => {
       if (idx === 0) ctx.moveTo(toRX(idx), toRY(pt.elbo));
       else ctx.lineTo(toRX(idx), toRY(pt.elbo));
     });
+    if (hlElbo) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.32);
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlLl || hlKl ? 0.36 : 0.98);
+    ctx.lineWidth = hlElbo ? 3.0 : 2.2;
     ctx.stroke();
 
     hist.forEach((pt, idx) => {
-      ctx.fillStyle = rgba(T.teal, 1);
+      ctx.fillStyle = rgba(T.teal, hlLl || hlKl ? 0.36 : 1);
       ctx.beginPath();
-      ctx.arc(toRX(idx), toRY(pt.elbo), 3.3, 0, Math.PI * 2);
+      ctx.arc(toRX(idx), toRY(pt.elbo), hlElbo ? 4.4 : 3.3, 0, Math.PI * 2);
       ctx.fill();
+      if (hlLl) {
+        ctx.fillStyle = rgba(T.blue, 1);
+        ctx.beginPath();
+        ctx.arc(toRX(idx), toRY(pt.ll), 4.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if (hist.length <= 10 || idx % 2 === 0 || idx === hist.length - 1) {
         ctx.fillStyle = rgba(T.subtle, 1);
         ctx.font = '10px system-ui, -apple-system, sans-serif';
@@ -1296,7 +1576,7 @@ export function mountToys(root: HTMLElement): () => void {
     valElbTh.textContent = elbState.th.toFixed(2);
     elbReadout.textContent = `θ=${elbState.th.toFixed(3)} · ℓ(θ)=${llNow.toFixed(3)} · ELBO=${elNow.toFixed(3)} · KL=${klNow.toFixed(4)} nats`;
     elbEq.innerHTML = renderInlineMath(
-      `\\ell(${elbState.th.toFixed(2)}) = ${llNow.toFixed(3)} = \\underbrace{${elNow.toFixed(3)}}_{\\mathrm{ELBO}} + \\underbrace{${klNow.toFixed(3)}}_{D_{\\mathrm{KL}}(q \\parallel p)}`,
+      `\\hl{log-evidence}{blue}{\\ell(${elbState.th.toFixed(2)}) = ${llNow.toFixed(3)}} = \\hl{elbo-bound}{teal}{\\underbrace{${elNow.toFixed(3)}}_{\\mathrm{ELBO}}} + \\hl{kl-gap}{crimson}{\\underbrace{${klNow.toFixed(3)}}_{D_{\\mathrm{KL}}(q \\parallel p)}}`,
     );
   }
 
@@ -1356,6 +1636,13 @@ export function mountToys(root: HTMLElement): () => void {
   redrawAll();
   let lastW = Math.max(260, Math.floor(em1Canvas.getBoundingClientRect().width));
 
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    drawEm1();
+    drawEm2();
+    drawElbo();
+  });
+
   const offTheme = onThemeChange(() => {
     T = getThemeColors();
     redrawAll();
@@ -1374,6 +1661,7 @@ export function mountToys(root: HTMLElement): () => void {
     em2Canvas.removeEventListener('pointermove', onEm2Move);
     em2Canvas.removeEventListener('pointerup', onEm2Up);
     em2Canvas.removeEventListener('pointercancel', onEm2Up);
+    offMathHl();
     offTheme();
     offResize();
   };

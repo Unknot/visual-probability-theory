@@ -2,7 +2,12 @@ import { fitCanvas, getThemeColors, observeResize, rgba, type RGB } from '../../
 import { renderInlineMath } from '../../../src/lib/markdown';
 import { clamp, createSeededRng, standardNormalSample } from '../../../src/lib/math';
 import { onThemeChange } from '../../../src/lib/theme';
-import { wireCodeDrawers, wireQuizCards } from '../../../src/components/VizStage';
+import {
+  type MathHighlightDef,
+  wireCodeDrawers,
+  wireMathHighlights,
+  wireQuizCards,
+} from '../../../src/components/VizStage';
 
 function syncCanvasHeight(canvas: HTMLCanvasElement, cssH: number): void {
   const target = `${cssH}px`;
@@ -107,8 +112,47 @@ const QUIZ_EXPLANATIONS: Record<string, string> = {
     'On a 7:1 correlated ridge ($\\rho = 0.96$), isotropic RWM must shrink its step size to fit across the narrow canyon wall, causing slow $\\sqrt{T}$ diffusive drift and huge lag-1 autocorrelation. HMC introduces momentum and follows gradients to glide end-to-end along the contour with dramatically higher Effective Sample Size.',
 };
 
+const MATH_HIGHLIGHTS: Record<string, MathHighlightDef> = {
+  'stationary-eq': {
+    label: 'Stationary Equilibrium',
+    color: 'teal',
+    tip: 'Fixed sand balance where each room receives as much mass as it pours out; periodicity or absorbing traps can block convergence to $\\pi$.',
+  },
+  'tv-distance': {
+    label: 'Total Variation Distance',
+    color: 'crimson',
+    tip: 'Total sand still sitting in the wrong rooms; the $\\tfrac{1}{2}$ avoids double-counting each unit leaving an excess room for a deficit.',
+  },
+  'bridge-eps': {
+    label: 'Two-Way Bridge Leakage',
+    color: 'amber',
+    tip: 'Each tick moves mass $\\varepsilon$ left-to-right and $\\varepsilon$ right-to-left, shrinking island imbalance by $2\\varepsilon$; halving $\\varepsilon$ doubles the bottleneck wait.',
+  },
+  'spectral-gap': {
+    label: 'Spectral Gap',
+    color: 'crimson',
+    tip: 'Distance between the slow mode $|\\lambda_2|$ and $1$ on the unit circle; when $\\gamma$ shrinks toward zero, chains trap inside islands.',
+  },
+  'mixing-time': {
+    label: 'Mixing Time Threshold',
+    color: 'crimson',
+    tip: 'Approximate ticks until $\\mathrm{TV} \\le 0.05$: $\\log(10)$ scales the $\\tfrac{1}{2}$ bound down by tenfold, divided by the gap $1 - |\\lambda_2|$.',
+  },
+  'potential-u': {
+    label: 'Potential Energy Bowl',
+    color: 'blue',
+    tip: 'Negative log-posterior shaped by precision $\\Sigma^{-1}$; its level sets are the blue contours, squeezing high-$\\rho$ moves into a narrow canyon.',
+  },
+  'kinetic-k': {
+    label: 'Auxiliary Kinetic Energy',
+    color: 'teal',
+    tip: 'Random Gaussian momentum $\\mathbf{p}$ adds frictionless inertia so the sampler glides along contours instead of diffusing by $\\sqrt{T}$ like RWM.',
+  },
+};
+
 export function mountToys(root: HTMLElement): () => void {
   let T = getThemeColors();
+  let activeHl: string | null = null;
   const q = <E extends HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
   const qa = <E extends HTMLElement>(sel: string) => Array.from(root.querySelectorAll<E>(sel));
 
@@ -284,6 +328,8 @@ export function mountToys(root: HTMLElement): () => void {
     const tNow = s1Hist.length - 1;
     const cols: RGB[] = [T.teal, T.amber, T.blue];
     const names = ['A', 'B', 'C'];
+    const hlEq = activeHl === 'stationary-eq';
+    const hlTv = activeHl === 'tv-distance';
 
     const padL = 18;
     const padR = 16;
@@ -341,8 +387,17 @@ export function mountToys(root: HTMLElement): () => void {
       const lcx = nd.x + Math.cos(ang) * (nd.r + 12);
       const lcy = nd.y + Math.sin(ang) * (nd.r + 12);
       const col = rgba(cols[i], clamp(0.42 + pSelf * 0.55, 0.42, 0.98));
+      if (hlEq && !ch.pi && pSelf >= 0.99) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.teal, 0.3);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.arc(lcx, lcy, 13, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.strokeStyle = col;
-      ctx.lineWidth = clamp(1.4 + pSelf * 1.8, 1.4, 3.2);
+      ctx.lineWidth = hlEq && !ch.pi && pSelf >= 0.99 ? 3.8 : clamp(1.4 + pSelf * 1.8, 1.4, 3.2);
       ctx.beginPath();
       ctx.arc(lcx, lcy, 13, 0, Math.PI * 2);
       ctx.stroke();
@@ -410,21 +465,51 @@ export function mountToys(root: HTMLElement): () => void {
 
     // Dashed stationary targets
     if (ch.pi) {
+      if (hlEq) {
+        ctx.save();
+        ctx.lineWidth = 6.5;
+        for (let i = 0; i < 3; i++) {
+          ctx.strokeStyle = rgba(cols[i], 0.22);
+          ctx.beginPath();
+          ctx.moveTo(rBox.x + 24, toRY(ch.pi[i]));
+          ctx.lineTo(rBox.x + rBox.w - 10, toRY(ch.pi[i]));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.setLineDash([4, 4]);
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = hlEq ? 2.6 : 1.4;
       for (let i = 0; i < 3; i++) {
-        ctx.strokeStyle = rgba(cols[i], 0.52);
+        ctx.strokeStyle = rgba(cols[i], hlEq ? 0.98 : hlTv ? 0.72 : 0.52);
         ctx.beginPath();
         ctx.moveTo(rBox.x + 24, toRY(ch.pi[i]));
         ctx.lineTo(rBox.x + rBox.w - 10, toRY(ch.pi[i]));
         ctx.stroke();
       }
       ctx.setLineDash([]);
+      if (hlEq) {
+        // Place equilibrium endpoint markers & labels where vertically distinct
+        const order = [0, 1, 2].sort((a, b) => ch.pi![b] - ch.pi![a]);
+        let prevY = -999;
+        for (const i of order) {
+          const py = toRY(ch.pi[i]);
+          ctx.fillStyle = rgba(cols[i], 1);
+          ctx.beginPath();
+          ctx.arc(rBox.x + rBox.w - 10, py, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          if (Math.abs(py - prevY) >= 13) {
+            ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(`π${names[i]}`, rBox.x + 27, py - 4);
+            prevY = py;
+          }
+        }
+      }
     }
 
     // Trajectories
     for (let i = 0; i < 3; i++) {
-      ctx.strokeStyle = rgba(cols[i], 0.95);
+      ctx.strokeStyle = rgba(cols[i], hlEq ? 0.36 : hlTv ? 0.52 : 0.95);
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       for (let t = 0; t < s1Hist.length; t++) {
@@ -434,10 +519,41 @@ export function mountToys(root: HTMLElement): () => void {
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
-      ctx.fillStyle = rgba(cols[i], 1);
+      ctx.fillStyle = rgba(cols[i], hlEq ? 0.55 : 1);
       ctx.beginPath();
-      ctx.arc(toRX(tNow), toRY(vNow[i]), 4.0, 0, Math.PI * 2);
+      ctx.arc(toRX(tNow), toRY(vNow[i]), hlTv ? 4.4 : 4.0, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Highlight per-room |v_t(i) - pi(i)| gaps for TV spotlight
+    if (hlTv && ch.pi) {
+      const baseX = toRX(tNow);
+      const offsets = [-6, 0, 6];
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const y1 = toRY(vNow[i]);
+        const y2 = toRY(ch.pi[i]);
+        if (Math.abs(y1 - y2) < 2) continue;
+        const gx = clamp(baseX + offsets[i], rBox.x + 26, rBox.x + rBox.w - 12);
+        ctx.strokeStyle = rgba(T.crimson, 0.28);
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(gx, y1);
+        ctx.lineTo(gx, y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = rgba(T.crimson, 0.96);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(gx, y1);
+        ctx.lineTo(gx, y2);
+        ctx.moveTo(gx - 3, y1);
+        ctx.lineTo(gx + 3, y1);
+        ctx.moveTo(gx - 3, y2);
+        ctx.lineTo(gx + 3, y2);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     const tv = ch.pi ? tvDist(vNow, ch.pi) : null;
@@ -449,6 +565,16 @@ export function mountToys(root: HTMLElement): () => void {
       rgba(T.bg, 0.88),
       'right',
     );
+    if (hlTv || (hlEq && !ch.pi)) {
+      ctx.save();
+      ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+      const pillTxt = tv !== null ? `TV(vₜ, π) = ${tv.toFixed(3)}` : 'Non-unique π';
+      const pw = ctx.measureText(pillTxt).width + 12;
+      ctx.strokeStyle = rgba(hlTv ? T.crimson : T.teal, 0.92);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rBox.x + rBox.w - 8 - pw, rBox.y + 8, pw, 21);
+      ctx.restore();
+    }
 
     ctx.fillStyle = rgba(T.subtle, 1);
     ctx.font = '11px system-ui, -apple-system, sans-serif';
@@ -462,8 +588,8 @@ export function mountToys(root: HTMLElement): () => void {
     mc1Readout.textContent = `t=${tNow} · v=(${vNow.map((v) => v.toFixed(3)).join(', ')}) · π=${piStr}${tv !== null ? ` · TV=${tv.toFixed(3)}` : ''}`;
     mc1Eq.innerHTML = renderInlineMath(
       ch.pi
-        ? `v_{${tNow}} = (${vNow.map((v) => v.toFixed(2)).join(',\\, ')}), \\qquad \\pi = (${ch.pi.map((v) => v.toFixed(3)).join(',\\, ')}), \\qquad \\mathrm{TV} = ${tv!.toFixed(3)}`
-        : `v_{${tNow}} = (${vNow.map((v) => v.toFixed(2)).join(',\\, ')}), \\qquad \\pi \\text{ is non-unique (absorbing traps A, C)}`,
+        ? `v_{${tNow}} = (${vNow.map((v) => v.toFixed(2)).join(',\\, ')}), \\qquad \\hl{stationary-eq}{teal}{\\pi = (${ch.pi.map((v) => v.toFixed(3)).join(',\\, ')})}, \\qquad \\hl{tv-distance}{crimson}{\\mathrm{TV} = ${tv!.toFixed(3)}}`
+        : `v_{${tNow}} = (${vNow.map((v) => v.toFixed(2)).join(',\\, ')}), \\qquad \\hl{stationary-eq}{teal}{\\pi} \\text{ is non-unique (absorbing traps A, C)}`,
     );
   }
 
@@ -553,6 +679,10 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(0, 0, w, h);
 
     const { eps, t } = s2State;
+    const hlEps = activeHl === 'bridge-eps';
+    const hlGap = activeHl === 'spectral-gap';
+    const hlMix = activeHl === 'mixing-time';
+    const hlTv = activeHl === 'tv-distance';
     const P = [
       [0.5 - eps, 0.5, eps, 0],
       [0.5, 0.5 - eps, 0, eps],
@@ -618,18 +748,54 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Spectral gap highlight between lam2 and 1
-    ctx.strokeStyle = rgba(T.crimson, 0.95);
-    ctx.lineWidth = 4;
+    if (hlGap) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.28);
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ucCx + lam2 * ucR, ucCy);
+      ctx.lineTo(ucCx + ucR, ucCy);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.crimson, hlGap ? 1 : hlEps ? 0.45 : 0.95);
+    ctx.lineWidth = hlGap ? 5.2 : 4;
     ctx.beginPath();
     ctx.moveTo(ucCx + lam2 * ucR, ucCy);
     ctx.lineTo(ucCx + ucR, ucCy);
     ctx.stroke();
 
+    if (hlGap) {
+      // Crisp γ bracket above the real axis
+      const by = ucCy - 14;
+      const gx1 = ucCx + lam2 * ucR;
+      const gx2 = ucCx + ucR;
+      ctx.strokeStyle = rgba(T.crimson, 0.95);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(gx1, by + 5);
+      ctx.lineTo(gx1, by);
+      ctx.lineTo(gx2, by);
+      ctx.lineTo(gx2, by + 5);
+      ctx.stroke();
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`γ=${gap.toFixed(2)}`, (gx1 + gx2) / 2, by - 4);
+    }
+
     const eigList = [1, lam2, 0, -2 * eps];
     for (let i = 0; i < eigList.length; i++) {
-      ctx.fillStyle = i === 0 ? rgba(T.blue, 1) : i === 1 ? rgba(T.teal, 1) : rgba(T.muted, 0.9);
+      if (hlGap && i <= 1) {
+        ctx.fillStyle = rgba(i === 0 ? T.blue : T.teal, 0.25);
+        ctx.beginPath();
+        ctx.arc(ucCx + eigList[i] * ucR, ucCy, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = i === 0 ? rgba(T.blue, 1) : i === 1 ? rgba(T.teal, 1) : rgba(T.muted, hlGap ? 0.35 : 0.9);
       ctx.beginPath();
-      ctx.arc(ucCx + eigList[i] * ucR, ucCy, i <= 1 ? 5 : 3.6, 0, Math.PI * 2);
+      ctx.arc(ucCx + eigList[i] * ucR, ucCy, i <= 1 ? (hlGap ? 6 : 5) : 3.6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = rgba(T.teal, 1);
@@ -659,9 +825,21 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Bridge links (scaled by eps)
-    ctx.strokeStyle = rgba(T.amber, 0.85);
-    ctx.lineWidth = clamp(1 + eps * 14, 1, 5.5);
-    ctx.setLineDash(eps < 0.05 ? [3, 3] : []);
+    if (hlEps) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.amber, 0.28);
+      ctx.lineWidth = clamp(8 + eps * 18, 8, 15);
+      ctx.beginPath();
+      ctx.moveTo(lx1, brY1);
+      ctx.lineTo(rx1, brY1);
+      ctx.moveTo(lx1, brY2);
+      ctx.lineTo(rx1, brY2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlEps ? 1 : hlGap ? 0.45 : 0.85);
+    ctx.lineWidth = hlEps ? clamp(2.4 + eps * 16, 2.4, 7.0) : clamp(1 + eps * 14, 1, 5.5);
+    ctx.setLineDash(!hlEps && eps < 0.05 ? [3, 3] : []);
     ctx.beginPath();
     ctx.moveTo(lx1, brY1);
     ctx.lineTo(rx1, brY1);
@@ -673,10 +851,19 @@ export function mountToys(root: HTMLElement): () => void {
     // Island & bridge labels
     ctx.font = '600 10px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = rgba(T.blue, 0.95);
+    ctx.fillStyle = rgba(T.blue, hlEps ? 0.55 : 0.95);
     ctx.fillText('Left Island (1, 2)', lx1, brY1 - 21);
     ctx.fillText('Right Island (3, 4)', rx1, brY1 - 21);
-    ctx.fillStyle = rgba(T.amber, 0.98);
+    if (hlEps) {
+      const bLbl = `Bridge ε=${eps.toFixed(2)}`;
+      const blw = ctx.measureText(bLbl).width + 10;
+      ctx.fillStyle = rgba(T.amber, 0.18);
+      ctx.fillRect((lx1 + rx1) / 2 - blw / 2, (brY1 + brY2) / 2 - 7, blw, 14);
+      ctx.strokeStyle = rgba(T.amber, 0.85);
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect((lx1 + rx1) / 2 - blw / 2, (brY1 + brY2) / 2 - 7, blw, 14);
+    }
+    ctx.fillStyle = rgba(T.amber, hlEps ? 1 : 0.98);
     ctx.fillText(`Bridge ε=${eps.toFixed(2)}`, (lx1 + rx1) / 2, (brY1 + brY2) / 2 + 3.5);
 
     for (const rm of rooms) {
@@ -712,17 +899,42 @@ export function mountToys(root: HTMLElement): () => void {
     const toRY = (val: number) => baseR - clamp(val / 0.8, 0, 1) * plotHR;
 
     // 0.05 threshold line
+    if (hlMix) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.crimson, 0.24);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(rBox.x + 24, toRY(0.05));
+      ctx.lineTo(rBox.x + rBox.w - 10, toRY(0.05));
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(T.crimson, 0.72);
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = rgba(T.crimson, hlMix ? 1 : 0.72);
+    ctx.lineWidth = hlMix ? 2.4 : 1.4;
     ctx.beginPath();
     ctx.moveTo(rBox.x + 24, toRY(0.05));
     ctx.lineTo(rBox.x + rBox.w - 10, toRY(0.05));
     ctx.stroke();
 
     // Spectral envelope 0.5 * lam2^t
-    ctx.strokeStyle = rgba(T.amber, 0.92);
-    ctx.lineWidth = 1.9;
+    if (hlEps) {
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = rgba(T.amber, 0.24);
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      for (let s = 0; s <= maxPlotT; s++) {
+        const px = toRX(s);
+        const py = toRY(0.5 * Math.pow(Math.abs(lam2), s));
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.amber, hlEps ? 1 : hlGap || hlTv ? 0.4 : 0.92);
+    ctx.lineWidth = hlEps ? 2.7 : 1.9;
     ctx.beginPath();
     for (let s = 0; s <= maxPlotT; s++) {
       const px = toRX(s);
@@ -734,8 +946,22 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.setLineDash([]);
 
     // Exact TV curve
-    ctx.strokeStyle = rgba(T.teal, 0.98);
-    ctx.lineWidth = 2.4;
+    if (hlTv) {
+      ctx.save();
+      ctx.strokeStyle = rgba(T.teal, 0.22);
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      for (let s = 0; s <= maxPlotT; s++) {
+        const px = toRX(s);
+        const py = toRY(tvs[s]);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = rgba(T.teal, hlEps ? 0.42 : hlTv ? 1 : 0.98);
+    ctx.lineWidth = hlTv ? 3.0 : 2.4;
     ctx.beginPath();
     for (let s = 0; s <= maxPlotT; s++) {
       const px = toRX(s);
@@ -746,24 +972,45 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     // Active t cursor
-    ctx.strokeStyle = rgba(T.blue, 0.78);
+    ctx.strokeStyle = rgba(T.blue, hlMix ? 0.3 : 0.78);
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(toRX(t), rBox.y + 8);
     ctx.lineTo(toRX(t), baseR);
     ctx.stroke();
 
-    ctx.fillStyle = rgba(T.blue, 1);
+    ctx.fillStyle = rgba(T.blue, hlMix ? 0.45 : 1);
     ctx.beginPath();
     ctx.arc(toRX(t), toRY(tvs[t]), 4.5, 0, Math.PI * 2);
     ctx.fill();
 
     // Mixing time marker if within 80
     if (tMix <= maxPlotT) {
+      if (hlMix) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = rgba(T.crimson, 0.85);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(toRX(tMix), toRY(0.05));
+        ctx.lineTo(toRX(tMix), baseR);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = rgba(T.crimson, 0.25);
+        ctx.beginPath();
+        ctx.arc(toRX(tMix), toRY(0.05), 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.fillStyle = rgba(T.crimson, 1);
       ctx.beginPath();
-      ctx.arc(toRX(tMix), toRY(0.05), 4.8, 0, Math.PI * 2);
+      ctx.arc(toRX(tMix), toRY(0.05), hlMix ? 6.0 : 4.8, 0, Math.PI * 2);
       ctx.fill();
+    } else if (hlMix) {
+      ctx.fillStyle = rgba(T.crimson, 1);
+      ctx.font = '700 10px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`t_mix = ${tMix} →`, rBox.x + rBox.w - 10, toRY(0.05) - 8);
     }
 
     drawTextPill(
@@ -789,7 +1036,7 @@ export function mountToys(root: HTMLElement): () => void {
     valMc2T.textContent = `t = ${t}`;
     mc2Readout.textContent = `ε=${eps.toFixed(2)} · λ₂=${lam2.toFixed(2)} · gap=${gap.toFixed(2)} · t_mix(0.05)=${tMix} steps · TV(t=${t})=${tvs[t].toFixed(3)}`;
     mc2Eq.innerHTML = renderInlineMath(
-      `\\lambda_2 = 1 - 2(${eps.toFixed(2)}) = ${lam2.toFixed(2)}, \\qquad \\gamma = ${gap.toFixed(2)}, \\qquad t_{\\mathrm{mix}}(0.05) = ${tMix}`,
+      `\\lambda_2 = 1 - \\hl{bridge-eps}{amber}{2(${eps.toFixed(2)})} = ${lam2.toFixed(2)}, \\qquad \\hl{spectral-gap}{crimson}{\\gamma = ${gap.toFixed(2)}}, \\qquad \\hl{mixing-time}{crimson}{t_{\\mathrm{mix}}(0.05) = ${tMix}}`,
     );
   }
 
@@ -922,6 +1169,8 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.fillRect(0, 0, w, h);
 
     const { mode, rho, eta } = s3State;
+    const hlU = activeHl === 'potential-u';
+    const hlK = activeHl === 'kinetic-k';
     const res = runSamplers();
     const aspect = Math.sqrt((1 + rho) / Math.max(0.02, 1 - rho));
     const visN = 80;
@@ -961,19 +1210,47 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.clip();
 
     // Contours 95% and 68%
+    if (hlU) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      traceEllipse(ctx, 1, rho, 1, 3.035, toLX, toLY);
+      ctx.strokeStyle = rgba(T.blue, 0.45);
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+    }
     for (const [c, a] of [[2.448, 0.1], [1.515, 0.18]] as const) {
       traceEllipse(ctx, 1, rho, 1, c, toLX, toLY);
-      ctx.fillStyle = rgba(T.blue, a);
+      ctx.fillStyle = rgba(T.blue, hlU ? a + 0.09 : a);
       ctx.fill();
-      ctx.strokeStyle = rgba(T.blue, 0.65);
-      ctx.lineWidth = 1.4;
+      if (hlU) {
+        ctx.strokeStyle = rgba(T.blue, 0.28);
+        ctx.lineWidth = 7;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.blue, hlU ? 1 : 0.65);
+      ctx.lineWidth = hlU ? 2.5 : 1.4;
       ctx.stroke();
     }
 
     // HMC trajectory
     if (mode === 'both' || mode === 'hmc') {
-      ctx.strokeStyle = rgba(T.teal, 0.78);
-      ctx.lineWidth = 1.6;
+      if (hlK) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.teal, 0.24);
+        ctx.lineWidth = 6.2;
+        ctx.beginPath();
+        for (let i = 0; i <= visN; i++) {
+          const px = toLX(res.hmcPts[i][0]);
+          const py = toLY(res.hmcPts[i][1]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(T.teal, hlK ? 0.98 : hlU ? 0.26 : 0.78);
+      ctx.lineWidth = hlK ? 2.3 : 1.6;
       ctx.beginPath();
       for (let i = 0; i <= visN; i++) {
         const px = toLX(res.hmcPts[i][0]);
@@ -982,17 +1259,17 @@ export function mountToys(root: HTMLElement): () => void {
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
-      ctx.fillStyle = rgba(T.teal, 0.9);
+      ctx.fillStyle = rgba(T.teal, hlK ? 1 : hlU ? 0.3 : 0.9);
       for (let i = 0; i <= visN; i += 2) {
         ctx.beginPath();
-        ctx.arc(toLX(res.hmcPts[i][0]), toLY(res.hmcPts[i][1]), 2.6, 0, Math.PI * 2);
+        ctx.arc(toLX(res.hmcPts[i][0]), toLY(res.hmcPts[i][1]), hlK ? 3.2 : 2.6, 0, Math.PI * 2);
         ctx.fill();
       }
       // Highlight the actual 12-step curved leapfrog trajectory arc for the last accepted move
       if (res.lastLeapArc.length > 2) {
         ctx.save();
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = rgba(T.bg, 0.9);
+        ctx.strokeStyle = rgba(T.bg, hlU ? 0.35 : 0.9);
         ctx.lineWidth = 4.4;
         ctx.beginPath();
         res.lastLeapArc.forEach(([ax, ay], idx) => {
@@ -1001,21 +1278,47 @@ export function mountToys(root: HTMLElement): () => void {
         });
         ctx.stroke();
 
-        ctx.strokeStyle = rgba(T.crimson, 0.95);
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = rgba(hlK ? T.teal : T.crimson, hlU ? 0.35 : 0.95);
+        ctx.lineWidth = hlK ? 2.8 : 2.4;
         ctx.beginPath();
         res.lastLeapArc.forEach(([ax, ay], idx) => {
           if (idx === 0) ctx.moveTo(toLX(ax), toLY(ay));
           else ctx.lineTo(toLX(ax), toLY(ay));
         });
         ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Tangent momentum arrowheads along the leapfrog arc when kinetic energy is highlighted
+        if (hlK) {
+          for (const idx of [4, 9]) {
+            if (idx >= res.lastLeapArc.length) continue;
+            const [p0x, p0y] = res.lastLeapArc[idx - 1];
+            const [p1x, p1y] = res.lastLeapArc[idx];
+            const x1 = toLX(p1x);
+            const y1 = toLY(p1y);
+            const dx = x1 - toLX(p0x);
+            const dy = y1 - toLY(p0y);
+            const dl = Math.hypot(dx, dy);
+            if (dl < 2) continue;
+            const ux = dx / dl;
+            const uy = dy / dl;
+            const ah = 8;
+            ctx.fillStyle = rgba(T.teal, 1);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x1 - ux * ah + uy * 4, y1 - uy * ah - ux * 4);
+            ctx.lineTo(x1 - ux * ah - uy * 4, y1 - uy * ah + ux * 4);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
         ctx.restore();
       }
     }
 
     // RWM trajectory
     if (mode === 'both' || mode === 'rwm') {
-      ctx.strokeStyle = rgba(T.amber, 0.9);
+      ctx.strokeStyle = rgba(T.amber, hlU || hlK ? 0.25 : 0.9);
       ctx.lineWidth = 2.0;
       ctx.beginPath();
       for (let i = 0; i <= visN; i++) {
@@ -1025,7 +1328,7 @@ export function mountToys(root: HTMLElement): () => void {
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
-      ctx.fillStyle = rgba(T.amber, 1);
+      ctx.fillStyle = rgba(T.amber, hlU || hlK ? 0.35 : 1);
       ctx.beginPath();
       ctx.arc(toLX(res.rwmPts[visN][0]), toLY(res.rwmPts[visN][1]), 4.2, 0, Math.PI * 2);
       ctx.fill();
@@ -1077,8 +1380,20 @@ export function mountToys(root: HTMLElement): () => void {
     ctx.stroke();
 
     if (mode === 'both' || mode === 'hmc') {
-      ctx.strokeStyle = rgba(T.teal, 0.95);
-      ctx.lineWidth = 1.9;
+      if (hlK) {
+        ctx.save();
+        ctx.strokeStyle = rgba(T.teal, 0.24);
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        for (let t = 0; t < visN; t++) {
+          if (t === 0) ctx.moveTo(toRX(t), toRY(res.hmcU[t]));
+          else ctx.lineTo(toRX(t), toRY(res.hmcU[t]));
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = rgba(T.teal, hlK ? 1 : hlU ? 0.45 : 0.95);
+      ctx.lineWidth = hlK ? 2.6 : 1.9;
       ctx.beginPath();
       for (let t = 0; t < visN; t++) {
         if (t === 0) ctx.moveTo(toRX(t), toRY(res.hmcU[t]));
@@ -1087,7 +1402,7 @@ export function mountToys(root: HTMLElement): () => void {
       ctx.stroke();
     }
     if (mode === 'both' || mode === 'rwm') {
-      ctx.strokeStyle = rgba(T.amber, 0.95);
+      ctx.strokeStyle = rgba(T.amber, hlK || hlU ? 0.3 : 0.95);
       ctx.lineWidth = 2.1;
       ctx.beginPath();
       for (let t = 0; t < visN; t++) {
@@ -1107,15 +1422,22 @@ export function mountToys(root: HTMLElement): () => void {
     ];
     rows.forEach((row, idx) => {
       const by = bTop + idx * 28;
-      ctx.fillStyle = rgba(T.muted, 1);
+      const bw = clamp((row.val / maxEss) * maxBw, 2, maxBw);
+      const isFocus = hlK && idx === 1;
+      ctx.fillStyle = rgba(T.muted, hlK && idx === 0 ? 0.45 : 1);
       ctx.font = '600 11px system-ui, -apple-system, sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(row.label, rBox.x + 12, by + 13);
       ctx.fillStyle = rgba(T.border, 0.45);
       ctx.fillRect(rBox.x + 70, by + 3, maxBw, 13);
-      ctx.fillStyle = rgba(row.col, 0.92);
-      ctx.fillRect(rBox.x + 70, by + 3, clamp((row.val / maxEss) * maxBw, 2, maxBw), 13);
-      ctx.fillStyle = rgba(T.fg, 0.92);
+      ctx.fillStyle = rgba(row.col, hlK && idx === 0 ? 0.35 : isFocus ? 1 : 0.92);
+      ctx.fillRect(rBox.x + 70, by + 3, bw, 13);
+      if (isFocus) {
+        ctx.strokeStyle = rgba(T.teal, 0.95);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rBox.x + 69, by + 2, bw + 2, 15);
+      }
+      ctx.fillStyle = rgba(T.fg, hlK && idx === 0 ? 0.45 : 0.92);
       ctx.font = '600 10px ui-monospace, SFMono-Regular, monospace';
       ctx.textAlign = 'right';
       ctx.fillText(`${row.val.toFixed(0)} (${(row.acc * 100).toFixed(0)}%)`, rBox.x + rBox.w - 10, by + 13);
@@ -1125,7 +1447,7 @@ export function mountToys(root: HTMLElement): () => void {
     valMc3Eta.textContent = eta.toFixed(2);
     mc3Readout.textContent = `RWM: acc=${(res.accR * 100).toFixed(0)}%, ac₁=${res.rwmAc1.toFixed(2)}, ESS=${res.rwmEss.toFixed(1)} · HMC: acc=${(res.accH * 100).toFixed(0)}%, ac₁=${res.hmcAc1.toFixed(2)}, ESS=${res.hmcEss.toFixed(1)}`;
     mc3Eq.innerHTML = renderInlineMath(
-      `\\rho = ${rho.toFixed(2)}:\\quad \\mathrm{ESS}_{\\mathrm{RWM}} = ${res.rwmEss.toFixed(1)}, \\qquad \\mathrm{ESS}_{\\mathrm{HMC}} = ${res.hmcEss.toFixed(1)} \\quad (\\text{out of } 400\\text{ draws})`,
+      `\\hl{potential-u}{blue}{\\rho = ${rho.toFixed(2)}}:\\quad \\mathrm{ESS}_{\\mathrm{RWM}} = ${res.rwmEss.toFixed(1)}, \\qquad \\hl{kinetic-k}{teal}{\\mathrm{ESS}_{\\mathrm{HMC}} = ${res.hmcEss.toFixed(1)}} \\quad (\\text{out of } 400\\text{ draws})`,
     );
   }
 
@@ -1183,6 +1505,10 @@ export function mountToys(root: HTMLElement): () => void {
   }
 
   redrawAll();
+  const offMathHl = wireMathHighlights(root, MATH_HIGHLIGHTS, (key) => {
+    activeHl = key;
+    redrawAll();
+  });
   let lastW = Math.max(260, Math.floor(s1Canvas.getBoundingClientRect().width));
 
   const offTheme = onThemeChange(() => {
@@ -1200,6 +1526,7 @@ export function mountToys(root: HTMLElement): () => void {
   return () => {
     stopS1Play();
     s1Canvas.removeEventListener('pointerdown', onS1Down);
+    offMathHl();
     offTheme();
     offResize();
   };
