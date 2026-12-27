@@ -3,7 +3,7 @@
   "title": "Noisy Channels, Mutual Information & Error-Correcting Codes",
   "shortTitle": "Noisy Channels & Codes",
   "category": "information-and-likelihood",
-  "status": "planned",
+  "status": "live",
   "hub": true,
   "metaphor": "Parity-circle safety net & noisy pipe",
   "summary": "Flip bits across a noisy Binary Symmetric Channel and watch MacKay’s 3-circle Hamming (7,4) Venn diagram catch and repair single errors automatically—then visualize Mutual Information $I(X; Y) = H(X) - H(X \\mid Y)$ and Shannon’s channel capacity limit.",
